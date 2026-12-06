@@ -1,0 +1,29 @@
+# Dependencies & Build Outputs
+node_modules/
+dist/
+build/
+target/
+*.jar
+*.war
+!**/mvn/wrapper/maven-wrapper.jar
+
+# Local H2 / DB files
+data/
+*.mv.db
+*.trace.db
+
+# Environment & Secrets
+.env
+.env.local
+.env.*.local
+
+# Logs
+*.log
+npm-debug.log*
+
+# IDEs & OS
+.idea/
+.vscode/
+*.iml
+.DS_Store
+Thumbs.db

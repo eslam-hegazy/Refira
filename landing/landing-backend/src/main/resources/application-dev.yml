@@ -1,0 +1,11 @@
+# Local MySQL 8 development profile
+spring:
+  datasource:
+    url: ${DATABASE_URL:jdbc:mysql://localhost:3306/refira?createDatabaseIfNotExist=true&useUnicode=true&characterEncoding=UTF-8&serverTimezone=UTC&allowPublicKeyRetrieval=true&useSSL=false}
+    username: ${DATABASE_USERNAME:root}
+    password: ${DATABASE_PASSWORD:123456}
+    driver-class-name: com.mysql.cj.jdbc.Driver
+
+refira:
+  admin:
+    api-key: ${ADMIN_API_KEY:dev-admin-key}

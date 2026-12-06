@@ -1,0 +1,19 @@
+{
+  "name": "ريفيرا | Refira",
+  "short_name": "Refira",
+  "description": "منصة التسويق بالعمولة للعيادات الطبية والتجميلية في مصر — ادفع فقط مقابل المريض الفعلي.",
+  "lang": "ar",
+  "dir": "rtl",
+  "start_url": "/",
+  "display": "standalone",
+  "background_color": "#FFFFFF",
+  "theme_color": "#0F4C5C",
+  "icons": [
+    {
+      "src": "/favicon.svg",
+      "sizes": "any",
+      "type": "image/svg+xml",
+      "purpose": "any maskable"
+    }
+  ]
+}

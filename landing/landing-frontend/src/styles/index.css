@@ -1,0 +1,79 @@
+@import "tailwindcss";
+
+@theme {
+  --color-teal-brand: #0F4C5C;
+  --color-teal-dark: #0A3743;
+  --color-teal-light: #16657A;
+  --color-teal-soft: #EAF4F6;
+  --color-gold-brand: #F59E0B;
+  --color-gold-dark: #D97706;
+  --color-gold-soft: #FEF3C7;
+  --color-surface: #F8FAFC;
+  --font-sans: "Cairo", "IBM Plex Sans Arabic", system-ui, -apple-system, BlinkMacSystemFont, sans-serif;
+}
+
+@layer base {
+  html {
+    font-family: var(--font-sans);
+    -webkit-text-size-adjust: 100%;
+    overflow-x: clip;
+  }
+
+  body {
+    overflow-x: clip;
+    background-color: #ffffff;
+    color: #0f172a;
+  }
+
+  /* Prevent iOS Safari auto-zoom on form controls */
+  input,
+  select,
+  textarea {
+    font-size: 16px;
+  }
+}
+
+/* Cross-browser RTL range slider for ROI Calculator */
+input[type="range"].refira-slider {
+  -webkit-appearance: none;
+  appearance: none;
+  height: 10px;
+  border-radius: 9999px;
+  outline: none;
+  cursor: pointer;
+}
+
+input[type="range"].refira-slider::-webkit-slider-thumb {
+  -webkit-appearance: none;
+  appearance: none;
+  width: 26px;
+  height: 26px;
+  border-radius: 9999px;
+  background: #F59E0B;
+  border: 4px solid #ffffff;
+  box-shadow: 0 4px 12px rgba(15, 76, 92, 0.25);
+  cursor: pointer;
+  transition: transform 0.15s ease, box-shadow 0.15s ease;
+}
+
+input[type="range"].refira-slider::-webkit-slider-thumb:hover {
+  transform: scale(1.1);
+  box-shadow: 0 6px 16px rgba(245, 158, 11, 0.4);
+}
+
+input[type="range"].refira-slider::-moz-range-thumb {
+  width: 26px;
+  height: 26px;
+  border-radius: 9999px;
+  background: #F59E0B;
+  border: 4px solid #ffffff;
+  box-shadow: 0 4px 12px rgba(15, 76, 92, 0.25);
+  cursor: pointer;
+  transition: transform 0.15s ease;
+}
+
+/* Safe height utility with dvh fallback */
+.min-h-hero {
+  min-height: calc(100vh - 76px);
+  min-height: calc(100dvh - 76px);
+}

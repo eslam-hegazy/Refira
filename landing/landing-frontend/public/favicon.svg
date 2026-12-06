@@ -1,0 +1,13 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" fill="none">
+  <rect width="64" height="64" rx="16" fill="#0F4C5C"/>
+  <!-- White vertical-left interlocking link -->
+  <path d="M32 13C35.866 13 39 16.134 39 20V27H25V20C25 16.134 28.134 13 32 13Z" stroke="#FFFFFF" stroke-width="5.2" stroke-linecap="round" stroke-linejoin="round"/>
+  <path d="M13 32C13 28.134 16.134 25 20 25H27V39H20C16.134 39 13 35.866 13 32Z" stroke="#FFFFFF" stroke-width="5.2" stroke-linecap="round" stroke-linejoin="round"/>
+  <!-- Gold bottom-right interlocking link -->
+  <path d="M51 32C51 35.866 47.866 39 44 39H37V25H44C47.866 25 51 28.134 51 32Z" stroke="#F59E0B" stroke-width="5.2" stroke-linecap="round" stroke-linejoin="round"/>
+  <path d="M32 51C28.134 51 25 47.866 25 44V37H39V44C39 47.866 35.866 51 32 51Z" stroke="#F59E0B" stroke-width="5.2" stroke-linecap="round" stroke-linejoin="round"/>
+  <!-- Clean center cross overlap -->
+  <rect x="27" y="27" width="10" height="10" rx="2" fill="#0F4C5C"/>
+  <path d="M25 25H39" stroke="#FFFFFF" stroke-width="5.2" stroke-linecap="round"/>
+  <path d="M39 25V39" stroke="#F59E0B" stroke-width="5.2" stroke-linecap="round"/>
+</svg>
