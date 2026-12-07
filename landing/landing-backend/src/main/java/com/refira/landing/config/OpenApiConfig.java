@@ -36,7 +36,7 @@ public class OpenApiConfig {
                                 **Platform API Roadmap:**
                                 - `01. Landing` — Pre-launch Doctor & Blogger Leads (Active)
                                 - `02. Website` — Public Offers Catalog, Affiliate Tracking & Bookings (Planned)
-                                - `03. Dashboard` — Auth/RBAC, Receptionist Queue, Wallets & Settlements (Planned)
+                                - `03. Dashboard` — Auth/RBAC, Receptionist Queue, Wallets & Settlements (Active — port 8083)
                                 """)
                         .contact(new Contact()
                                 .name("Refira Team (WhatsApp: 01557888572)")

@@ -1,0 +1,207 @@
+package com.refira.dashboard.affiliate.service;
+
+import com.refira.dashboard.affiliate.entity.AffiliateLink;
+import com.refira.dashboard.affiliate.entity.AffiliateLinkStatus;
+import com.refira.dashboard.affiliate.repository.AffiliateLinkRepository;
+import com.refira.dashboard.booking.entity.Booking;
+import com.refira.dashboard.booking.entity.BookingStatus;
+import com.refira.dashboard.booking.repository.BookingRepository;
+import com.refira.dashboard.clinic.entity.Clinic;
+import com.refira.dashboard.clinic.repository.ClinicRepository;
+import com.refira.dashboard.common.exception.BusinessException;
+import com.refira.dashboard.common.util.CryptoUtil;
+import com.refira.dashboard.config.AppProperties;
+import com.refira.dashboard.security.tenant.AuthenticatedUser;
+import com.refira.dashboard.service.entity.ClinicService;
+import com.refira.dashboard.service.entity.ServiceApprovalStatus;
+import com.refira.dashboard.service.entity.ServiceStatus;
+import com.refira.dashboard.service.repository.ClinicServiceRepository;
+import jakarta.validation.constraints.NotNull;
+import org.springframework.data.domain.Page;
+import org.springframework.data.domain.Pageable;
+import org.springframework.http.HttpStatus;
+import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
+
+import java.math.BigDecimal;
+import java.math.RoundingMode;
+import java.time.Instant;
+import java.time.LocalDate;
+import java.util.List;
+import java.util.Set;
+
+@Service
+public class AffiliateLinkService {
+
+    private static final Set<BookingStatus> COMPLETED_STATUSES = Set.of(BookingStatus.COMPLETED, BookingStatus.FORCE_COMPLETED);
+    private static final Set<BookingStatus> PENDING_STATUSES = Set.of(BookingStatus.NEW, BookingStatus.CONTACTED, BookingStatus.CONFIRMED);
+
+    public record GenerateLinkRequest(@NotNull Long serviceId) {}
+
+    public record MarketplaceOfferView(
+            Long serviceId,
+            Long clinicId,
+            String clinicName,
+            String city,
+            String title,
+            String description,
+            String specialty,
+            BigDecimal originalPrice,
+            BigDecimal offerPrice,
+            BigDecimal bloggerCommissionPercent,
+            BigDecimal estimatedBloggerProfit
+    ) {}
+
+    public record AffiliateLinkSummary(
+            Long id,
+            Long serviceId,
+            String serviceTitle,
+            String clinicName,
+            String refCode,
+            String promoCode,
+            String shareUrl,
+            AffiliateLinkStatus status,
+            long clicksCount,
+            long totalBookings,
+            long pendingBookings,
+            long completedBookings,
+            double conversionRatePercent,
+            BigDecimal totalCommissionEarned,
+            Instant createdAt
+    ) {}
+
+    /** Non-PII booking row shown to the blogger (never exposes patient name or phone). */
+    public record BloggerBookingItem(
+            String bookingCode,
+            BookingStatus status,
+            LocalDate preferredDate,
+            BigDecimal commissionAmount,
+            boolean settledWithClinic,
+            Instant createdAt,
+            Instant checkedInAt
+    ) {}
+
+    public record AffiliateLinkDetails(
+            AffiliateLinkSummary summary,
+            List<BloggerBookingItem> bookings
+    ) {}
+
+    private final AffiliateLinkRepository linkRepository;
+    private final ClinicServiceRepository serviceRepository;
+    private final ClinicRepository clinicRepository;
+    private final BookingRepository bookingRepository;
+    private final AppProperties props;
+
+    public AffiliateLinkService(AffiliateLinkRepository linkRepository,
+                                ClinicServiceRepository serviceRepository,
+                                ClinicRepository clinicRepository,
+                                BookingRepository bookingRepository,
+                                AppProperties props) {
+        this.linkRepository = linkRepository;
+        this.serviceRepository = serviceRepository;
+        this.clinicRepository = clinicRepository;
+        this.bookingRepository = bookingRepository;
+        this.props = props;
+    }
+
+    @Transactional(readOnly = true)
+    public Page<MarketplaceOfferView> listMarketplace(Pageable pageable) {
+        return serviceRepository.findMarketplaceOffers(pageable).map(s -> {
+            Clinic c = clinicRepository.findById(s.getClinicId()).orElseThrow();
+            BigDecimal profit = s.getOfferPrice()
+                    .multiply(s.getBloggerCommissionPercent())
+                    .divide(new BigDecimal("100"), 2, RoundingMode.HALF_UP);
+            return new MarketplaceOfferView(
+                    s.getId(), c.getId(), c.getName(), c.getCity(),
+                    s.getTitle(), s.getDescription(), s.getSpecialty(),
+                    s.getOriginalPrice(), s.getOfferPrice(),
+                    s.getBloggerCommissionPercent(), profit
+            );
+        });
+    }
+
+    @Transactional
+    public AffiliateLinkSummary generateForService(AuthenticatedUser blogger, Long serviceId) {
+        ClinicService s = serviceRepository.findById(serviceId)
+                .orElseThrow(() -> new BusinessException(HttpStatus.NOT_FOUND, "Service not found"));
+        if (s.getApprovalStatus() != ServiceApprovalStatus.APPROVED || s.getStatus() != ServiceStatus.ACTIVE) {
+            throw new BusinessException(HttpStatus.BAD_REQUEST, "This service is not currently available for referral links");
+        }
+        Clinic c = clinicRepository.findById(s.getClinicId())
+                .orElseThrow(() -> new BusinessException(HttpStatus.NOT_FOUND, "Clinic not found"));
+        if (!c.isEligibleForBookings()) {
+            throw new BusinessException(HttpStatus.BAD_REQUEST, "Clinic is not currently accepting bookings");
+        }
+
+        // Idempotent: 1 active link per (blogger, service)
+        AffiliateLink link = linkRepository.findByBloggerUserIdAndServiceId(blogger.userId(), serviceId)
+                .orElseGet(() -> {
+                    AffiliateLink created = new AffiliateLink();
+                    created.setBloggerUserId(blogger.userId());
+                    created.setServiceId(serviceId);
+                    created.setClinicId(c.getId());
+                    created.setRefCode(CryptoUtil.randomCode("rf", 8).toLowerCase());
+                    created.setPromoCode(CryptoUtil.randomCode("REF", 5));
+                    created.setStatus(AffiliateLinkStatus.ACTIVE);
+                    return linkRepository.save(created);
+                });
+
+        return buildSummary(link, s, c);
+    }
+
+    @Transactional(readOnly = true)
+    public List<AffiliateLinkSummary> listMyLinks(AuthenticatedUser blogger) {
+        return linkRepository.findByBloggerUserIdAndStatusNotOrderByCreatedAtDesc(blogger.userId(), AffiliateLinkStatus.ARCHIVED)
+                .stream()
+                .map(link -> {
+                    ClinicService s = serviceRepository.findById(link.getServiceId()).orElseThrow();
+                    Clinic c = clinicRepository.findById(link.getClinicId()).orElseThrow();
+                    return buildSummary(link, s, c);
+                })
+                .toList();
+    }
+
+    @Transactional(readOnly = true)
+    public AffiliateLinkDetails getLinkDetails(AuthenticatedUser blogger, Long linkId) {
+        AffiliateLink link = linkRepository.findByIdAndBloggerUserId(linkId, blogger.userId())
+                .orElseThrow(() -> new BusinessException(HttpStatus.NOT_FOUND, "Referral link not found"));
+        ClinicService s = serviceRepository.findById(link.getServiceId()).orElseThrow();
+        Clinic c = clinicRepository.findById(link.getClinicId()).orElseThrow();
+
+        List<Booking> bookings = bookingRepository.findByAffiliateLinkIdOrderByCreatedAtDesc(link.getId());
+        List<BloggerBookingItem> items = bookings.stream()
+                .map(b -> new BloggerBookingItem(
+                        b.getBookingCode(), b.getStatus(), b.getPreferredDate(),
+                        b.getBloggerCommissionAmount(), b.isSettledWithClinic(),
+                        b.getCreatedAt(), b.getCheckedInAt()
+                ))
+                .toList();
+
+        return new AffiliateLinkDetails(buildSummary(link, s, c), items);
+    }
+
+    private AffiliateLinkSummary buildSummary(AffiliateLink link, ClinicService s, Clinic c) {
+        long total = bookingRepository.countByAffiliateLinkId(link.getId());
+        long completed = bookingRepository.countByAffiliateLinkIdAndStatusIn(link.getId(), COMPLETED_STATUSES);
+        long pending = bookingRepository.countByAffiliateLinkIdAndStatusIn(link.getId(), PENDING_STATUSES);
+
+        BigDecimal earned = bookingRepository.findByAffiliateLinkIdOrderByCreatedAtDesc(link.getId()).stream()
+                .filter(b -> COMPLETED_STATUSES.contains(b.getStatus()))
+                .map(Booking::getBloggerCommissionAmount)
+                .reduce(BigDecimal.ZERO, BigDecimal::add);
+
+        double convRate = link.getClicksCount() > 0
+                ? Math.round((completed * 10000.0) / link.getClicksCount()) / 100.0
+                : 0.0;
+
+        String base = props.websiteBaseUrl() != null ? props.websiteBaseUrl().replaceAll("/$", "") : "";
+        String shareUrl = base + "/r/" + link.getRefCode();
+
+        return new AffiliateLinkSummary(
+                link.getId(), s.getId(), s.getTitle(), c.getName(),
+                link.getRefCode(), link.getPromoCode(), shareUrl,
+                link.getStatus(), link.getClicksCount(),
+                total, pending, completed, convRate, earned, link.getCreatedAt()
+        );
+    }
+}

@@ -25,8 +25,10 @@ class LeadApiIntegrationTest {
 
     private static final String URL = "/api/v1/public/leads";
 
-    @Autowired MockMvc mvc;
-    @Autowired LeadRepository repository;
+    @Autowired
+    MockMvc mvc;
+    @Autowired
+    LeadRepository repository;
 
     @BeforeEach
     void clean() {
@@ -53,17 +55,17 @@ class LeadApiIntegrationTest {
     @Test
     void returnsEnglishMessagesWhenAcceptLanguageIsEn() throws Exception {
         mvc.perform(post(URL)
-                        .header("Accept-Language", "en")
-                        .contentType(MediaType.APPLICATION_JSON)
-                        .content(doctor("01012345670")))
+                .header("Accept-Language", "en")
+                .contentType(MediaType.APPLICATION_JSON)
+                .content(doctor("01012345670")))
                 .andExpect(status().isCreated())
                 .andExpect(jsonPath("$.message", containsString("Registration successful")));
 
         // Duplicate in English
         mvc.perform(post(URL)
-                        .header("Accept-Language", "en")
-                        .contentType(MediaType.APPLICATION_JSON)
-                        .content(doctor("01012345670")))
+                .header("Accept-Language", "en")
+                .contentType(MediaType.APPLICATION_JSON)
+                .content(doctor("01012345670")))
                 .andExpect(status().isConflict())
                 .andExpect(jsonPath("$.message", containsString("already registered")));
     }
@@ -88,7 +90,7 @@ class LeadApiIntegrationTest {
         String body = """
             {
               "leadType":"BLOGGER",
-              "fullName":"سارة محمد",
+              "fullName":"سارة احمد",
               "specialtyOrNiche":"BEAUTY_SKINCARE",
               "whatsappPhone":"01512345678",
               "termsAccepted":true,
@@ -112,7 +114,7 @@ class LeadApiIntegrationTest {
         String body = """
             {
               "leadType":"BLOGGER",
-              "fullName":"سارة محمد",
+              "fullName":"سارة احمد",
               "specialtyOrNiche":"BEAUTY_SKINCARE",
               "whatsappPhone":"01512345679",
               "termsAccepted":true,

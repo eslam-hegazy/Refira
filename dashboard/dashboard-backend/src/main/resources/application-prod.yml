@@ -1,0 +1,14 @@
+# Production profile: MySQL 8. All secrets must come from environment variables.
+spring:
+  datasource:
+    url: ${DATABASE_URL}
+    username: ${DATABASE_USERNAME}
+    password: ${DATABASE_PASSWORD}
+    driver-class-name: com.mysql.cj.jdbc.Driver
+    hikari:
+      maximum-pool-size: 10
+
+refira:
+  trust-proxy: ${TRUST_PROXY:true}
+  jwt:
+    cookie-secure: ${COOKIE_SECURE:true}

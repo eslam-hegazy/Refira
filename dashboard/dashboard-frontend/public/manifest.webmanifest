@@ -1,0 +1,10 @@
+{
+  "name": "ريفيرا | Refira Dashboard",
+  "short_name": "Refira",
+  "lang": "ar",
+  "dir": "rtl",
+  "start_url": "/",
+  "display": "standalone",
+  "background_color": "#F8FAFC",
+  "theme_color": "#0F4C5C"
+}

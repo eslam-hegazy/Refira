@@ -216,7 +216,7 @@ export const TRANSLATIONS = {
       bloggerTab: 'بلوجر / صانع محتوى',
       fullName: 'الاسم بالكامل',
       docFullNamePh: 'مثال: د. أحمد محمود',
-      blgFullNamePh: 'مثال: سارة خالد',
+      blgFullNamePh: 'مثال: سارة احمد',
       clinicName: 'اسم العيادة / المركز',
       clinicNamePh: 'مثال: عيادة ديرما لاين',
       specialty: 'التخصص الطبي',

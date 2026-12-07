@@ -1,0 +1,267 @@
+package com.refira.dashboard.auth.service;
+
+import com.refira.dashboard.auth.dto.AuthDtos.*;
+import com.refira.dashboard.auth.entity.RefreshToken;
+import com.refira.dashboard.auth.repository.RefreshTokenRepository;
+import com.refira.dashboard.clinic.entity.Clinic;
+import com.refira.dashboard.clinic.entity.ClinicStatus;
+import com.refira.dashboard.clinic.repository.ClinicRepository;
+import com.refira.dashboard.common.exception.BusinessException;
+import com.refira.dashboard.common.util.CryptoUtil;
+import com.refira.dashboard.common.util.MessageResolver;
+import com.refira.dashboard.config.AppProperties;
+import com.refira.dashboard.config.settings.PlatformSettingService;
+import com.refira.dashboard.security.Role;
+import com.refira.dashboard.security.jwt.JwtService;
+import com.refira.dashboard.security.tenant.AuthenticatedUser;
+import com.refira.dashboard.staff.entity.ClinicStaff;
+import com.refira.dashboard.staff.repository.ClinicStaffRepository;
+import com.refira.dashboard.user.entity.User;
+import com.refira.dashboard.user.entity.UserStatus;
+import com.refira.dashboard.user.repository.UserRepository;
+import com.refira.dashboard.wallet.entity.Wallet;
+import com.refira.dashboard.wallet.repository.WalletRepository;
+import org.springframework.http.HttpStatus;
+import org.springframework.security.crypto.password.PasswordEncoder;
+import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
+
+import java.math.BigDecimal;
+import java.time.Instant;
+import java.time.temporal.ChronoUnit;
+
+@Service
+public class AuthService {
+
+    private static final int MAX_FAILED_LOGINS = 5;
+    private static final int LOCKOUT_MINUTES = 15;
+
+    public record AuthTokensResult(AuthResponse response, String rawRefreshToken) {}
+
+    private final UserRepository userRepository;
+    private final RefreshTokenRepository refreshTokenRepository;
+    private final ClinicRepository clinicRepository;
+    private final ClinicStaffRepository staffRepository;
+    private final WalletRepository walletRepository;
+    private final PlatformSettingService settingService;
+    private final PasswordEncoder passwordEncoder;
+    private final JwtService jwtService;
+    private final AppProperties props;
+    private final MessageResolver messages;
+
+    public AuthService(UserRepository userRepository,
+                       RefreshTokenRepository refreshTokenRepository,
+                       ClinicRepository clinicRepository,
+                       ClinicStaffRepository staffRepository,
+                       WalletRepository walletRepository,
+                       PlatformSettingService settingService,
+                       PasswordEncoder passwordEncoder,
+                       JwtService jwtService,
+                       AppProperties props,
+                       MessageResolver messages) {
+        this.userRepository = userRepository;
+        this.refreshTokenRepository = refreshTokenRepository;
+        this.clinicRepository = clinicRepository;
+        this.staffRepository = staffRepository;
+        this.walletRepository = walletRepository;
+        this.settingService = settingService;
+        this.passwordEncoder = passwordEncoder;
+        this.jwtService = jwtService;
+        this.props = props;
+        this.messages = messages;
+    }
+
+    @Transactional
+    public AuthTokensResult login(LoginRequest req) {
+        User user = userRepository.findByEmailIgnoreCase(req.email().trim())
+                .orElseThrow(() -> new BusinessException(HttpStatus.UNAUTHORIZED, messages.get("auth.invalid.credentials")));
+
+        if (user.getLockedUntil() != null && user.getLockedUntil().isAfter(Instant.now())) {
+            throw new BusinessException(HttpStatus.TOO_MANY_REQUESTS, messages.get("auth.account.locked"));
+        }
+
+        if (!passwordEncoder.matches(req.password(), user.getPasswordHash())) {
+            int attempts = user.getFailedLoginAttempts() + 1;
+            user.setFailedLoginAttempts(attempts);
+            if (attempts >= MAX_FAILED_LOGINS) {
+                user.setLockedUntil(Instant.now().plus(LOCKOUT_MINUTES, ChronoUnit.MINUTES));
+                user.setFailedLoginAttempts(0);
+            }
+            userRepository.save(user);
+            throw new BusinessException(HttpStatus.UNAUTHORIZED, messages.get("auth.invalid.credentials"));
+        }
+
+        if (user.getStatus() != UserStatus.ACTIVE) {
+            throw new BusinessException(HttpStatus.FORBIDDEN, messages.get("auth.account.inactive"));
+        }
+
+        user.setFailedLoginAttempts(0);
+        user.setLockedUntil(null);
+        userRepository.save(user);
+
+        return issueTokens(user);
+    }
+
+    @Transactional
+    public UserProfileResponse register(RegisterRequest req) {
+        if (req.accountType() != Role.DOCTOR && req.accountType() != Role.BLOGGER) {
+            throw new BusinessException(HttpStatus.BAD_REQUEST, "Only DOCTOR or BLOGGER can self-register");
+        }
+        String email = req.email().trim().toLowerCase();
+        if (userRepository.existsByEmailIgnoreCase(email)) {
+            throw new BusinessException(HttpStatus.CONFLICT, "Email is already registered");
+        }
+        if (req.accountType() == Role.DOCTOR) {
+            if (isBlank(req.clinicName()) || isBlank(req.specialty()) || isBlank(req.city())) {
+                throw new BusinessException(HttpStatus.BAD_REQUEST, "clinicName, specialty, and city are required for doctors");
+            }
+        }
+
+        User user = new User();
+        user.setEmail(email);
+        user.setPasswordHash(passwordEncoder.encode(req.password()));
+        user.setFullName(req.fullName().trim());
+        user.setWhatsappPhone(req.whatsappPhone().trim());
+        user.setRole(req.accountType());
+        user.setStatus(UserStatus.PENDING_APPROVAL);
+        user = userRepository.save(user);
+
+        Long clinicId = null;
+        if (req.accountType() == Role.DOCTOR) {
+            Clinic clinic = new Clinic();
+            clinic.setOwnerUserId(user.getId());
+            clinic.setName(req.clinicName().trim());
+            clinic.setSpecialty(req.specialty().trim());
+            clinic.setCity(req.city().trim());
+            clinic.setAddress(req.address());
+            clinic.setPhone(req.whatsappPhone().trim());
+            clinic.setLicenseNumber(req.licenseNumber());
+            clinic.setCreditLimit(settingService.getDecimal(PlatformSettingService.DEFAULT_CREDIT_LIMIT, new BigDecimal("5000.00")));
+            clinic.setStatus(ClinicStatus.PENDING_APPROVAL);
+            clinicId = clinicRepository.save(clinic).getId();
+        } else {
+            Wallet wallet = new Wallet();
+            wallet.setUserId(user.getId());
+            walletRepository.save(wallet);
+        }
+
+        return toProfile(user, clinicId);
+    }
+
+    @Transactional
+    public AuthTokensResult refresh(String rawRefreshToken) {
+        if (rawRefreshToken == null || rawRefreshToken.isBlank()) {
+            throw new BusinessException(HttpStatus.UNAUTHORIZED, messages.get("auth.refresh.invalid"));
+        }
+        String hash = CryptoUtil.sha256Hex(rawRefreshToken);
+        RefreshToken existing = refreshTokenRepository.findByTokenHash(hash)
+                .orElseThrow(() -> new BusinessException(HttpStatus.UNAUTHORIZED, messages.get("auth.refresh.invalid")));
+
+        // Token reuse detection: if an already-revoked token is replayed, revoke ALL sessions for this user!
+        if (existing.isRevoked()) {
+            refreshTokenRepository.revokeAllByUserId(existing.getUserId());
+            throw new BusinessException(HttpStatus.UNAUTHORIZED, messages.get("auth.refresh.invalid"));
+        }
+        if (existing.getExpiresAt().isBefore(Instant.now())) {
+            existing.setRevoked(true);
+            refreshTokenRepository.save(existing);
+            throw new BusinessException(HttpStatus.UNAUTHORIZED, messages.get("auth.refresh.invalid"));
+        }
+
+        User user = userRepository.findById(existing.getUserId())
+                .orElseThrow(() -> new BusinessException(HttpStatus.UNAUTHORIZED, messages.get("auth.refresh.invalid")));
+        if (user.getStatus() != UserStatus.ACTIVE) {
+            refreshTokenRepository.revokeAllByUserId(user.getId());
+            throw new BusinessException(HttpStatus.FORBIDDEN, messages.get("auth.account.inactive"));
+        }
+
+        String nextRaw = CryptoUtil.randomUrlSafeToken(48);
+        String nextHash = CryptoUtil.sha256Hex(nextRaw);
+        existing.setRevoked(true);
+        existing.setReplacedByHash(nextHash);
+        refreshTokenRepository.save(existing);
+
+        RefreshToken next = new RefreshToken();
+        next.setUserId(user.getId());
+        next.setTokenHash(nextHash);
+        next.setExpiresAt(Instant.now().plus(props.jwt().refreshExpirationDays(), ChronoUnit.DAYS));
+        refreshTokenRepository.save(next);
+
+        Long clinicId = resolveClinicId(user);
+        AuthenticatedUser principal = new AuthenticatedUser(user.getId(), user.getEmail(), user.getRole(), clinicId);
+        String accessToken = jwtService.generateAccessToken(principal);
+        return new AuthTokensResult(
+                new AuthResponse(accessToken, props.jwt().accessExpirationMinutes() * 60, toProfile(user, clinicId)),
+                nextRaw
+        );
+    }
+
+    @Transactional
+    public void logout(String rawRefreshToken) {
+        if (rawRefreshToken == null || rawRefreshToken.isBlank()) return;
+        refreshTokenRepository.findByTokenHash(CryptoUtil.sha256Hex(rawRefreshToken))
+                .ifPresent(rt -> {
+                    rt.setRevoked(true);
+                    refreshTokenRepository.save(rt);
+                });
+    }
+
+    @Transactional(readOnly = true)
+    public UserProfileResponse me(AuthenticatedUser principal) {
+        User user = userRepository.findById(principal.userId())
+                .orElseThrow(() -> new BusinessException(HttpStatus.NOT_FOUND, messages.get("common.not.found")));
+        return toProfile(user, principal.clinicId());
+    }
+
+    @Transactional
+    public void changePassword(AuthenticatedUser principal, ChangePasswordRequest req) {
+        User user = userRepository.findById(principal.userId())
+                .orElseThrow(() -> new BusinessException(HttpStatus.NOT_FOUND, messages.get("common.not.found")));
+        if (!passwordEncoder.matches(req.currentPassword(), user.getPasswordHash())) {
+            throw new BusinessException(HttpStatus.BAD_REQUEST, messages.get("auth.invalid.credentials"));
+        }
+        user.setPasswordHash(passwordEncoder.encode(req.newPassword()));
+        user.setMustChangePassword(false);
+        userRepository.save(user);
+        refreshTokenRepository.revokeAllByUserId(user.getId());
+    }
+
+    private AuthTokensResult issueTokens(User user) {
+        Long clinicId = resolveClinicId(user);
+        AuthenticatedUser principal = new AuthenticatedUser(user.getId(), user.getEmail(), user.getRole(), clinicId);
+        String accessToken = jwtService.generateAccessToken(principal);
+
+        String rawRefresh = CryptoUtil.randomUrlSafeToken(48);
+        RefreshToken rt = new RefreshToken();
+        rt.setUserId(user.getId());
+        rt.setTokenHash(CryptoUtil.sha256Hex(rawRefresh));
+        rt.setExpiresAt(Instant.now().plus(props.jwt().refreshExpirationDays(), ChronoUnit.DAYS));
+        refreshTokenRepository.save(rt);
+
+        return new AuthTokensResult(
+                new AuthResponse(accessToken, props.jwt().accessExpirationMinutes() * 60, toProfile(user, clinicId)),
+                rawRefresh
+        );
+    }
+
+    public Long resolveClinicId(User user) {
+        if (user.getRole() == Role.DOCTOR) {
+            return clinicRepository.findByOwnerUserId(user.getId()).map(Clinic::getId).orElse(null);
+        }
+        if (user.getRole() == Role.RECEPTIONIST) {
+            return staffRepository.findByUserIdAndActiveTrue(user.getId()).map(ClinicStaff::getClinicId).orElse(null);
+        }
+        return null;
+    }
+
+    private UserProfileResponse toProfile(User u, Long clinicId) {
+        return new UserProfileResponse(
+                u.getId(), u.getEmail(), u.getFullName(), u.getWhatsappPhone(),
+                u.getRole(), u.getRole().permissions(), u.getStatus(), u.isMustChangePassword(), clinicId
+        );
+    }
+
+    private boolean isBlank(String s) {
+        return s == null || s.isBlank();
+    }
+}
