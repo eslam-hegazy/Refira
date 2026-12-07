@@ -1,0 +1,145 @@
+package com.refira.dashboard.service.service;
+
+import com.refira.dashboard.common.exception.BusinessException;
+import com.refira.dashboard.common.util.MessageResolver;
+import com.refira.dashboard.config.settings.PlatformSettingService;
+import com.refira.dashboard.security.tenant.AuthenticatedUser;
+import com.refira.dashboard.service.entity.ClinicService;
+import com.refira.dashboard.service.entity.ServiceApprovalStatus;
+import com.refira.dashboard.service.entity.ServiceStatus;
+import com.refira.dashboard.service.repository.ClinicServiceRepository;
+import jakarta.validation.constraints.*;
+import org.springframework.data.domain.Page;
+import org.springframework.data.domain.Pageable;
+import org.springframework.http.HttpStatus;
+import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
+
+import java.math.BigDecimal;
+import java.util.List;
+import java.util.Map;
+
+@Service
+public class ClinicOfferService {
+
+    public record UpsertServiceRequest(
+            @NotBlank @Size(min = 3, max = 160) String title,
+            @Size(max = 1000) String description,
+            @NotBlank @Size(max = 80) String specialty,
+            @DecimalMin("0.01") BigDecimal originalPrice,
+            @NotNull @DecimalMin("1.00") BigDecimal offerPrice,
+            @NotNull @DecimalMin("1.00") @DecimalMax("80.00") BigDecimal bloggerCommissionPercent,
+            @Min(1) Integer maxDailyBookings,
+            @Min(0) @Max(240) Integer waitingTimeMinutes,
+            @Size(max = 2000) String availableSlots,
+            @Size(max = 1000) String performingDoctors
+    ) {}
+
+    public record ReviewServiceRequest(
+            @NotNull ServiceApprovalStatus decision, // APPROVED or REJECTED
+            @Size(max = 300) String rejectionReason
+    ) {}
+
+    private final ClinicServiceRepository repository;
+    private final PlatformSettingService settingService;
+    private final MessageResolver messages;
+
+    public ClinicOfferService(ClinicServiceRepository repository,
+                              PlatformSettingService settingService,
+                              MessageResolver messages) {
+        this.repository = repository;
+        this.settingService = settingService;
+        this.messages = messages;
+    }
+
+    @Transactional(readOnly = true)
+    public List<ClinicService> listMyServices(AuthenticatedUser doctor) {
+        return repository.findByClinicIdAndStatusNot(doctor.requireClinicId(), ServiceStatus.ARCHIVED);
+    }
+
+    @Transactional
+    public ClinicService create(AuthenticatedUser doctor, UpsertServiceRequest req) {
+        validateCommissionFloor(req.bloggerCommissionPercent());
+        ClinicService s = new ClinicService();
+        s.setClinicId(doctor.requireClinicId());
+        s.setTitle(req.title().trim());
+        s.setDescription(req.description());
+        s.setSpecialty(req.specialty().trim());
+        s.setOriginalPrice(req.originalPrice());
+        s.setOfferPrice(req.offerPrice());
+        s.setBloggerCommissionPercent(req.bloggerCommissionPercent());
+        s.setMaxDailyBookings(req.maxDailyBookings());
+        s.setWaitingTimeMinutes(req.waitingTimeMinutes());
+        s.setAvailableSlots(req.availableSlots());
+        s.setPerformingDoctors(req.performingDoctors());
+        s.setApprovalStatus(ServiceApprovalStatus.PENDING_REVIEW);
+        s.setStatus(ServiceStatus.ACTIVE);
+        return repository.save(s);
+    }
+
+    @Transactional
+    public ClinicService update(AuthenticatedUser doctor, Long serviceId, UpsertServiceRequest req) {
+        validateCommissionFloor(req.bloggerCommissionPercent());
+        ClinicService s = repository.findByIdAndClinicId(serviceId, doctor.requireClinicId())
+                .orElseThrow(() -> new BusinessException(HttpStatus.NOT_FOUND, "Service not found in your clinic"));
+
+        boolean priceOrCommissionChanged =
+                s.getOfferPrice().compareTo(req.offerPrice()) != 0
+                        || s.getBloggerCommissionPercent().compareTo(req.bloggerCommissionPercent()) != 0;
+
+        s.setTitle(req.title().trim());
+        s.setDescription(req.description());
+        s.setSpecialty(req.specialty().trim());
+        s.setOriginalPrice(req.originalPrice());
+        s.setOfferPrice(req.offerPrice());
+        s.setBloggerCommissionPercent(req.bloggerCommissionPercent());
+        s.setMaxDailyBookings(req.maxDailyBookings());
+        s.setWaitingTimeMinutes(req.waitingTimeMinutes());
+        s.setAvailableSlots(req.availableSlots());
+        s.setPerformingDoctors(req.performingDoctors());
+
+        // Prevent fake price inflation: any price/commission change requires Admin re-approval
+        if (priceOrCommissionChanged) {
+            s.setApprovalStatus(ServiceApprovalStatus.PENDING_REVIEW);
+            s.setRejectionReason(null);
+        }
+        return repository.save(s);
+    }
+
+    @Transactional
+    public ClinicService updateStatus(AuthenticatedUser doctor, Long serviceId, ServiceStatus status) {
+        ClinicService s = repository.findByIdAndClinicId(serviceId, doctor.requireClinicId())
+                .orElseThrow(() -> new BusinessException(HttpStatus.NOT_FOUND, "Service not found in your clinic"));
+        s.setStatus(status);
+        return repository.save(s);
+    }
+
+    @Transactional(readOnly = true)
+    public Page<ClinicService> listForAdmin(ServiceApprovalStatus approvalStatus, Pageable pageable) {
+        return approvalStatus != null
+                ? repository.findByApprovalStatus(approvalStatus, pageable)
+                : repository.findAll(pageable);
+    }
+
+    @Transactional
+    public ClinicService review(Long serviceId, ReviewServiceRequest req) {
+        if (req.decision() != ServiceApprovalStatus.APPROVED && req.decision() != ServiceApprovalStatus.REJECTED) {
+            throw new BusinessException(HttpStatus.BAD_REQUEST, "Decision must be APPROVED or REJECTED");
+        }
+        ClinicService s = repository.findById(serviceId)
+                .orElseThrow(() -> new BusinessException(HttpStatus.NOT_FOUND, "Service not found"));
+        s.setApprovalStatus(req.decision());
+        s.setRejectionReason(req.decision() == ServiceApprovalStatus.REJECTED ? req.rejectionReason() : null);
+        return repository.save(s);
+    }
+
+    private void validateCommissionFloor(BigDecimal commissionPercent) {
+        BigDecimal minFloor = settingService.getDecimal(
+                PlatformSettingService.MIN_BLOGGER_COMMISSION, new BigDecimal("10.00")
+        );
+        if (commissionPercent.compareTo(minFloor) < 0) {
+            String msg = messages.get("service.commission.below.min", minFloor.stripTrailingZeros().toPlainString());
+            throw new BusinessException(HttpStatus.BAD_REQUEST, msg, Map.of("bloggerCommissionPercent", msg));
+        }
+    }
+}

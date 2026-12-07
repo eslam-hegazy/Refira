@@ -1,0 +1,128 @@
+package com.refira.website.booking.entity;
+
+import jakarta.persistence.*;
+
+import java.math.BigDecimal;
+import java.time.Instant;
+import java.time.LocalDate;
+
+@Entity
+@Table(name = "bookings")
+public class PublicBooking {
+
+    @Id
+    @GeneratedValue(strategy = GenerationType.IDENTITY)
+    private Long id;
+
+    @Column(name = "booking_code", nullable = false, unique = true, length = 20)
+    private String bookingCode;
+
+    @Column(name = "otp_code", nullable = false, length = 10)
+    private String otpCode;
+
+    @Column(name = "qr_token", nullable = false, unique = true, length = 64)
+    private String qrToken;
+
+    @Column(name = "clinic_id", nullable = false)
+    private Long clinicId;
+
+    @Column(name = "service_id", nullable = false)
+    private Long serviceId;
+
+    @Column(name = "affiliate_link_id")
+    private Long affiliateLinkId;
+
+    @Column(name = "blogger_user_id")
+    private Long bloggerUserId;
+
+    @Column(name = "patient_name", nullable = false, length = 120)
+    private String patientName;
+
+    @Column(name = "patient_phone", nullable = false, length = 20)
+    private String patientPhone;
+
+    @Column(name = "preferred_date")
+    private LocalDate preferredDate;
+
+    @Column(name = "price_snapshot", nullable = false, precision = 12, scale = 2)
+    private BigDecimal priceSnapshot;
+
+    @Column(name = "blogger_commission_percent_snapshot", nullable = false, precision = 5, scale = 2)
+    private BigDecimal bloggerCommissionPercentSnapshot = BigDecimal.ZERO;
+
+    @Column(name = "blogger_commission_amount", nullable = false, precision = 12, scale = 2)
+    private BigDecimal bloggerCommissionAmount = BigDecimal.ZERO;
+
+    @Column(name = "platform_fee_percent_snapshot", nullable = false, precision = 5, scale = 2)
+    private BigDecimal platformFeePercentSnapshot = BigDecimal.ZERO;
+
+    @Column(name = "platform_fee_amount", nullable = false, precision = 12, scale = 2)
+    private BigDecimal platformFeeAmount = BigDecimal.ZERO;
+
+    @Column(nullable = false, length = 30)
+    private String status = "NEW";
+
+    @Column(name = "otp_attempts", nullable = false)
+    private int otpAttempts = 0;
+
+    @Column(name = "reception_notes", length = 500)
+    private String receptionNotes;
+
+    @Column(name = "settled_with_clinic", nullable = false)
+    private boolean settledWithClinic = false;
+
+    @Column(name = "created_at", nullable = false, updatable = false)
+    private Instant createdAt;
+
+    @Column(name = "updated_at", nullable = false)
+    private Instant updatedAt;
+
+    @PrePersist
+    void onCreate() {
+        Instant now = Instant.now();
+        if (createdAt == null) createdAt = now;
+        updatedAt = now;
+    }
+
+    @PreUpdate
+    void onUpdate() {
+        updatedAt = Instant.now();
+    }
+
+    public Long getId() { return id; }
+    public String getBookingCode() { return bookingCode; }
+    public void setBookingCode(String bookingCode) { this.bookingCode = bookingCode; }
+    public String getOtpCode() { return otpCode; }
+    public void setOtpCode(String otpCode) { this.otpCode = otpCode; }
+    public String getQrToken() { return qrToken; }
+    public void setQrToken(String qrToken) { this.qrToken = qrToken; }
+    public Long getClinicId() { return clinicId; }
+    public void setClinicId(Long clinicId) { this.clinicId = clinicId; }
+    public Long getServiceId() { return serviceId; }
+    public void setServiceId(Long serviceId) { this.serviceId = serviceId; }
+    public Long getAffiliateLinkId() { return affiliateLinkId; }
+    public void setAffiliateLinkId(Long affiliateLinkId) { this.affiliateLinkId = affiliateLinkId; }
+    public Long getBloggerUserId() { return bloggerUserId; }
+    public void setBloggerUserId(Long bloggerUserId) { this.bloggerUserId = bloggerUserId; }
+    public String getPatientName() { return patientName; }
+    public void setPatientName(String patientName) { this.patientName = patientName; }
+    public String getPatientPhone() { return patientPhone; }
+    public void setPatientPhone(String patientPhone) { this.patientPhone = patientPhone; }
+    public LocalDate getPreferredDate() { return preferredDate; }
+    public void setPreferredDate(LocalDate preferredDate) { this.preferredDate = preferredDate; }
+    public BigDecimal getPriceSnapshot() { return priceSnapshot; }
+    public void setPriceSnapshot(BigDecimal priceSnapshot) { this.priceSnapshot = priceSnapshot; }
+    public BigDecimal getBloggerCommissionPercentSnapshot() { return bloggerCommissionPercentSnapshot; }
+    public void setBloggerCommissionPercentSnapshot(BigDecimal v) { this.bloggerCommissionPercentSnapshot = v; }
+    public BigDecimal getBloggerCommissionAmount() { return bloggerCommissionAmount; }
+    public void setBloggerCommissionAmount(BigDecimal v) { this.bloggerCommissionAmount = v; }
+    public BigDecimal getPlatformFeePercentSnapshot() { return platformFeePercentSnapshot; }
+    public void setPlatformFeePercentSnapshot(BigDecimal v) { this.platformFeePercentSnapshot = v; }
+    public BigDecimal getPlatformFeeAmount() { return platformFeeAmount; }
+    public void setPlatformFeeAmount(BigDecimal v) { this.platformFeeAmount = v; }
+    public String getStatus() { return status; }
+    public void setStatus(String status) { this.status = status; }
+    public String getReceptionNotes() { return receptionNotes; }
+    public void setReceptionNotes(String receptionNotes) { this.receptionNotes = receptionNotes; }
+    public Instant getCreatedAt() { return createdAt; }
+}

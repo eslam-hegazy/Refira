@@ -1,0 +1,108 @@
+package com.refira.dashboard.clinic.controller;
+
+import com.refira.dashboard.clinic.entity.Clinic;
+import com.refira.dashboard.clinic.entity.ClinicStatus;
+import com.refira.dashboard.clinic.repository.ClinicRepository;
+import com.refira.dashboard.common.exception.BusinessException;
+import com.refira.dashboard.common.response.ApiResponse;
+import com.refira.dashboard.security.tenant.AuthenticatedUser;
+import jakarta.validation.Valid;
+import jakarta.validation.constraints.DecimalMin;
+import jakarta.validation.constraints.Size;
+import org.springframework.data.domain.Page;
+import org.springframework.data.domain.PageRequest;
+import org.springframework.data.domain.Sort;
+import org.springframework.http.HttpStatus;
+import org.springframework.security.access.prepost.PreAuthorize;
+import org.springframework.security.core.annotation.AuthenticationPrincipal;
+import org.springframework.transaction.annotation.Transactional;
+import org.springframework.web.bind.annotation.*;
+
+import java.math.BigDecimal;
+import java.time.Instant;
+
+@RestController
+public class ClinicController {
+
+    public record UpdateMyClinicRequest(
+            @Size(min = 2, max = 150) String name,
+            @Size(max = 300) String address,
+            @Size(max = 500) String locationUrl,
+            @Size(max = 400) String imageUrl,
+            @Size(max = 20) String phone,
+            @Size(max = 300) String additionalPhones,
+            Boolean acceptingBookings
+    ) {}
+
+    public record AdminUpdateClinicRequest(
+            ClinicStatus status,
+            @DecimalMin("0.00") BigDecimal creditLimit,
+            @Size(max = 100) String licenseNumber,
+            Boolean verify
+    ) {}
+
+    private final ClinicRepository clinicRepository;
+
+    public ClinicController(ClinicRepository clinicRepository) {
+        this.clinicRepository = clinicRepository;
+    }
+
+    @GetMapping("/api/v1/doctor/clinic")
+    @PreAuthorize("hasAuthority('CLINIC_MANAGE')")
+    public ApiResponse<Clinic> myClinic(@AuthenticationPrincipal AuthenticatedUser user) {
+        Clinic clinic = clinicRepository.findById(user.requireClinicId())
+                .orElseThrow(() -> new BusinessException(HttpStatus.NOT_FOUND, "Clinic not found"));
+        return ApiResponse.ok(clinic);
+    }
+
+    @PatchMapping("/api/v1/doctor/clinic")
+    @PreAuthorize("hasAuthority('CLINIC_MANAGE')")
+    @Transactional
+    public ApiResponse<Clinic> updateMyClinic(@AuthenticationPrincipal AuthenticatedUser user,
+                                              @Valid @RequestBody UpdateMyClinicRequest req) {
+        Clinic clinic = clinicRepository.findById(user.requireClinicId())
+                .orElseThrow(() -> new BusinessException(HttpStatus.NOT_FOUND, "Clinic not found"));
+        if (req.name() != null && !req.name().isBlank()) clinic.setName(req.name().trim());
+        if (req.address() != null) clinic.setAddress(req.address().trim());
+        if (req.locationUrl() != null) clinic.setLocationUrl(req.locationUrl().trim());
+        if (req.imageUrl() != null && !req.imageUrl().isBlank()) clinic.setImageUrl(req.imageUrl().trim());
+        if (req.phone() != null) clinic.setPhone(req.phone().trim());
+        if (req.additionalPhones() != null) clinic.setAdditionalPhones(req.additionalPhones().trim());
+        if (req.acceptingBookings() != null) clinic.setAcceptingBookings(req.acceptingBookings());
+        if (clinic.getImageUrl() == null || clinic.getImageUrl().isBlank()) {
+            throw new BusinessException(HttpStatus.BAD_REQUEST, "Clinic photo is required");
+        }
+        return ApiResponse.ok("Clinic updated", clinicRepository.save(clinic));
+    }
+
+    @GetMapping("/api/v1/admin/clinics")
+    @PreAuthorize("hasAuthority('ADMIN_CLINICS')")
+    public ApiResponse<Page<Clinic>> listClinics(@RequestParam(required = false) ClinicStatus status,
+                                                 @RequestParam(defaultValue = "0") int page,
+                                                 @RequestParam(defaultValue = "50") int size) {
+        var pageable = PageRequest.of(Math.max(page, 0), Math.min(Math.max(size, 1), 100), Sort.by(Sort.Direction.DESC, "createdAt"));
+        Page<Clinic> result = (status != null) ? clinicRepository.findByStatus(status, pageable) : clinicRepository.findAll(pageable);
+        return ApiResponse.ok(result);
+    }
+
+    @PatchMapping("/api/v1/admin/clinics/{clinicId}")
+    @PreAuthorize("hasAuthority('ADMIN_CLINICS')")
+    @Transactional
+    public ApiResponse<Clinic> adminUpdateClinic(@PathVariable Long clinicId,
+                                                 @Valid @RequestBody AdminUpdateClinicRequest req,
+                                                 @AuthenticationPrincipal AuthenticatedUser admin) {
+        Clinic clinic = clinicRepository.findById(clinicId)
+                .orElseThrow(() -> new BusinessException(HttpStatus.NOT_FOUND, "Clinic not found"));
+        if (req.status() != null) clinic.setStatus(req.status());
+        if (req.creditLimit() != null) clinic.setCreditLimit(req.creditLimit());
+        if (req.licenseNumber() != null) clinic.setLicenseNumber(req.licenseNumber().trim());
+        if (Boolean.TRUE.equals(req.verify())) {
+            clinic.setVerifiedAt(Instant.now());
+            clinic.setVerifiedByAdminId(admin.userId());
+            if (clinic.getStatus() == ClinicStatus.PENDING_APPROVAL) {
+                clinic.setStatus(ClinicStatus.ACTIVE);
+            }
+        }
+        return ApiResponse.ok("Clinic updated", clinicRepository.save(clinic));
+    }
+}

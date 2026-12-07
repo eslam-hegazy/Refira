@@ -1,59 +1,59 @@
 # Refira — GitHub & Live Public Deployment Guide
 
-This guide takes Refira from your local machine to a live public HTTPS URL that anyone outside your network can open and register on.
+This guide deploys **one unified Spring Boot backend** (`backend/`) + **one MySQL 8 database** on Railway, serving all three Refira frontends (`landing/`, `website/`, `dashboard/`) on Vercel.
 
 ---
 
 ## Step 1: Push to GitHub
 
-1. Create a new empty repository on GitHub (e.g., `Refira` — Public or Private, **do not** add README/.gitignore since they already exist).
-2. Run inside `d:\Refira`:
-   ```powershell
-   git remote add origin https://github.com/<YOUR_USERNAME>/Refira.git
-   git push -u origin main
-   ```
+```powershell
+git status
+git add .
+git commit -m "Organize monorepo into backend, database, landing, website, dashboard"
+git push origin main
+```
 
 ---
 
-## Step 2: Deploy Backend + MySQL 8 (Railway — Recommended)
+## Step 2: Deploy Unified Backend + MySQL 8 (Railway)
 
-Railway hosts **both** your Spring Boot `Dockerfile` and a managed **MySQL 8** database in one project.
+Railway hosts **one** Spring Boot service (`backend/`) connected to **one** managed **MySQL 8** database. Flyway automatically migrates `V1`–`V5` (preserving any existing `V1` landing table checksum).
 
-1. Go to https://railway.app and sign in with GitHub.
-2. Click **New Project** -> **Deploy from GitHub repo** -> select `Refira`.
-3. In the service settings:
-   - **Root Directory:** `landing/landing-backend`
-   - Railway auto-detects `Dockerfile` and builds Java 21 + Spring Boot.
-4. Click **+ New** -> **Database** -> **Add MySQL** (in the same Railway project).
-5. Open your Spring Boot service -> **Variables** tab and add:
+1. Go to https://railway.app and open your Refira project (or create **New Project** -> **Deploy from GitHub repo** -> select `Refira`).
+2. In the Spring Boot service settings:
+   - **Root Directory:** `backend` *(update from the old `landing/landing-backend` if already deployed)*
+   - Railway auto-detects `Dockerfile` (Java 21 + Spring Boot, no Swagger, pre-created `/app/uploads` folder).
+3. Ensure **MySQL** is attached in the same Railway project.
+4. Open your Spring Boot service -> **Variables** tab and set:
    ```env
    SPRING_PROFILES_ACTIVE=prod
    PORT=8081
    DATABASE_URL=jdbc:mysql://${{MySQL.MYSQLHOST}}:${{MySQL.MYSQLPORT}}/${{MySQL.MYSQLDATABASE}}?useUnicode=true&characterEncoding=UTF-8&serverTimezone=UTC
    DATABASE_USERNAME=${{MySQL.MYSQLUSER}}
    DATABASE_PASSWORD=${{MySQL.MYSQLPASSWORD}}
-   CORS_ALLOWED_ORIGINS=https://your-vercel-app.vercel.app
-   ADMIN_API_KEY=choose-a-strong-random-key
+   CORS_ALLOWED_ORIGINS=https://your-landing.vercel.app,https://your-website.vercel.app,https://your-dashboard.vercel.app
+   JWT_SECRET=generate-a-strong-random-secret-at-least-64-characters-long
+   COOKIE_SECURE=true
+   COOKIE_SAME_SITE=None
    TRUST_PROXY=true
-   SWAGGER_ENABLED=true
+   WEBSITE_BASE_URL=https://your-website.vercel.app
+   PUBLIC_BASE_URL=https://your-backend.up.railway.app
+   SUPER_ADMIN_EMAIL=admin@refira.com
+   SUPER_ADMIN_PASSWORD=ChooseAStrongAdminPassword123!
+   DEMO_SEED_ENABLED=false
    ```
-6. Go to **Settings** -> **Networking** -> **Generate Domain**. You will get a public HTTPS URL like:
-   `https://refira-landing-backend.up.railway.app`
-7. Test `https://refira-landing-backend.up.railway.app/actuator/health` -> `{"status":"UP"}`.
+5. Verify health at `https://your-backend.up.railway.app/actuator/health` -> `{"status":"UP"}`.
 
 ---
 
-## Step 3: Deploy Frontend (Vercel — Free Forever)
+## Step 3: Deploy the 3 Frontends on Vercel (All Point to the Same Backend)
 
-1. Go to https://vercel.com and sign in with GitHub.
-2. Click **Add New...** -> **Project** -> import `Refira`.
-3. Configure:
-   - **Framework Preset:** Vite
-   - **Root Directory:** `landing/landing-frontend`
-   - **Environment Variable:**
-     - Name: `VITE_API_BASE_URL`
-     - Value: `https://refira-landing-backend.up.railway.app` (your Railway backend URL from Step 2, no trailing slash)
-4. Click **Deploy**.
-5. Copy your live Vercel URL (e.g., `https://refira.vercel.app`) and paste it into Railway's `CORS_ALLOWED_ORIGINS` variable so the backend accepts requests from your live site.
+Create 3 Vercel projects from the same `Refira` repo, all sharing the exact same `VITE_API_BASE_URL=https://your-backend.up.railway.app` (no trailing slash):
 
-Now anyone in the world can open `https://refira.vercel.app`, switch AR/EN, register as a Doctor or Multi-Platform Blogger, and their data will be stored directly in your cloud MySQL 8 database!
+| Vercel Project | Root Directory | Framework | Env Variable |
+|---|---|---|---|
+| **Landing** | `landing` *(update from old `landing/landing-frontend`)* | Vite | `VITE_API_BASE_URL=https://your-backend.up.railway.app` |
+| **Website (Marketplace)** | `website` | Vite | `VITE_API_BASE_URL=https://your-backend.up.railway.app` |
+| **Dashboard (Portal)** | `dashboard` | Vite | `VITE_API_BASE_URL=https://your-backend.up.railway.app` |
+
+After deploying, paste all three Vercel URLs (comma-separated, no trailing slashes) into Railway's `CORS_ALLOWED_ORIGINS` variable and set `WEBSITE_BASE_URL` to your Website Vercel URL so Blogger referral links point directly to your live marketplace!

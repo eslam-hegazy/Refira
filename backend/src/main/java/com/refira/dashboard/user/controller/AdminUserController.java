@@ -1,0 +1,125 @@
+package com.refira.dashboard.user.controller;
+
+import com.refira.dashboard.auth.repository.RefreshTokenRepository;
+import com.refira.dashboard.clinic.entity.ClinicStatus;
+import com.refira.dashboard.clinic.repository.ClinicRepository;
+import com.refira.dashboard.common.exception.BusinessException;
+import com.refira.dashboard.common.response.ApiResponse;
+import com.refira.dashboard.security.Role;
+import com.refira.dashboard.security.tenant.AuthenticatedUser;
+import com.refira.dashboard.user.entity.User;
+import com.refira.dashboard.user.entity.UserStatus;
+import com.refira.dashboard.user.repository.UserRepository;
+import jakarta.validation.Valid;
+import jakarta.validation.constraints.Email;
+import jakarta.validation.constraints.NotBlank;
+import jakarta.validation.constraints.NotNull;
+import jakarta.validation.constraints.Size;
+import org.springframework.data.domain.Page;
+import org.springframework.data.domain.PageRequest;
+import org.springframework.data.domain.Sort;
+import org.springframework.http.HttpStatus;
+import org.springframework.http.ResponseEntity;
+import org.springframework.security.access.prepost.PreAuthorize;
+import org.springframework.security.core.annotation.AuthenticationPrincipal;
+import org.springframework.security.crypto.password.PasswordEncoder;
+import org.springframework.transaction.annotation.Transactional;
+import org.springframework.web.bind.annotation.*;
+
+import java.time.Instant;
+import java.util.Set;
+
+@RestController
+@RequestMapping("/api/v1/admin/users")
+public class AdminUserController {
+
+    private static final Set<Role> INTERNAL_ROLES = Set.of(Role.SUPER_ADMIN, Role.FINANCE_ADMIN, Role.SUPPORT_AGENT);
+
+    public record UserSummary(Long id, String email, String fullName, String whatsappPhone, Role role, UserStatus status, Instant createdAt) {}
+    public record UpdateUserStatusRequest(@NotNull UserStatus status) {}
+    public record CreateInternalStaffRequest(
+            @NotBlank @Size(min = 2, max = 120) String fullName,
+            @NotBlank @Email @Size(max = 150) String email,
+            @NotBlank @Size(min = 8, max = 100) String password,
+            @NotNull Role role
+    ) {}
+
+    private final UserRepository userRepository;
+    private final ClinicRepository clinicRepository;
+    private final RefreshTokenRepository refreshTokenRepository;
+    private final PasswordEncoder passwordEncoder;
+
+    public AdminUserController(UserRepository userRepository,
+                               ClinicRepository clinicRepository,
+                               RefreshTokenRepository refreshTokenRepository,
+                               PasswordEncoder passwordEncoder) {
+        this.userRepository = userRepository;
+        this.clinicRepository = clinicRepository;
+        this.refreshTokenRepository = refreshTokenRepository;
+        this.passwordEncoder = passwordEncoder;
+    }
+
+    @PostMapping("/internal")
+    @PreAuthorize("hasRole('SUPER_ADMIN')")
+    @Transactional
+    public ResponseEntity<ApiResponse<UserSummary>> createInternal(@Valid @RequestBody CreateInternalStaffRequest req) {
+        if (!INTERNAL_ROLES.contains(req.role())) {
+            throw new BusinessException(HttpStatus.BAD_REQUEST, "Role must be SUPER_ADMIN, FINANCE_ADMIN, or SUPPORT_AGENT");
+        }
+        String email = req.email().trim().toLowerCase();
+        if (userRepository.existsByEmailIgnoreCase(email)) {
+            throw new BusinessException(HttpStatus.CONFLICT, "Email is already registered");
+        }
+        User u = new User();
+        u.setEmail(email);
+        u.setPasswordHash(passwordEncoder.encode(req.password()));
+        u.setFullName(req.fullName().trim());
+        u.setRole(req.role());
+        u.setStatus(UserStatus.ACTIVE);
+        u.setMustChangePassword(true);
+        u = userRepository.save(u);
+        return ResponseEntity.status(HttpStatus.CREATED).body(ApiResponse.ok("Internal staff created",
+                new UserSummary(u.getId(), u.getEmail(), u.getFullName(), u.getWhatsappPhone(), u.getRole(), u.getStatus(), u.getCreatedAt())));
+    }
+
+    @GetMapping
+    @PreAuthorize("hasAuthority('ADMIN_USERS')")
+    public ApiResponse<Page<UserSummary>> list(@RequestParam(required = false) UserStatus status,
+                                               @RequestParam(defaultValue = "0") int page,
+                                               @RequestParam(defaultValue = "50") int size) {
+        var pageable = PageRequest.of(Math.max(page, 0), Math.min(Math.max(size, 1), 100), Sort.by(Sort.Direction.DESC, "createdAt"));
+        Page<User> users = (status != null) ? userRepository.findByStatus(status, pageable) : userRepository.findAll(pageable);
+        return ApiResponse.ok(users.map(u -> new UserSummary(
+                u.getId(), u.getEmail(), u.getFullName(), u.getWhatsappPhone(), u.getRole(), u.getStatus(), u.getCreatedAt()
+        )));
+    }
+
+    @PatchMapping("/{userId}/status")
+    @PreAuthorize("hasAuthority('ADMIN_USERS')")
+    @Transactional
+    public ApiResponse<UserSummary> updateStatus(@PathVariable Long userId,
+                                                 @Valid @RequestBody UpdateUserStatusRequest req,
+                                                 @AuthenticationPrincipal AuthenticatedUser admin) {
+        User user = userRepository.findById(userId)
+                .orElseThrow(() -> new BusinessException(HttpStatus.NOT_FOUND, "User not found"));
+        user.setStatus(req.status());
+        user = userRepository.save(user);
+
+        if (req.status() != UserStatus.ACTIVE) {
+            refreshTokenRepository.revokeAllByUserId(user.getId());
+        } else if (user.getRole() == Role.DOCTOR) {
+            clinicRepository.findByOwnerUserId(user.getId()).ifPresent(c -> {
+                if (c.getStatus() == ClinicStatus.PENDING_APPROVAL) {
+                    c.setStatus(ClinicStatus.ACTIVE);
+                    c.setVerifiedAt(Instant.now());
+                    c.setVerifiedByAdminId(admin.userId());
+                    clinicRepository.save(c);
+                }
+            });
+        }
+
+        return ApiResponse.ok("User status updated", new UserSummary(
+                user.getId(), user.getEmail(), user.getFullName(), user.getWhatsappPhone(), user.getRole(), user.getStatus(), user.getCreatedAt()
+        ));
+    }
+}

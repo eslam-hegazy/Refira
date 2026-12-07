@@ -1,0 +1,17 @@
+# Production profile: MySQL 8 (Railway). All secrets come from environment variables.
+spring:
+  datasource:
+    url: ${DATABASE_URL}
+    username: ${DATABASE_USERNAME}
+    password: ${DATABASE_PASSWORD}
+    driver-class-name: com.mysql.cj.jdbc.Driver
+    hikari:
+      maximum-pool-size: 10
+
+refira:
+  trust-proxy: ${TRUST_PROXY:true}
+  jwt:
+    cookie-secure: ${COOKIE_SECURE:true}
+    cookie-same-site: ${COOKIE_SAME_SITE:None}
+  seed:
+    demo-enabled: ${DEMO_SEED_ENABLED:false}

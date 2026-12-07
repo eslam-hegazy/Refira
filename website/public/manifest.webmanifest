@@ -1,0 +1,8 @@
+{
+  "name": "Refira — ريفيرا",
+  "short_name": "Refira",
+  "start_url": "/",
+  "display": "standalone",
+  "background_color": "#FFFFFF",
+  "theme_color": "#0F4C5C"
+}

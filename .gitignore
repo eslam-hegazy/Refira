@@ -7,8 +7,9 @@ target/
 *.war
 !**/mvn/wrapper/maven-wrapper.jar
 
-# Local H2 / DB files
+# Local H2 / DB & Upload files
 data/
+uploads/
 *.mv.db
 *.trace.db
 

@@ -1,0 +1,16 @@
+FROM maven:3.9-eclipse-temurin-21-alpine AS build
+WORKDIR /app
+COPY pom.xml .
+RUN mvn -q -B dependency:go-offline
+COPY src ./src
+RUN mvn -q -B package -DskipTests
+
+FROM eclipse-temurin:21-jre-alpine
+WORKDIR /app
+RUN addgroup -S refira && adduser -S refira -G refira \
+    && mkdir -p /app/uploads/receipts /app/uploads/clinic-photos \
+    && chown -R refira:refira /app/uploads
+COPY --from=build /app/target/*.jar app.jar
+USER refira
+EXPOSE 8081
+ENTRYPOINT ["java", "-XX:+UseContainerSupport", "-XX:MaxRAMPercentage=75.0", "-jar", "app.jar"]

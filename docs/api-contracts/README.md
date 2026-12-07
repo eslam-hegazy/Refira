@@ -1,21 +1,24 @@
-# Refira API & Swagger Organization
+# Refira Unified REST API Conventions
 
-All Refira backend services follow one consistent OpenAPI 3 / Swagger grouping and URL naming convention so frontend, mobile, and QA teams can navigate APIs cleanly as the platform grows.
+All Refira frontends (`landing/`, `website/`, `dashboard/`, and future `mobile/`) consume **one unified Spring Boot API** in `backend/` (port `8081`, MySQL 8, Swagger/OpenAPI disabled by design).
 
-## Service & Swagger Group Architecture
+## Endpoint Groups (Single Backend `:8081`)
 
-| Phase | Service | Port (Local) | Swagger UI | Swagger Groups |
-|---|---|---|---|---|
-| **01** | `landing-backend` | `8081` | `http://localhost:8081/swagger-ui.html` | `01-landing-all`, `01a-landing-public`, `01b-landing-admin` |
-| **02** | `website-backend` (Planned) | `8082` | `http://localhost:8082/swagger-ui.html` | `02-website-all`, `02a-website-offers`, `02b-website-bookings`, `02c-website-affiliate` |
-| **03** | `dashboard-backend` (Planned) | `8083` | `http://localhost:8083/swagger-ui.html` | `03-dashboard-all`, `03a-auth`, `03b-admin`, `03c-doctor`, `03d-receptionist`, `03e-blogger` |
+| Module | Base Path | Auth | Consumers |
+|---|---|---|---|
+| **Landing** | `/api/v1/public/leads` | Public (Rate-limited + Honeypot) | `landing/` |
+| **Website Catalog & Tracking** | `/api/v1/public/offers`, `/api/v1/public/clinics/{id}`, `/api/v1/public/r/{refCode}`, `/api/v1/public/bookings` | Public (Rate-limited + 30m click dedup) | `website/` |
+| **Auth** | `/api/v1/auth/**` | Public login/register/refresh; JWT for `/me`, `/change-password` | `dashboard/` |
+| **Admin** | `/api/v1/admin/**` | JWT (`SUPER_ADMIN` / `FINANCE_ADMIN` / `SUPPORT_AGENT`) | `dashboard/` |
+| **Doctor** | `/api/v1/doctor/**` | JWT (`DOCTOR` — tenant-scoped by JWT `clinicId`) | `dashboard/` |
+| **Receptionist / Check-in** | `/api/v1/bookings/**` | JWT (`RECEPTIONIST` / `DOCTOR` — tenant-scoped) | `dashboard/` |
+| **Blogger** | `/api/v1/blogger/**` | JWT (`BLOGGER`) | `dashboard/` |
+| **Media & Receipts** | `/api/v1/uploads/clinic-photos/**` (public GET), `/api/v1/uploads/receipts/**` (JWT GET/POST) | Mixed | `dashboard/`, `website/` |
+| **Health** | `/actuator/health` | Public | Railway / Monitoring |
 
-## URL & Security Conventions
-- Base prefix: `/api/v1/...`
-  - Public endpoints: `/api/v1/public/**` (rate-limited, no JWT)
-  - Authenticated endpoints: `/api/v1/{role-or-domain}/**` (JWT Bearer token in Dashboard, `X-Admin-Key` in Landing)
-- Internationalization: every service supports `Accept-Language: ar` (default) and `Accept-Language: en`.
-- Uniform response envelope:
+## Response Envelope & Localization
+- Every endpoint supports `Accept-Language: ar` (default) and `Accept-Language: en`.
+- Standard JSON envelope:
   ```json
   {
     "success": true,
@@ -24,4 +27,3 @@ All Refira backend services follow one consistent OpenAPI 3 / Swagger grouping a
     "errors": null
   }
   ```
-- Production toggle: set `SWAGGER_ENABLED=false` in production environments if docs should stay internal.

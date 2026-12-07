@@ -18,47 +18,49 @@ Clinics pay a commission **only for confirmed, completed patient visits**.
 
 ## Tech Stack
 - **Frontend:** React 19 (Vite) + Tailwind CSS v4 + TypeScript, React Router, React Hook Form + Zod, Axios
-- **Backend:** Java 21, Spring Boot 3.4.x, Spring Data JPA, **MySQL 8**, Flyway, Springdoc OpenAPI / Swagger
-- **Dashboard extras:** Spring Security + JWT (Access + `HttpOnly` Refresh Cookie with rotation), Role + Permission RBAC, TanStack Table, Recharts, QR Scanner (`html5-qrcode`)
-- **Website extras:** QR Code generator (downloadable image + copyable booking code/OTP)
+- **Backend:** Java 21, Spring Boot 3.4.5 (Single Unified Backend in `backend/` on port `:8081`), Spring Data JPA, **MySQL 8**, Flyway (`V1`–`V5`), Spring Security + JWT (Access + `HttpOnly` Refresh Cookie with rotation), Role + Permission RBAC, Bucket4j Rate Limiting (Swagger/OpenAPI removed by design)
+- **Dashboard extras:** TanStack Table, Recharts, QR Scanner (`html5-qrcode`)
+- **Website extras:** QR Code generator (`qrcode.react` downloadable PNG + copyable booking code/OTP), 14-day Last-Click Affiliate Attribution
 
 ---
 
 ## Repository Layout
+Each part of Refira has its own clean, dedicated top-level folder:
 ```
 Refira/
+├── backend/                SINGLE Unified Spring Boot API (:8081, MySQL 8, Flyway V1–V5, NO Swagger)
+│   ├── src/main/java/com/refira/
+│   │   ├── landing/        Pre-launch leads API (/api/v1/public/leads)
+│   │   ├── dashboard/      Auth, RBAC, Admin, Doctor, Receptionist, Blogger, Finance, Uploads
+│   │   └── website/        Public offers, clinic profiles, /r/{refCode}, public bookings
+│   ├── Dockerfile          Railway production container (Java 21)
+│   └── pom.xml             Artifact: com.refira:refira-backend
+│
+├── database/               Dedicated MySQL 8 Database folder
+│   ├── migrations/         Ordered Flyway SQL migrations (V1–V5)
+│   ├── schema/             full_schema_mysql8.sql (ready for MySQL Workbench)
+│   ├── scripts/            start-local-mysql.ps1, reset-local-db.sql, sync-migrations.ps1
+│   └── README.md           Full 17-table reference & MySQL Workbench setup
+│
+├── landing/                Phase 1 — Pre-launch Landing Page (React/Vite :5173)
+├── website/                Phase 3 — Public Marketplace & Patient Booking (React/Vite :5174)
+├── dashboard/              Phase 2 — Multi-Role Portal: Admin/Doctor/Reception/Blogger (React/Vite :5175)
+├── mobile/                 Phase 4 (Future) — React Native / Expo app
 ├── brand/                  Logo files & brand guidelines
-├── docs/                   Deployment guide, DB map, API/Swagger conventions
-├── infra/                  Nginx configs, deploy scripts
-│
-├── landing/                Phase 1 (LIVE): pre-launch lead collection
-│   ├── landing-frontend/   React: one-page site (sections/*), deployed on Vercel
-│   └── landing-backend/    Spring (:8081): POST /api/v1/public/leads, deployed on Railway
-│
-├── dashboard/              Phase 2 (NEXT): multi-role management & core schema owner
-│   ├── dashboard-frontend/ React: unified login + role-based dashboards
-│   └── dashboard-backend/  Spring (:8083): auth, RBAC, core schema, bookings, QR/OTP, wallets, ledger, strikes
-│
-├── website/                Phase 3: public marketplace & fast patient booking
-│   ├── website-frontend/   React: home, offers, offer details, booking + QR/OTP success screen
-│   └── website-backend/    Spring (:8082): public offers, affiliate click tracking, bookings (ddl-auto: validate)
-│
-└── mobile/                 FUTURE (not started): React Native / Expo app consuming the same APIs
+├── docs/                   Deployment guide (DEPLOY.md), API contracts, architecture
+├── infra/                  Nginx configs & deploy scripts
+└── README.md
 ```
 
 ---
 
 ## Database Ownership (MySQL 8 — Single Schema `refira`)
-All services share one MySQL 8 schema named **`refira`**:
-- **`landing-backend` (Active):** owns `landing_leads` and `landing_lead_social_accounts` using default Flyway table (`flyway_schema_history`).
-- **`dashboard-backend` (Core Owner):** single owner of all core, financial, audit, and anti-bypass tables using a **separate Flyway history table** (`spring.flyway.table: flyway_history_dashboard`) so it coexists cleanly with `landing-backend` on the same schema.
-- **`website-backend`:** uses `ddl-auto: validate` and **never** alters the schema.
-
-### Core Tables (Owned by `dashboard-backend`)
-- **Config & Auth:** `platform_settings`, `users`, `refresh_tokens`
-- **Marketplace & Clinics:** `clinics`, `clinic_staff`, `services`, `affiliate_links`
-- **Bookings & Audit:** `bookings`, `booking_audit_logs`, `clinic_violations`
-- **Financials:** `wallets`, `ledger_transactions`, `clinic_settlements`, `payout_requests`
+One unified backend (`backend/`) owns the entire MySQL 8 schema **`refira`** using the default Flyway history table (`flyway_schema_history`) — preserving Railway's existing `V1` checksum with zero downtime. All SQL migrations, combined schema, and local MySQL Workbench helper scripts live in [`database/`](database/README.md):
+- **`V1__create_landing_tables.sql`:** `landing_leads`, `landing_lead_social_accounts`
+- **`V2__create_core_tables.sql`:** `platform_settings`, `users`, `refresh_tokens`, `clinics`, `clinic_staff`, `services`, `affiliate_links`, `bookings`, `booking_audit_logs`, `clinic_violations`, `wallets`, `ledger_transactions`, `clinic_settlements`, `payout_requests`
+- **`V3__clinic_profile_media_and_phones.sql`:** clinic `location_url`, `image_url`, `additional_phones`
+- **`V4__settlement_and_payout_transfer_details.sql`:** `clinic_settlements.sender_account`, `payout_requests.receipt_url`
+- **`V5__service_slots_wait_time_and_doctors.sql`:** `services.waiting_time_minutes`, `available_slots`, `performing_doctors`
 
 ---
 
@@ -69,11 +71,12 @@ All services share one MySQL 8 schema named **`refira`**:
   - **Receptionist:** Never self-registers; created directly by the **Doctor** inside `doctor/staff` and automatically bound to the doctor's `clinic_id`.
   - **Admin / Internal Staff:** Seeded or created by `SUPER_ADMIN` only.
 - **Extensible RBAC:** Built with Role + granular Permissions (`@PreAuthorize`) so adding future roles (e.g., `FINANCE_ADMIN`, `SUPPORT_AGENT`, `CLINIC_MANAGER`) requires zero architectural refactoring.
-- **Current 4 Core Roles:**
-  1. **`SUPER_ADMIN`:** Reviews Landing leads & approves/converts accounts, approves clinics (with `license_number` verification) & service price/commission changes, manages `platform_settings`, reviews disputes & clinic strikes, approves clinic settlements & blogger payouts, views immutable audit logs.
-  2. **`DOCTOR` (Clinic Owner):** Manages clinic profile, creates/edits/pauses `services` (sets price, `max_daily_bookings`, and **blogger commission % >= Admin's minimum floor**), manages `clinic_staff` (Receptionists), views **all Receptionist bookings/call notes**, sees **KPI cards + Recharts weekly/monthly completed patients graph**, and submits settlement/top-up transfers.
-  3. **`RECEPTIONIST`:** Mobile-friendly `Bookings Queue` for their clinic only; quick call (`tel:`) & WhatsApp follow-up buttons; updates follow-up status (`NEW` -> `CONTACTED` -> `CONFIRMED`) & notes; confirms arrival via **QR Code scan** OR **manual booking code + OTP entry**. Cannot view clinic financials or other clinics.
-  4. **`BLOGGER`:** Browses approved `Marketplace` offers, generates referral links & promo codes, inspects **per-link analytics & booking details** (clicks, bookings, status breakdown, conversion rate, weekly/monthly chart — **without patient PII**), tracks `Wallet` (`pending_balance`, `available_balance`, `locked_balance`), and requests partial or full payouts.
+- **Current 4 Core Roles (+ Built-in `FINANCE_ADMIN` & `SUPPORT_AGENT`):**
+  1. **`SUPER_ADMIN`:** Reviews Landing leads & approves/converts accounts, approves clinics (with `license_number` verification & credit limit control) & service price/commission changes, creates internal staff (`FINANCE_ADMIN`/`SUPPORT_AGENT`), manages **Platform Profit & Cashflow Dashboard** (money in vs. money out, net cashflow, date range & custom date filters, daily chart), configures **Commission Split** (`platform_fee_percent` + `min_blogger_commission_percent` with live split simulator), reviews **Anti-Bypass Risk Alerts**, clinic strikes (with optional `FORCE_COMPLETED` booking), **Bookings & Audit Logs**, and inspects detailed clinic settlements & blogger payouts with inline **JWT-protected receipt screenshot previews**.
+  2. **`DOCTOR` (Clinic Owner):** Manages full **Clinic Profile** (Google Maps `location_url`, **required** clinic photo upload, multiple phone numbers, pause/resume bookings), creates/edits/pauses `services` (price, `max_daily_bookings`, **blogger commission % >= Admin's minimum floor**, **booking slots**, **expected waiting time**, and **performing doctors**), manages `clinic_staff` (Receptionists), views **all Receptionist bookings/call notes**, tracks **KPIs (including Confirmed Appointments after WhatsApp/Phone)**, **Clinic Cashflow Summary** (Money In / Commissions / Paid Settlements / Net Profit), and Recharts trend graph, and submits InstaPay/E-Wallet settlements with **sender account + required receipt screenshot**.
+  3. **`RECEPTIONIST`:** Mobile-friendly `Bookings Queue` for their clinic only; prominent **"Amount to Collect from Patient"** badge on every booking card and inside the Check-in modal; quick call (`tel:`) & normalized WhatsApp follow-up buttons; updates follow-up status (`NEW` -> `CONTACTED` -> `CONFIRMED` / `NO_SHOW` / `CANCELLED`) & notes; confirms arrival via **QR Code scan** OR **manual booking code + OTP entry**. Cannot view clinic financials or other clinics.
+  4. **`BLOGGER`:** Browses approved `Marketplace` offers (showing waiting time, available slots, and performing doctors), opens full **Clinic Profile Modal** (photo, verified badge, address, map link, phone numbers, approved services), generates referral links & copyable promo codes, inspects **per-link analytics & weekly/monthly Recharts graph** (**without patient PII**), tracks **Wallet Cashflow** (`totalEarned`, `totalWithdrawn`, `pending_balance`, `available_balance`, `locked_balance`) + **In/Out Ledger filters**, and requests partial or full payouts.
+- **Full AR / EN Localization:** All statuses, roles, specialties, payment methods, settings titles/descriptions, and currency (`ج.م` / `EGP`) switch cleanly between Arabic (RTL) and English (LTR).
 
 ---
 
@@ -183,8 +186,40 @@ com.refira.<app>/
 
 ---
 
+## Local Run (Unified Backend on MySQL 8 + All Frontends)
+1. Start local **MySQL 8** on port `3306` (either via Windows Service or the helper script in `database/scripts/`):
+```powershell
+.\database\scripts\start-local-mysql.ps1
+```
+   - Open in **MySQL Workbench**: `127.0.0.1:3306` | user `root` | password `123456` | schema `refira` (auto-created).
+2. Start the **single unified backend** on port `8081` (auto-runs Flyway `V1`–`V5` and seeds demo accounts when `DEMO_SEED_ENABLED=true`):
+```powershell
+cd backend
+mvn spring-boot:run
+```
+3. Start any or all of the 3 frontends (all Vite dev proxies point to `http://localhost:8081`):
+```powershell
+# Landing (:5173)
+cd landing; npm install; npm run dev
+
+# Public Marketplace Website (:5174)
+cd website; npm install; npm run dev
+
+# Multi-Role Dashboard (:5175)
+cd dashboard; npm install; npm run dev
+```
+- **Landing:** `http://localhost:5173` | **Website:** `http://localhost:5174` | **Dashboard:** `http://localhost:5175/login` | **Health:** `http://localhost:8081/actuator/health`
+- **Seeded Demo Accounts (when `DEMO_SEED_ENABLED=true`):**
+  - `SUPER_ADMIN`: `admin@refira.com` / `Admin@123456`
+  - `DOCTOR`: `doctor@refira.com` / `Doctor@123456`
+  - `RECEPTIONIST`: `reception@refira.com` / `Reception@123456`
+  - `BLOGGER`: `blogger@refira.com` / `Blogger@123456`
+  - Sample Check-in Codes: `REF-100003` (OTP `333333`) & `REF-100001` (OTP `111111`).
+
+---
+
 ## Build Phases
-1. **Phase 1 — Landing (LIVE):** Pre-launch lead collection for clinics & bloggers (`landing-frontend` + `landing-backend` + MySQL 8).
-2. **Phase 2 — Dashboard (IN PROGRESS / NEXT):** Core MySQL schema (Flyway), unified Auth & extensible RBAC, Admin leads/approvals/settings/strikes, Doctor services/staff/bookings/analytics charts, Receptionist bookings queue + QR/OTP check-in, Blogger marketplace/referral link analytics/wallet & payouts, Clinic InstaPay/E-Wallet settlements.
-3. **Phase 3 — Website:** Public marketplace, affiliate click tracking, fast booking flow, QR Code + manual code confirmation page.
-4. **Phase 4 — Mobile (Future):** React Native / Expo app consuming the same REST APIs.
+1. **Phase 1 — Landing (LIVE):** Pre-launch lead collection for clinics & bloggers (`landing/` + unified `backend/` + MySQL 8 in `database/`).
+2. **Phase 2 — Dashboard (IMPLEMENTED):** Unified MySQL 8 schema (`V1`–`V5` Flyway), Auth & extensible RBAC, Admin profit/cashflow dashboard, commission split calculator, leads/approvals/settings/anti-bypass risk alerts/strikes/audit logs, Doctor profile (photo/location/phones), services (slots/wait time/performing doctors), confirmed appointments, cashflow & charts, Receptionist bookings queue (collection amount + QR/OTP check-in), Blogger marketplace + clinic profile modal + link analytics + wallet cashflow & ledger, and Clinic InstaPay/E-Wallet settlements with receipt screenshot proof (`dashboard/`).
+3. **Phase 3 — Website (IMPLEMENTED):** Public marketplace (`website/`), offers search & filters, offer details with slot picker, waiting time & performing doctors, public clinic profile, `/r/:refCode` 14-day Last-Click attribution, fast patient booking, and downloadable QR Code + manual booking code/OTP confirmation page.
+4. **Phase 4 — Mobile (Future):** React Native / Expo app (`mobile/`) consuming the same unified REST APIs.

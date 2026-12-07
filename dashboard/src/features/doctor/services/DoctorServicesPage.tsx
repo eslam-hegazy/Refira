@@ -1,0 +1,331 @@
+import { useEffect, useState } from 'react';
+import { CalendarClock, Clock, Pencil, Plus, Stethoscope, Trash2, X } from 'lucide-react';
+import { StatusBadge } from '../../../components/ui/StatusBadge';
+import { useLanguage } from '../../../app/providers/LanguageContext';
+import {
+  parseDoctors,
+  parseSlots,
+  tCurrency,
+  tDay,
+  WEEK_DAYS,
+  type ParsedDoctor,
+  type ParsedSlot,
+} from '../../../lib/i18n/labels';
+import { api, extractErrorMessage } from '../../../services/api/client';
+import type { ApiResponse, ClinicServiceItem } from '../../../services/api/types';
+
+export function DoctorServicesPage() {
+  const { lang } = useLanguage();
+  const cur = tCurrency(lang);
+  const [services, setServices] = useState<ClinicServiceItem[]>([]);
+  const [minCommission, setMinCommission] = useState<number>(10);
+  const [editingId, setEditingId] = useState<number | null>(null);
+  const [title, setTitle] = useState('');
+  const [specialty, setSpecialty] = useState('DERMATOLOGY');
+  const [originalPrice, setOriginalPrice] = useState('');
+  const [offerPrice, setOfferPrice] = useState('');
+  const [bloggerCommissionPercent, setBloggerCommissionPercent] = useState('10');
+  const [maxDailyBookings, setMaxDailyBookings] = useState('15');
+  const [waitingTimeMinutes, setWaitingTimeMinutes] = useState('15');
+  const [slots, setSlots] = useState<ParsedSlot[]>([{ day: 'SAT', from: '14:00', to: '20:00', slotMinutes: 30 }]);
+  const [doctors, setDoctors] = useState<ParsedDoctor[]>([{ name: '', title: '' }]);
+  const [description, setDescription] = useState('');
+  const [error, setError] = useState('');
+  const [msg, setMsg] = useState('');
+
+  const load = () => {
+    api.get<ApiResponse<ClinicServiceItem[]>>('/api/v1/doctor/services').then((r) => setServices(r.data.data));
+    api
+      .get<ApiResponse<{ minBloggerCommissionPercent: number }>>('/api/v1/doctor/services/commission-floor')
+      .then((r) => {
+        const floor = Number(r.data.data.minBloggerCommissionPercent ?? 10);
+        setMinCommission(floor);
+      })
+      .catch(() => {});
+  };
+
+  useEffect(load, []);
+
+  const resetForm = () => {
+    setEditingId(null);
+    setTitle('');
+    setSpecialty('DERMATOLOGY');
+    setOriginalPrice('');
+    setOfferPrice('');
+    setBloggerCommissionPercent(String(minCommission));
+    setMaxDailyBookings('15');
+    setWaitingTimeMinutes('15');
+    setSlots([{ day: 'SAT', from: '14:00', to: '20:00', slotMinutes: 30 }]);
+    setDoctors([{ name: '', title: '' }]);
+    setDescription('');
+    setError('');
+  };
+
+  const startEdit = (s: ClinicServiceItem) => {
+    setEditingId(s.id);
+    setTitle(s.title);
+    setSpecialty(s.specialty);
+    setOriginalPrice(s.originalPrice != null ? String(s.originalPrice) : '');
+    setOfferPrice(String(s.offerPrice));
+    setBloggerCommissionPercent(String(s.bloggerCommissionPercent));
+    setMaxDailyBookings(s.maxDailyBookings != null ? String(s.maxDailyBookings) : '');
+    setWaitingTimeMinutes(s.waitingTimeMinutes != null ? String(s.waitingTimeMinutes) : '15');
+    const parsedSlots = parseSlots(s.availableSlots);
+    setSlots(parsedSlots.length > 0 ? parsedSlots : [{ day: 'SAT', from: '14:00', to: '20:00', slotMinutes: 30 }]);
+    const parsedDocs = parseDoctors(s.performingDoctors);
+    setDoctors(parsedDocs.length > 0 ? parsedDocs : [{ name: '', title: '' }]);
+    setDescription(s.description ?? '');
+    setError('');
+    setMsg('');
+    window.scrollTo({ top: 0, behavior: 'smooth' });
+  };
+
+  const addSlot = () => setSlots((p) => [...p, { day: 'MON', from: '16:00', to: '21:00', slotMinutes: 30 }]);
+  const updateSlot = (idx: number, patch: Partial<ParsedSlot>) =>
+    setSlots((p) => p.map((s, i) => (i === idx ? { ...s, ...patch } : s)));
+  const removeSlot = (idx: number) => setSlots((p) => p.filter((_, i) => i !== idx));
+
+  const addDoctor = () => setDoctors((p) => [...p, { name: '', title: '' }]);
+  const updateDoctor = (idx: number, patch: Partial<ParsedDoctor>) =>
+    setDoctors((p) => p.map((d, i) => (i === idx ? { ...d, ...patch } : d)));
+  const removeDoctor = (idx: number) => setDoctors((p) => p.filter((_, i) => i !== idx));
+
+  const handleSubmit = async (e: React.FormEvent) => {
+    e.preventDefault();
+    setError('');
+    setMsg('');
+    const validSlots = slots.filter((s) => s.day && s.from && s.to);
+    const validDoctors = doctors.filter((d) => d.name.trim());
+    const payload = {
+      title,
+      specialty,
+      originalPrice: originalPrice ? Number(originalPrice) : undefined,
+      offerPrice: Number(offerPrice),
+      bloggerCommissionPercent: Number(bloggerCommissionPercent),
+      maxDailyBookings: maxDailyBookings ? Number(maxDailyBookings) : undefined,
+      waitingTimeMinutes: waitingTimeMinutes ? Number(waitingTimeMinutes) : undefined,
+      availableSlots: validSlots.length > 0 ? JSON.stringify(validSlots) : undefined,
+      performingDoctors: validDoctors.length > 0 ? JSON.stringify(validDoctors) : undefined,
+      description,
+    };
+    try {
+      if (editingId != null) {
+        await api.put(`/api/v1/doctor/services/${editingId}`, payload);
+        setMsg(
+          lang === 'ar'
+            ? 'تم تحديث العرض (في حالة تعديل السعر أو العمولة سيتم إرساله لمراجعة الإدارة)'
+            : 'Service updated (price/commission edits trigger Admin re-approval)'
+        );
+      } else {
+        await api.post('/api/v1/doctor/services', payload);
+        setMsg(lang === 'ar' ? 'تم إرسال العرض للموافقة بنجاح' : 'Service submitted for approval');
+      }
+      resetForm();
+      load();
+    } catch (err) {
+      setError(extractErrorMessage(err));
+    }
+  };
+
+  const toggleStatus = async (s: ClinicServiceItem) => {
+    const next = s.status === 'ACTIVE' ? 'PAUSED' : 'ACTIVE';
+    await api.patch(`/api/v1/doctor/services/${s.id}/status`, { status: next });
+    load();
+  };
+
+  return (
+    <div className="space-y-6">
+      <div>
+        <h1 className="text-2xl font-black text-[#0F4C5C]">
+          {lang === 'ar' ? 'إدارة العروض والخدمات والمواعيد' : 'Clinic Services, Slots & Doctors'}
+        </h1>
+        <p className="text-sm text-slate-500">
+          {lang === 'ar'
+            ? `حدّد السعر، نسبة البلوجر (الحد الأدنى ${minCommission}%)، مواعيد الحجز المتاحة، مدة الانتظار، والأطباء القائمين بالكشف`
+            : `Set pricing, blogger commission (min ${minCommission}%), available booking slots, wait time, and performing doctors`}
+        </p>
+      </div>
+
+      <form onSubmit={handleSubmit} className="bg-white rounded-2xl border border-slate-200 p-5 space-y-5">
+        <div className="flex items-center justify-between">
+          <h2 className="font-extrabold text-[#0F4C5C] flex items-center gap-2">
+            {editingId != null ? <Pencil className="w-4 h-4" /> : <Plus className="w-4 h-4" />}
+            <span>
+              {editingId != null
+                ? lang === 'ar'
+                  ? `تعديل العرض #${editingId}`
+                  : `Edit Service #${editingId}`
+                : lang === 'ar'
+                  ? 'إضافة عرض / خدمة جديدة'
+                  : 'Add New Service'}
+            </span>
+          </h2>
+          {editingId != null && (
+            <button type="button" onClick={resetForm} className="inline-flex items-center gap-1 text-xs font-bold text-slate-500 hover:text-slate-800">
+              <X className="w-4 h-4" />
+              <span>{lang === 'ar' ? 'إلغاء التعديل' : 'Cancel Edit'}</span>
+            </button>
+          )}
+        </div>
+
+        <div className="grid sm:grid-cols-2 lg:grid-cols-3 gap-4">
+          <input required value={title} onChange={(e) => setTitle(e.target.value)} placeholder={lang === 'ar' ? 'اسم الخدمة (مثلاً: جلسة هيدرافيشل) *' : 'Service Title *'} className="px-3.5 py-2.5 rounded-xl border border-slate-300" />
+          <select value={specialty} onChange={(e) => setSpecialty(e.target.value)} className="px-3.5 py-2.5 rounded-xl border border-slate-300 bg-white">
+            <option value="DERMATOLOGY">{lang === 'ar' ? 'جلدية وليزر' : 'Dermatology'}</option>
+            <option value="DENTAL">{lang === 'ar' ? 'أسنان وتجميل' : 'Dental'}</option>
+            <option value="PLASTIC_SURGERY">{lang === 'ar' ? 'جراحة تجميل' : 'Plastic Surgery'}</option>
+            <option value="NUTRITION">{lang === 'ar' ? 'تغذية' : 'Nutrition'}</option>
+          </select>
+          <input type="number" value={originalPrice} onChange={(e) => setOriginalPrice(e.target.value)} placeholder={lang === 'ar' ? `السعر الأصلي (${cur} — اختياري)` : `Original Price (${cur})`} className="px-3.5 py-2.5 rounded-xl border border-slate-300" />
+          <input type="number" required min="1" value={offerPrice} onChange={(e) => setOfferPrice(e.target.value)} placeholder={lang === 'ar' ? `سعر العرض (${cur}) *` : `Offer Price (${cur}) *`} className="px-3.5 py-2.5 rounded-xl border border-slate-300" />
+          <input type="number" step="0.5" min={minCommission} max="80" required value={bloggerCommissionPercent} onChange={(e) => setBloggerCommissionPercent(e.target.value)} placeholder={lang === 'ar' ? `نسبة البلوجر % (لا تقل عن ${minCommission})` : `Blogger Commission % (min ${minCommission})`} className="px-3.5 py-2.5 rounded-xl border border-slate-300" />
+          <input type="number" min="1" value={maxDailyBookings} onChange={(e) => setMaxDailyBookings(e.target.value)} placeholder={lang === 'ar' ? 'أقصى حجوزات يومية' : 'Max Daily Bookings'} className="px-3.5 py-2.5 rounded-xl border border-slate-300" />
+          <div className="sm:col-span-2 lg:col-span-3">
+            <label className="block text-xs font-bold text-slate-700 mb-1">
+              {lang === 'ar' ? 'مدة الانتظار المتوقعة في العيادة (بالدقائق)' : 'Expected Waiting Time (Minutes)'}
+            </label>
+            <input type="number" min="0" max="240" value={waitingTimeMinutes} onChange={(e) => setWaitingTimeMinutes(e.target.value)} placeholder="15" className="w-full sm:w-56 px-3.5 py-2 rounded-xl border border-slate-300" />
+          </div>
+        </div>
+
+        {/* Booking Slots Builder */}
+        <div className="space-y-2.5 pt-2 border-t border-slate-100">
+          <div className="flex items-center justify-between">
+            <label className="text-xs font-extrabold text-[#0F4C5C] flex items-center gap-1.5">
+              <CalendarClock className="w-4 h-4" />
+              <span>{lang === 'ar' ? 'المواعيد المتاحة للحجز (Slots)' : 'Available Booking Slots'}</span>
+            </label>
+            <button type="button" onClick={addSlot} className="inline-flex items-center gap-1 text-xs font-extrabold text-[#0F4C5C] hover:underline">
+              <Plus className="w-3.5 h-3.5" />
+              <span>{lang === 'ar' ? 'إضافة ميعاد' : 'Add Slot'}</span>
+            </button>
+          </div>
+          <div className="space-y-2">
+            {slots.map((sl, idx) => (
+              <div key={idx} className="grid grid-cols-2 sm:grid-cols-5 gap-2 items-center bg-slate-50 p-2.5 rounded-xl border border-slate-200/70">
+                <select value={sl.day} onChange={(e) => updateSlot(idx, { day: e.target.value })} className="px-2.5 py-2 rounded-lg border border-slate-300 bg-white text-xs font-bold">
+                  {WEEK_DAYS.map((d) => (
+                    <option key={d} value={d}>{tDay(d, lang)}</option>
+                  ))}
+                </select>
+                <input type="time" value={sl.from} onChange={(e) => updateSlot(idx, { from: e.target.value })} className="px-2.5 py-2 rounded-lg border border-slate-300 bg-white text-xs" />
+                <input type="time" value={sl.to} onChange={(e) => updateSlot(idx, { to: e.target.value })} className="px-2.5 py-2 rounded-lg border border-slate-300 bg-white text-xs" />
+                <select value={sl.slotMinutes} onChange={(e) => updateSlot(idx, { slotMinutes: Number(e.target.value) })} className="px-2.5 py-2 rounded-lg border border-slate-300 bg-white text-xs">
+                  {[15, 20, 30, 45, 60].map((m) => (
+                    <option key={m} value={m}>{lang === 'ar' ? `كل ${m} دقيقة` : `Every ${m} min`}</option>
+                  ))}
+                </select>
+                <button type="button" onClick={() => removeSlot(idx)} className="p-2 rounded-lg bg-rose-50 text-rose-600 hover:bg-rose-100 justify-self-end">
+                  <Trash2 className="w-4 h-4" />
+                </button>
+              </div>
+            ))}
+          </div>
+        </div>
+
+        {/* Performing Doctors */}
+        <div className="space-y-2.5 pt-2 border-t border-slate-100">
+          <div className="flex items-center justify-between">
+            <label className="text-xs font-extrabold text-[#0F4C5C] flex items-center gap-1.5">
+              <Stethoscope className="w-4 h-4" />
+              <span>{lang === 'ar' ? 'الأطباء القائمون بالكشف في هذه الخدمة' : 'Performing Doctors for This Service'}</span>
+            </label>
+            <button type="button" onClick={addDoctor} className="inline-flex items-center gap-1 text-xs font-extrabold text-[#0F4C5C] hover:underline">
+              <Plus className="w-3.5 h-3.5" />
+              <span>{lang === 'ar' ? 'إضافة دكتور' : 'Add Doctor'}</span>
+            </button>
+          </div>
+          <div className="space-y-2">
+            {doctors.map((doc, idx) => (
+              <div key={idx} className="flex flex-wrap sm:flex-nowrap items-center gap-2">
+                <input
+                  value={doc.name}
+                  onChange={(e) => updateDoctor(idx, { name: e.target.value })}
+                  placeholder={lang === 'ar' ? 'اسم الدكتور (مثلاً: د. أحمد المنصور)' : 'Doctor Name'}
+                  className="flex-1 px-3 py-2 rounded-xl border border-slate-300 text-xs"
+                />
+                <input
+                  value={doc.title}
+                  onChange={(e) => updateDoctor(idx, { title: e.target.value })}
+                  placeholder={lang === 'ar' ? 'اللقب / التخصص (مثلاً: استشاري الجلدية والليزر)' : 'Title / Specialty'}
+                  className="flex-1 px-3 py-2 rounded-xl border border-slate-300 text-xs"
+                />
+                {doctors.length > 1 && (
+                  <button type="button" onClick={() => removeDoctor(idx)} className="p-2 rounded-xl bg-rose-50 text-rose-600 hover:bg-rose-100">
+                    <Trash2 className="w-4 h-4" />
+                  </button>
+                )}
+              </div>
+            ))}
+          </div>
+        </div>
+
+        <textarea value={description} onChange={(e) => setDescription(e.target.value)} rows={2} placeholder={lang === 'ar' ? 'وصف العرض والتفاصيل...' : 'Service description...'} className="w-full px-3.5 py-2.5 rounded-xl border border-slate-300" />
+        {error && <p className="text-xs font-bold text-rose-600">{error}</p>}
+        {msg && <p className="text-xs font-bold text-emerald-700">{msg}</p>}
+        <button type="submit" className="px-6 py-2.5 rounded-xl bg-[#F59E0B] hover:bg-[#D97706] text-slate-950 font-extrabold">
+          {editingId != null
+            ? lang === 'ar'
+              ? 'حفظ التعديلات'
+              : 'Save Changes'
+            : lang === 'ar'
+              ? 'إرسال العرض للموافقة'
+              : 'Submit Service'}
+        </button>
+      </form>
+
+      <div className="grid gap-3">
+        {services.map((s) => {
+          const sSlots = parseSlots(s.availableSlots);
+          const sDocs = parseDoctors(s.performingDoctors);
+          return (
+            <div key={s.id} className="bg-white rounded-2xl border border-slate-200 p-4 flex flex-wrap items-start justify-between gap-4">
+              <div className="space-y-2">
+                <div className="flex items-center gap-2 flex-wrap">
+                  <h3 className="font-extrabold text-slate-900">{s.title}</h3>
+                  <StatusBadge status={s.approvalStatus} />
+                  <StatusBadge status={s.status} />
+                </div>
+                <p className="text-xs text-slate-600">
+                  {s.offerPrice} {cur} • {lang === 'ar' ? 'عمولة البلوجر:' : 'Blogger:'} <strong>{s.bloggerCommissionPercent}%</strong>
+                  {s.maxDailyBookings ? ` • ${lang === 'ar' ? 'الحد اليومي:' : 'Max/day:'} ${s.maxDailyBookings}` : ''}
+                  {s.waitingTimeMinutes != null ? ` • ${lang === 'ar' ? 'مدة الانتظار:' : 'Wait:'} ${s.waitingTimeMinutes} ${lang === 'ar' ? 'دقيقة' : 'min'}` : ''}
+                </p>
+                {sDocs.length > 0 && (
+                  <div className="flex flex-wrap gap-1.5">
+                    {sDocs.map((d, i) => (
+                      <span key={i} className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-lg bg-[#EAF4F6] text-[#0F4C5C] text-[11px] font-bold">
+                        <Stethoscope className="w-3 h-3" />
+                        {d.name}{d.title ? ` (${d.title})` : ''}
+                      </span>
+                    ))}
+                  </div>
+                )}
+                {sSlots.length > 0 && (
+                  <div className="flex flex-wrap gap-1.5">
+                    {sSlots.map((sl, i) => (
+                      <span key={i} className="inline-flex items-center gap-1 px-2 py-0.5 rounded-lg bg-slate-100 text-slate-700 text-[11px] font-semibold">
+                        <Clock className="w-3 h-3 text-slate-500" />
+                        {tDay(sl.day, lang)}: <span dir="ltr">{sl.from} - {sl.to}</span>
+                      </span>
+                    ))}
+                  </div>
+                )}
+                {s.rejectionReason && <p className="text-xs text-rose-600 mt-1">{s.rejectionReason}</p>}
+              </div>
+              <div className="flex gap-2">
+                <button type="button" onClick={() => startEdit(s)} className="inline-flex items-center gap-1 px-3.5 py-2 rounded-xl bg-[#EAF4F6] text-[#0F4C5C] text-xs font-bold">
+                  <Pencil className="w-3.5 h-3.5" />
+                  <span>{lang === 'ar' ? 'تعديل' : 'Edit'}</span>
+                </button>
+                <button type="button" onClick={() => toggleStatus(s)} className="px-4 py-2 rounded-xl bg-slate-100 hover:bg-slate-200 text-xs font-bold text-slate-800">
+                  {s.status === 'ACTIVE' ? (lang === 'ar' ? 'إيقاف مؤقت' : 'Pause') : (lang === 'ar' ? 'تفعيل' : 'Activate')}
+                </button>
+              </div>
+            </div>
+          );
+        })}
+      </div>
+    </div>
+  );
+}

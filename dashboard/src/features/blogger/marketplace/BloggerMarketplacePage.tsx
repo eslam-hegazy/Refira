@@ -1,0 +1,337 @@
+import { useEffect, useState } from 'react';
+import {
+  Building2,
+  Check,
+  CheckCircle2,
+  Clock,
+  Copy,
+  ExternalLink,
+  Link2,
+  MapPin,
+  Phone,
+  Sparkles,
+  Stethoscope,
+  X,
+} from 'lucide-react';
+import { useLanguage } from '../../../app/providers/LanguageContext';
+import { parseDoctors, parseSlots, tCurrency, tDay, tSpecialty } from '../../../lib/i18n/labels';
+import { api, extractErrorMessage } from '../../../services/api/client';
+import type {
+  AffiliateLinkSummary,
+  ApiResponse,
+  BloggerClinicProfile,
+  MarketplaceOffer,
+  PageResponse,
+} from '../../../services/api/types';
+
+export function BloggerMarketplacePage() {
+  const { lang } = useLanguage();
+  const cur = tCurrency(lang);
+  const [offers, setOffers] = useState<MarketplaceOffer[]>([]);
+  const [generated, setGenerated] = useState<AffiliateLinkSummary | null>(null);
+  const [clinicProfile, setClinicProfile] = useState<BloggerClinicProfile | null>(null);
+  const [copied, setCopied] = useState(false);
+  const [error, setError] = useState('');
+
+  useEffect(() => {
+    api
+      .get<ApiResponse<PageResponse<MarketplaceOffer>>>('/api/v1/blogger/marketplace')
+      .then((r) => setOffers(r.data.data.content));
+  }, []);
+
+  const generateLink = async (serviceId: number) => {
+    setError('');
+    try {
+      const res = await api.post<ApiResponse<AffiliateLinkSummary>>('/api/v1/blogger/links', { serviceId });
+      setGenerated(res.data.data);
+      setClinicProfile(null);
+      window.scrollTo({ top: 0, behavior: 'smooth' });
+    } catch (err) {
+      setError(extractErrorMessage(err));
+    }
+  };
+
+  const openClinicProfile = async (clinicId: number) => {
+    setError('');
+    try {
+      const res = await api.get<ApiResponse<BloggerClinicProfile>>(`/api/v1/blogger/clinics/${clinicId}`);
+      setClinicProfile(res.data.data);
+    } catch (err) {
+      setError(extractErrorMessage(err));
+    }
+  };
+
+  return (
+    <div className="space-y-6">
+      <div>
+        <h1 className="text-2xl font-black text-[#0F4C5C]">
+          {lang === 'ar' ? 'سوق العروض المعتمدة' : 'Approved Offers Marketplace'}
+        </h1>
+        <p className="text-sm text-slate-500">
+          {lang === 'ar'
+            ? 'استعرض العروض، الأطباء القائمين بالكشف، مواعيد الحجز، وملف كل عيادة قبل توليد لينك الإحالة'
+            : 'Inspect offers, performing doctors, booking slots, and clinic profiles before generating your referral link'}
+        </p>
+      </div>
+
+      {error && <div className="p-3 rounded-xl bg-rose-50 text-rose-700 text-xs font-bold">{error}</div>}
+
+      {generated && (
+        <div className="p-5 rounded-2xl bg-[#EAF4F6] border border-[#0F4C5C]/20 flex flex-wrap items-center justify-between gap-4">
+          <div>
+            <p className="text-xs font-bold text-[#0F4C5C]">
+              {lang === 'ar' ? `لينك الحجز المباشر لـ "${generated.serviceTitle}" جاهز:` : `Direct booking link for "${generated.serviceTitle}":`}
+            </p>
+            <p className="font-mono text-sm font-extrabold text-slate-900 mt-1 break-all" dir="ltr">{generated.shareUrl}</p>
+            <p className="text-xs text-slate-600 mt-0.5">
+              {lang === 'ar' ? 'كود الخصم:' : 'Promo Code:'} <strong className="font-mono">{generated.promoCode}</strong>
+            </p>
+          </div>
+          <button
+            type="button"
+            onClick={() => {
+              navigator.clipboard.writeText(generated.shareUrl);
+              setCopied(true);
+              setTimeout(() => setCopied(false), 1500);
+            }}
+            className="inline-flex items-center gap-1.5 px-4 py-2.5 rounded-xl bg-[#0F4C5C] text-white text-xs font-bold"
+          >
+            {copied ? <Check className="w-4 h-4" /> : <Copy className="w-4 h-4" />}
+            <span>{copied ? (lang === 'ar' ? 'تم النسخ' : 'Copied') : (lang === 'ar' ? 'نسخ اللينك' : 'Copy Link')}</span>
+          </button>
+        </div>
+      )}
+
+      <div className="grid sm:grid-cols-2 xl:grid-cols-3 gap-4">
+        {offers.map((o) => {
+          const docs = parseDoctors(o.performingDoctors);
+          const slots = parseSlots(o.availableSlots);
+          return (
+            <div key={o.serviceId} className="bg-white rounded-2xl border border-slate-200 p-5 flex flex-col justify-between gap-4 hover:shadow-md transition-shadow">
+              <div className="space-y-2.5">
+                <div className="flex items-center justify-between gap-2">
+                  <span className="text-[11px] font-extrabold px-2.5 py-0.5 rounded-full bg-[#EAF4F6] text-[#0F4C5C]">
+                    {tSpecialty(o.specialty, lang)}
+                  </span>
+                  <span className="text-[11px] font-bold text-slate-500">{o.city}</span>
+                </div>
+
+                <h3 className="text-base font-extrabold text-slate-900">{o.title}</h3>
+
+                <button
+                  type="button"
+                  onClick={() => void openClinicProfile(o.clinicId)}
+                  className="inline-flex items-center gap-1.5 text-xs font-bold text-[#0F4C5C] hover:underline"
+                >
+                  <Building2 className="w-3.5 h-3.5" />
+                  <span>{o.clinicName}</span>
+                  <span className="text-[10px] px-1.5 py-0.5 rounded bg-[#EAF4F6]">
+                    {lang === 'ar' ? 'ملف العيادة' : 'View Clinic'}
+                  </span>
+                </button>
+
+                {o.description && <p className="text-xs text-slate-600 line-clamp-2">{o.description}</p>}
+
+                {o.waitingTimeMinutes != null && (
+                  <p className="text-[11px] text-slate-600 inline-flex items-center gap-1">
+                    <Clock className="w-3.5 h-3.5 text-[#0F4C5C]" />
+                    <span>
+                      {lang === 'ar'
+                        ? `مدة الانتظار المتوقعة: ${o.waitingTimeMinutes} دقيقة`
+                        : `Expected wait: ${o.waitingTimeMinutes} min`}
+                    </span>
+                  </p>
+                )}
+
+                {docs.length > 0 && (
+                  <div className="flex flex-wrap gap-1">
+                    {docs.map((d, i) => (
+                      <span key={i} className="inline-flex items-center gap-1 px-2 py-0.5 rounded-md bg-slate-100 text-slate-700 text-[11px] font-bold">
+                        <Stethoscope className="w-3 h-3 text-[#0F4C5C]" />
+                        {d.name}
+                      </span>
+                    ))}
+                  </div>
+                )}
+
+                {slots.length > 0 && (
+                  <div className="flex flex-wrap gap-1">
+                    {slots.slice(0, 3).map((sl, i) => (
+                      <span key={i} className="px-2 py-0.5 rounded-md bg-[#EAF4F6]/60 text-[#0F4C5C] text-[10px] font-bold">
+                        {tDay(sl.day, lang)} <span dir="ltr">{sl.from}-{sl.to}</span>
+                      </span>
+                    ))}
+                  </div>
+                )}
+              </div>
+
+              <div className="pt-3 border-t border-slate-100 space-y-3">
+                <div className="flex items-center justify-between text-sm">
+                  <span className="font-extrabold text-slate-900">{o.offerPrice} {cur}</span>
+                  <span className="inline-flex items-center gap-1 font-extrabold text-[#D97706] bg-[#FEF3C7] px-2.5 py-0.5 rounded-full text-xs">
+                    <Sparkles className="w-3.5 h-3.5" />
+                    {o.bloggerCommissionPercent}% ({o.estimatedBloggerProfit} {cur})
+                  </span>
+                </div>
+                <div className="flex gap-2">
+                  <button
+                    type="button"
+                    onClick={() => generateLink(o.serviceId)}
+                    className="flex-1 inline-flex items-center justify-center gap-2 py-2.5 rounded-xl bg-[#F59E0B] hover:bg-[#D97706] text-slate-950 font-extrabold text-xs"
+                  >
+                    <Link2 className="w-4 h-4" />
+                    <span>{lang === 'ar' ? 'توليد لينك الحجز' : 'Get Referral Link'}</span>
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => void openClinicProfile(o.clinicId)}
+                    className="px-3 py-2.5 rounded-xl bg-[#EAF4F6] text-[#0F4C5C] font-bold text-xs"
+                  >
+                    {lang === 'ar' ? 'العيادة' : 'Clinic'}
+                  </button>
+                </div>
+              </div>
+            </div>
+          );
+        })}
+        {offers.length === 0 && (
+          <div className="sm:col-span-2 xl:col-span-3 bg-white rounded-2xl border border-slate-200 p-10 text-center text-sm text-slate-500">
+            {lang === 'ar' ? 'لا توجد عروض معتمدة متاحة حالياً' : 'No approved offers available yet'}
+          </div>
+        )}
+      </div>
+
+      {/* Clinic Profile Modal */}
+      {clinicProfile && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-900/60">
+          <div className="bg-white rounded-3xl max-w-2xl w-full max-h-[90vh] overflow-y-auto p-6 shadow-2xl space-y-5">
+            <div className="flex items-start justify-between gap-3">
+              <div className="flex items-center gap-3">
+                {clinicProfile.imageUrl ? (
+                  <img src={clinicProfile.imageUrl} alt={clinicProfile.name} className="w-16 h-16 rounded-2xl object-cover border border-slate-200" />
+                ) : (
+                  <div className="w-16 h-16 rounded-2xl bg-[#EAF4F6] text-[#0F4C5C] flex items-center justify-center">
+                    <Building2 className="w-7 h-7" />
+                  </div>
+                )}
+                <div>
+                  <div className="flex items-center gap-2 flex-wrap">
+                    <h3 className="text-lg font-black text-[#0F4C5C]">{clinicProfile.name}</h3>
+                    {clinicProfile.verified && (
+                      <span className="inline-flex items-center gap-1 text-[11px] font-bold px-2 py-0.5 rounded-full bg-emerald-50 text-emerald-700 border border-emerald-200">
+                        <CheckCircle2 className="w-3.5 h-3.5" />
+                        {lang === 'ar' ? 'عيادة موثّقة' : 'Verified'}
+                      </span>
+                    )}
+                  </div>
+                  <p className="text-xs text-slate-500">
+                    {tSpecialty(clinicProfile.specialty, lang)} • {clinicProfile.city}
+                    {clinicProfile.licenseNumber ? ` • ${lang === 'ar' ? 'ترخيص:' : 'License:'} ${clinicProfile.licenseNumber}` : ''}
+                  </p>
+                </div>
+              </div>
+              <button type="button" onClick={() => setClinicProfile(null)} className="text-slate-400 hover:text-slate-700">
+                <X className="w-5 h-5" />
+              </button>
+            </div>
+
+            {/* Address, Map & Phones */}
+            <div className="bg-slate-50 rounded-2xl border border-slate-200/70 p-4 space-y-2.5 text-xs">
+              {clinicProfile.address && (
+                <div className="flex items-center justify-between gap-2 flex-wrap">
+                  <span className="inline-flex items-center gap-1.5 text-slate-700 font-semibold">
+                    <MapPin className="w-4 h-4 text-[#0F4C5C]" />
+                    {clinicProfile.address}
+                  </span>
+                  {clinicProfile.locationUrl && (
+                    <a
+                      href={clinicProfile.locationUrl}
+                      target="_blank"
+                      rel="noreferrer"
+                      className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-[#EAF4F6] text-[#0F4C5C] font-bold"
+                    >
+                      <ExternalLink className="w-3.5 h-3.5" />
+                      <span>{lang === 'ar' ? 'فتح على الخريطة' : 'Open Map'}</span>
+                    </a>
+                  )}
+                </div>
+              )}
+
+              <div className="flex flex-wrap items-center gap-2 pt-1">
+                {clinicProfile.phone && (
+                  <a href={`tel:${clinicProfile.phone}`} className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-white border border-slate-200 font-mono font-bold text-slate-800" dir="ltr">
+                    <Phone className="w-3.5 h-3.5 text-[#0F4C5C]" />
+                    {clinicProfile.phone}
+                  </a>
+                )}
+                {clinicProfile.additionalPhones
+                  ?.split(',')
+                  .map((p) => p.trim())
+                  .filter(Boolean)
+                  .map((p, i) => (
+                    <a key={i} href={`tel:${p}`} className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-white border border-slate-200 font-mono font-bold text-slate-700" dir="ltr">
+                      <Phone className="w-3.5 h-3.5 text-slate-400" />
+                      {p}
+                    </a>
+                  ))}
+              </div>
+            </div>
+
+            {/* Clinic's Approved Services */}
+            <div className="space-y-3">
+              <h4 className="text-sm font-extrabold text-slate-900">
+                {lang === 'ar' ? `الخدمات المعتمدة في العيادة (${clinicProfile.services.length})` : `Approved Services (${clinicProfile.services.length})`}
+              </h4>
+              {clinicProfile.services.map((s) => {
+                const sDocs = parseDoctors(s.performingDoctors);
+                const sSlots = parseSlots(s.availableSlots);
+                return (
+                  <div key={s.serviceId} className="p-4 rounded-2xl border border-slate-200 space-y-2">
+                    <div className="flex flex-wrap items-center justify-between gap-2">
+                      <h5 className="font-extrabold text-slate-900 text-sm">{s.title}</h5>
+                      <span className="text-xs font-extrabold text-[#D97706] bg-[#FEF3C7] px-2.5 py-0.5 rounded-full">
+                        {s.offerPrice} {cur} • {s.bloggerCommissionPercent}% ({s.estimatedBloggerProfit} {cur})
+                      </span>
+                    </div>
+                    {s.waitingTimeMinutes != null && (
+                      <p className="text-xs text-slate-600">
+                        {lang === 'ar' ? `مدة الانتظار المتوقعة: ${s.waitingTimeMinutes} دقيقة` : `Expected wait: ${s.waitingTimeMinutes} min`}
+                      </p>
+                    )}
+                    {sDocs.length > 0 && (
+                      <div className="flex flex-wrap gap-1.5">
+                        {sDocs.map((d, i) => (
+                          <span key={i} className="inline-flex items-center gap-1 px-2 py-0.5 rounded-md bg-[#EAF4F6] text-[#0F4C5C] text-[11px] font-bold">
+                            <Stethoscope className="w-3 h-3" />
+                            {d.name}{d.title ? ` — ${d.title}` : ''}
+                          </span>
+                        ))}
+                      </div>
+                    )}
+                    {sSlots.length > 0 && (
+                      <div className="flex flex-wrap gap-1.5">
+                        {sSlots.map((sl, i) => (
+                          <span key={i} className="px-2 py-0.5 rounded-md bg-slate-100 text-slate-700 text-[11px] font-semibold">
+                            {tDay(sl.day, lang)}: <span dir="ltr">{sl.from} - {sl.to}</span>
+                          </span>
+                        ))}
+                      </div>
+                    )}
+                    <button
+                      type="button"
+                      onClick={() => generateLink(s.serviceId)}
+                      className="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl bg-[#F59E0B] hover:bg-[#D97706] text-slate-950 font-extrabold text-xs"
+                    >
+                      <Link2 className="w-3.5 h-3.5" />
+                      <span>{lang === 'ar' ? 'توليد لينك الحجز لهذه الخدمة' : 'Generate Link'}</span>
+                    </button>
+                  </div>
+                );
+              })}
+            </div>
+          </div>
+        </div>
+      )}
+    </div>
+  );
+}
