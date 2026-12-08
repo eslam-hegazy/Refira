@@ -4,7 +4,7 @@ import { AuthImage } from '../../../components/common/AuthImage';
 import { StatusBadge } from '../../../components/ui/StatusBadge';
 import { useAuth } from '../../../app/providers/AuthContext';
 import { useLanguage } from '../../../app/providers/LanguageContext';
-import { parseDoctors, tCurrency, tRole, tSpecialty } from '../../../lib/i18n/labels';
+import { parseDoctors, tCurrency, tExpectedBookings, tPlatform, tRole, tSpecialty } from '../../../lib/i18n/labels';
 import { api, extractErrorMessage } from '../../../services/api/client';
 import type { ApiResponse, ClinicServiceItem, PageResponse, UserProfile } from '../../../services/api/types';
 
@@ -151,14 +151,14 @@ export function AdminApprovalsPage() {
                         <span>{lang === 'ar' ? `إجمالي المتابعين: ${u.totalFollowers.toLocaleString()}` : `Total Followers: ${u.totalFollowers.toLocaleString()}`}</span>
                       )}
                       {u.expectedMonthlyBookings && (
-                        <span>{lang === 'ar' ? `توقع الحجوزات/شهر: ${u.expectedMonthlyBookings.replace('_', '-')}` : `Expected bookings/mo: ${u.expectedMonthlyBookings.replace('_', '-')}`}</span>
+                        <span>{lang === 'ar' ? `توقع الحجوزات/شهر: ${tExpectedBookings(u.expectedMonthlyBookings, lang)}` : `Expected bookings/mo: ${tExpectedBookings(u.expectedMonthlyBookings, lang)}`}</span>
                       )}
                     </div>
                     {socials.length > 0 && (
                       <div className="flex flex-wrap gap-2">
                         {socials.map((s, idx) => (
                           <a key={idx} href={s.url} target="_blank" rel="noreferrer" className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-white border border-slate-200 text-[#0F4C5C] font-bold hover:underline">
-                            <span>{s.platform} ({Number(s.followers || 0).toLocaleString()})</span>
+                            <span>{tPlatform(s.platform, lang)} ({Number(s.followers || 0).toLocaleString()})</span>
                             <ExternalLink className="w-3 h-3" />
                           </a>
                         ))}

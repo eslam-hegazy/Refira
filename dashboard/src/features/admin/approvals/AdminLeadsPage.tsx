@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react';
 import { Check, Copy, ExternalLink, UserCheck, X } from 'lucide-react';
 import { useLanguage } from '../../../app/providers/LanguageContext';
+import { tCity, tPlatform, tRole, tSpecialty } from '../../../lib/i18n/labels';
 import { api, extractErrorMessage } from '../../../services/api/client';
 import type { ApiResponse, LandingLead } from '../../../services/api/types';
 
@@ -56,7 +57,7 @@ export function AdminLeadsPage() {
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div>
           <h1 className="text-2xl font-black text-[#0F4C5C]">
-            {lang === 'ar' ? 'تسجيلات صفحة الهبوط (Landing Leads)' : 'Landing Pre-Launch Leads'}
+            {lang === 'ar' ? 'تسجيلات صفحة الهبوط' : 'Landing Pre-Launch Leads'}
           </h1>
           <p className="text-sm text-slate-500">
             {lang === 'ar' ? 'حوّل الدكاترة والبلوجرز المسجلين إلى حسابات مفعّلة بضغطة زر' : 'Convert registered doctors & bloggers into active accounts'}
@@ -72,7 +73,7 @@ export function AdminLeadsPage() {
                 filter === f ? 'bg-[#0F4C5C] text-white border-[#0F4C5C]' : 'bg-white text-slate-700 border-slate-200'
               }`}
             >
-              {f === '' ? (lang === 'ar' ? 'الكل' : 'All') : f}
+              {f === '' ? (lang === 'ar' ? 'الكل' : 'All') : tRole(f, lang)}
             </button>
           ))}
         </div>
@@ -85,7 +86,7 @@ export function AdminLeadsPage() {
               {lang === 'ar' ? 'تم إنشاء الحساب بنجاح! ابعت بيانات الدخول على واتساب:' : 'Account created! Send credentials via WhatsApp:'}
             </p>
             <p className="text-sm text-emerald-900 mt-1 font-mono">
-              Email: {convertedCreds.email} | Temp Password: {convertedCreds.temporaryPassword}
+              {lang === 'ar' ? 'البريد:' : 'Email:'} {convertedCreds.email} | {lang === 'ar' ? 'كلمة المرور المؤقتة:' : 'Temp Password:'} {convertedCreds.temporaryPassword}
             </p>
           </div>
           <div className="flex gap-2">
@@ -110,7 +111,7 @@ export function AdminLeadsPage() {
               className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-emerald-600 text-white text-xs font-bold"
             >
               <ExternalLink className="w-4 h-4" />
-              <span>WhatsApp</span>
+              <span>{lang === 'ar' ? 'واتساب' : 'WhatsApp'}</span>
             </a>
           </div>
         </div>
@@ -122,15 +123,15 @@ export function AdminLeadsPage() {
             <div className="space-y-1">
               <div className="flex items-center gap-2 flex-wrap">
                 <span className={`px-2.5 py-0.5 rounded-full text-xs font-extrabold ${lead.leadType === 'DOCTOR' ? 'bg-[#EAF4F6] text-[#0F4C5C]' : 'bg-[#FEF3C7] text-[#B45309]'}`}>
-                  {lead.leadType}
+                  {tRole(lead.leadType, lang)}
                 </span>
                 <h3 className="font-extrabold text-slate-900">{lead.fullName}</h3>
                 {lead.entityName && <span className="text-xs text-slate-500">({lead.entityName})</span>}
               </div>
               <p className="text-xs text-slate-600">
-                WhatsApp: <span className="font-mono font-bold">{lead.whatsappPhone}</span>
-                {lead.city ? ` • ${lead.city}` : ''}
-                {lead.specialtyOrNiche ? ` • ${lead.specialtyOrNiche}` : ''}
+                {lang === 'ar' ? 'واتساب:' : 'WhatsApp:'} <span className="font-mono font-bold">{lead.whatsappPhone}</span>
+                {lead.city ? ` • ${tCity(lead.city, lang)}` : ''}
+                {lead.specialtyOrNiche ? ` • ${tSpecialty(lead.specialtyOrNiche, lang)}` : ''}
               </p>
               {lead.socialAccounts?.length > 0 && (
                 <div className="flex flex-wrap gap-2 pt-1">
@@ -142,7 +143,7 @@ export function AdminLeadsPage() {
                       rel="noreferrer"
                       className="text-[11px] font-bold px-2.5 py-1 rounded-lg bg-slate-100 text-[#0F4C5C] hover:bg-[#EAF4F6]"
                     >
-                      {sa.platform} ({sa.followersCount.toLocaleString()})
+                      {tPlatform(sa.platform, lang)} ({sa.followersCount.toLocaleString()})
                     </a>
                   ))}
                 </div>

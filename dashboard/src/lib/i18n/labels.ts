@@ -37,8 +37,36 @@ const SPECIALTY_LABELS: Record<string, { ar: string; en: string }> = {
   DENTAL: { ar: 'أسنان وتجميل', en: 'Dental & Cosmetic' },
   PLASTIC_SURGERY: { ar: 'جراحة تجميل', en: 'Plastic Surgery' },
   NUTRITION: { ar: 'تغذية وعلاج السمنة', en: 'Nutrition' },
+  MULTI_SPECIALTY: { ar: 'مركز متعدد التخصصات', en: 'Multi-Specialty Center' },
   GENERAL: { ar: 'عام', en: 'General' },
   BEAUTY: { ar: 'جمال وعناية', en: 'Beauty & Care' },
+};
+
+const PLATFORM_LABELS: Record<string, { ar: string; en: string }> = {
+  INSTAGRAM: { ar: 'إنستجرام', en: 'Instagram' },
+  TIKTOK: { ar: 'تيك توك', en: 'TikTok' },
+  YOUTUBE: { ar: 'يوتيوب', en: 'YouTube' },
+  FACEBOOK: { ar: 'فيسبوك', en: 'Facebook' },
+};
+
+const CITY_LABELS: Record<string, { ar: string; en: string }> = {
+  CAIRO: { ar: 'القاهرة', en: 'Cairo' },
+  GIZA: { ar: 'الجيزة', en: 'Giza' },
+  ALEXANDRIA: { ar: 'الإسكندرية', en: 'Alexandria' },
+  MANSOURA: { ar: 'المنصورة', en: 'Mansoura' },
+  TANTA: { ar: 'طنطا', en: 'Tanta' },
+  'NEW CAIRO': { ar: 'القاهرة الجديدة', en: 'New Cairo' },
+  'NASR CITY': { ar: 'مدينة نصر', en: 'Nasr City' },
+  MAADI: { ar: 'المعادي', en: 'Maadi' },
+  'SHEIKH ZAYED': { ar: 'الشيخ زايد', en: 'Sheikh Zayed' },
+  '6TH OF OCTOBER': { ar: '6 أكتوبر', en: '6th of October' },
+};
+
+const EXPECTED_BOOKINGS_LABELS: Record<string, { ar: string; en: string }> = {
+  '10_25': { ar: '10 – 25 حجز شهرياً', en: '10 – 25 bookings / month' },
+  '25_60': { ar: '25 – 60 حجز شهرياً', en: '25 – 60 bookings / month' },
+  '60_150': { ar: '60 – 150 حجز شهرياً', en: '60 – 150 bookings / month' },
+  '150_PLUS': { ar: 'أكثر من 150 حجز شهرياً', en: '150+ bookings / month' },
 };
 
 const PAYMENT_METHOD_LABELS: Record<string, { ar: string; en: string }> = {
@@ -87,6 +115,21 @@ export function tSettlementType(type: string, lang: Lang): string {
 
 export function tTxType(txType: string, lang: Lang): string {
   return TX_TYPE_LABELS[txType]?.[lang] ?? txType;
+}
+
+export function tPlatform(platform: string | undefined, lang: Lang): string {
+  if (!platform) return '';
+  return PLATFORM_LABELS[platform.toUpperCase()]?.[lang] ?? platform;
+}
+
+export function tCity(city: string | undefined, lang: Lang): string {
+  if (!city) return '';
+  return CITY_LABELS[city.trim().toUpperCase()]?.[lang] ?? city;
+}
+
+export function tExpectedBookings(val: string | undefined, lang: Lang): string {
+  if (!val) return '';
+  return EXPECTED_BOOKINGS_LABELS[val]?.[lang] ?? val.replace('_', ' - ');
 }
 
 export function tCurrency(lang: Lang): string {

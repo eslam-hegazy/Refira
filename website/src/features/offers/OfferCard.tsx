@@ -1,7 +1,7 @@
 import { Link } from 'react-router-dom';
 import { Building2, CheckCircle2, Clock, MapPin, Stethoscope } from 'lucide-react';
 import { useLanguage } from '../../app/providers/LanguageContext';
-import { discountPercent, parseDoctors, tCurrency, tSpecialty } from '../../lib/utils/labels';
+import { discountPercent, parseDoctors, tCity, tCurrency, tSpecialty } from '../../lib/utils/labels';
 import type { PublicOffer } from '../../services/api/types';
 
 export function OfferCard({ offer }: { offer: PublicOffer }) {
@@ -45,7 +45,7 @@ export function OfferCard({ offer }: { offer: PublicOffer }) {
           <div className="flex flex-wrap items-center gap-3 text-xs text-slate-500">
             <span className="inline-flex items-center gap-1">
               <MapPin className="w-3.5 h-3.5" />
-              {offer.city}
+              {tCity(offer.city, lang)}
             </span>
             {offer.waitingTimeMinutes != null && (
               <span className="inline-flex items-center gap-1">

@@ -175,7 +175,7 @@ export function PartnerReferralsPage() {
             className="px-3.5 py-2.5 rounded-xl border border-slate-300 text-sm"
           />
           <select value={method} onChange={(e) => setMethod(e.target.value as 'INSTAPAY' | 'E_WALLET')} className="px-3.5 py-2.5 rounded-xl border border-slate-300 bg-white text-sm">
-            <option value="INSTAPAY">{lang === 'ar' ? 'إنستاباي (InstaPay)' : 'InstaPay'}</option>
+            <option value="INSTAPAY">{lang === 'ar' ? 'إنستاباي' : 'InstaPay'}</option>
             <option value="E_WALLET">{lang === 'ar' ? 'محفظة إلكترونية' : 'E-Wallet'}</option>
           </select>
           <input

@@ -5,7 +5,26 @@ export const SPECIALTIES = [
   { key: 'DENTAL', ar: 'أسنان وتجميل', en: 'Dental & Cosmetic' },
   { key: 'PLASTIC_SURGERY', ar: 'جراحة تجميل', en: 'Plastic Surgery' },
   { key: 'NUTRITION', ar: 'تغذية وعلاج السمنة', en: 'Nutrition' },
+  { key: 'MULTI_SPECIALTY', ar: 'مركز متعدد التخصصات', en: 'Multi-Specialty Center' },
 ] as const;
+
+const CITIES: Record<string, { ar: string; en: string }> = {
+  CAIRO: { ar: 'القاهرة', en: 'Cairo' },
+  GIZA: { ar: 'الجيزة', en: 'Giza' },
+  ALEXANDRIA: { ar: 'الإسكندرية', en: 'Alexandria' },
+  MANSOURA: { ar: 'المنصورة', en: 'Mansoura' },
+  TANTA: { ar: 'طنطا', en: 'Tanta' },
+  'NEW CAIRO': { ar: 'القاهرة الجديدة', en: 'New Cairo' },
+  'NASR CITY': { ar: 'مدينة نصر', en: 'Nasr City' },
+  MAADI: { ar: 'المعادي', en: 'Maadi' },
+  'SHEIKH ZAYED': { ar: 'الشيخ زايد', en: 'Sheikh Zayed' },
+  '6TH OF OCTOBER': { ar: '6 أكتوبر', en: '6th of October' },
+};
+
+export function tCity(city: string | undefined, lang: Lang): string {
+  if (!city) return '';
+  return CITIES[city.trim().toUpperCase()]?.[lang] ?? city;
+}
 
 export function tSpecialty(key: string | undefined, lang: Lang): string {
   if (!key) return '';

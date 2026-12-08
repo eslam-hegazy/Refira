@@ -4,6 +4,7 @@ import { CheckCircle2, FileCheck2, Gift, Globe, Megaphone, MessageCircle, Plus, 
 import { RefiraLogo } from '../../components/common/RefiraLogo';
 import { SupportBanner } from '../../components/common/SupportBanner';
 import { useLanguage } from '../../app/providers/LanguageContext';
+import { tPlatform } from '../../lib/i18n/labels';
 import { compressImageForUpload } from '../../lib/utils/imageCompress';
 import { buildSupportWhatsappUrl, usePublicPlatformConfig } from '../../lib/utils/supportWhatsapp';
 import { api, extractErrorMessage } from '../../services/api/client';
@@ -35,7 +36,7 @@ export function RegisterPage() {
   // Doctor fields
   const [clinicName, setClinicName] = useState('');
   const [specialty, setSpecialty] = useState('DERMATOLOGY');
-  const [city, setCity] = useState('Cairo');
+  const [city, setCity] = useState('القاهرة');
   const [licenseNumber, setLicenseNumber] = useState('');
   const [verificationDocUrl, setVerificationDocUrl] = useState('');
   const [uploadingDoc, setUploadingDoc] = useState(false);
@@ -263,9 +264,9 @@ export function RegisterPage() {
                   <input
                     value={inviteCode}
                     onChange={(e) => setInviteCode(e.target.value)}
-                    placeholder={lang === 'ar' ? `مثال: RF-XXXXXX (عمولة دعوة ${partnerReferralPercent}%)` : 'e.g. RF-XXXXXX'}
-                    className="flex-1 px-3 py-2 rounded-xl border border-amber-300 bg-white text-xs font-mono"
-                    dir="ltr"
+                    placeholder={lang === 'ar' ? `مثال: RFXXXXXX (عمولة دعوة ${partnerReferralPercent}%)` : `e.g. RFXXXXXX (${partnerReferralPercent}% referral)`}
+                    className="flex-1 px-3 py-2 rounded-xl border border-amber-300 bg-white text-xs"
+                    dir={lang === 'ar' ? 'rtl' : 'ltr'}
                   />
                 </div>
 
@@ -293,7 +294,7 @@ export function RegisterPage() {
                       </div>
                       <div>
                         <label className="block text-xs font-bold text-slate-700 mb-1">{lang === 'ar' ? 'رقم الترخيص الطبي / النقابة' : 'Medical License Number'}</label>
-                        <input value={licenseNumber} onChange={(e) => setLicenseNumber(e.target.value)} placeholder="MED-XXXX" className="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 focus:border-[#0F4C5C] focus:outline-none" />
+                        <input value={licenseNumber} onChange={(e) => setLicenseNumber(e.target.value)} placeholder={lang === 'ar' ? 'رقم الترخيص (اختياري)' : 'MED-XXXX (optional)'} className="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 focus:border-[#0F4C5C] focus:outline-none" />
                       </div>
                     </div>
 
@@ -402,19 +403,19 @@ export function RegisterPage() {
                             onChange={(e) => updateSocial(idx, { platform: e.target.value as SocialAccountRow['platform'] })}
                             className="sm:col-span-3 px-2.5 py-2.5 rounded-xl border border-slate-300 bg-white text-xs font-bold"
                           >
-                            <option value="INSTAGRAM">Instagram</option>
-                            <option value="TIKTOK">TikTok</option>
-                            <option value="YOUTUBE">YouTube</option>
-                            <option value="FACEBOOK">Facebook</option>
+                            <option value="INSTAGRAM">{tPlatform('INSTAGRAM', lang)}</option>
+                            <option value="TIKTOK">{tPlatform('TIKTOK', lang)}</option>
+                            <option value="YOUTUBE">{tPlatform('YOUTUBE', lang)}</option>
+                            <option value="FACEBOOK">{tPlatform('FACEBOOK', lang)}</option>
                           </select>
                           <input
                             required={idx === 0}
                             type="url"
                             value={s.url}
                             onChange={(e) => updateSocial(idx, { url: e.target.value })}
-                            placeholder="https://instagram.com/username"
+                            placeholder={lang === 'ar' ? 'رابط الحساب (https://...)' : 'https://instagram.com/username'}
                             className="sm:col-span-5 px-3 py-2.5 rounded-xl border border-slate-300 text-xs"
-                            dir="ltr"
+                            dir={lang === 'ar' ? 'rtl' : 'ltr'}
                           />
                           <input
                             required={idx === 0}

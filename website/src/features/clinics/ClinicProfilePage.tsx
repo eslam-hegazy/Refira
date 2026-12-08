@@ -4,7 +4,7 @@ import { Building2, CheckCircle2, ExternalLink, MapPin, Phone } from 'lucide-rea
 import { WebsiteLayout } from '../../components/layout/WebsiteLayout';
 import { OfferCard } from '../offers/OfferCard';
 import { useLanguage } from '../../app/providers/LanguageContext';
-import { tSpecialty } from '../../lib/utils/labels';
+import { tCity, tSpecialty } from '../../lib/utils/labels';
 import { api } from '../../services/api/client';
 import type { ApiResponse, PublicClinic } from '../../services/api/types';
 
@@ -74,7 +74,7 @@ export function ClinicProfilePage() {
               )}
             </div>
             <p className="text-xs font-bold text-slate-500">
-              {tSpecialty(clinic.specialty, lang)} • {clinic.city}
+              {tSpecialty(clinic.specialty, lang)} • {tCity(clinic.city, lang)}
               {clinic.licenseNumber ? ` • ${lang === 'ar' ? 'رقم الترخيص:' : 'License:'} ${clinic.licenseNumber}` : ''}
             </p>
             {clinic.address && (

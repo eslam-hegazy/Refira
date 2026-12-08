@@ -15,7 +15,7 @@ import {
 import { WebsiteLayout } from '../../components/layout/WebsiteLayout';
 import { getAttribution, saveAttribution } from '../../features/affiliate-tracking/attribution';
 import { useLanguage } from '../../app/providers/LanguageContext';
-import { discountPercent, parseDoctors, parseSlots, tCurrency, tDay, tSpecialty } from '../../lib/utils/labels';
+import { discountPercent, parseDoctors, parseSlots, tCity, tCurrency, tDay, tSpecialty } from '../../lib/utils/labels';
 import { api, extractErrorMessage } from '../../services/api/client';
 import type { ApiResponse, BookingConfirmation, PublicOffer } from '../../services/api/types';
 
@@ -209,7 +209,7 @@ export function OfferDetailsPage() {
                 <div className="flex flex-wrap items-center gap-3 text-xs text-slate-600">
                   <span className="inline-flex items-center gap-1">
                     <MapPin className="w-3.5 h-3.5 text-[#0F4C5C]" />
-                    {offer.clinicAddress || offer.city}
+                    {offer.clinicAddress || tCity(offer.city, lang)}
                   </span>
                   {offer.clinicLocationUrl && (
                     <a href={offer.clinicLocationUrl} target="_blank" rel="noreferrer" className="inline-flex items-center gap-1 font-bold text-[#0F4C5C] hover:underline">
