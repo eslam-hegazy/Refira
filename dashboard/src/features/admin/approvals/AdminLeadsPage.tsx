@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react';
-import { Check, Copy, ExternalLink, UserCheck, X } from 'lucide-react';
+import { Check, Copy, Eye, ExternalLink, MessageCircle, UserCheck, X } from 'lucide-react';
 import { useLanguage } from '../../../app/providers/LanguageContext';
-import { tCity, tPlatform, tRole, tSpecialty } from '../../../lib/i18n/labels';
+import { tCity, tPlatform, tRole, tSpecialty, tStatus, type Lang } from '../../../lib/i18n/labels';
 import { api, extractErrorMessage } from '../../../services/api/client';
 import type { ApiResponse, LandingLead } from '../../../services/api/types';
 
@@ -10,6 +10,7 @@ export function AdminLeadsPage() {
   const [leads, setLeads] = useState<LandingLead[]>([]);
   const [filter, setFilter] = useState<string>('');
   const [selectedLead, setSelectedLead] = useState<LandingLead | null>(null);
+  const [detailsLead, setDetailsLead] = useState<LandingLead | null>(null);
   const [email, setEmail] = useState('');
   const [licenseNumber, setLicenseNumber] = useState('');
   const [creditLimit, setCreditLimit] = useState('5000');
@@ -150,7 +151,15 @@ export function AdminLeadsPage() {
               )}
             </div>
 
-            <div>
+            <div className="flex flex-wrap items-center gap-2">
+              <button
+                type="button"
+                onClick={() => setDetailsLead(lead)}
+                className="inline-flex items-center gap-1.5 px-4 py-2.5 rounded-xl bg-white border border-slate-300 hover:border-[#0F4C5C] text-[#0F4C5C] text-xs font-extrabold"
+              >
+                <Eye className="w-4 h-4" />
+                {lang === 'ar' ? 'عرض التفاصيل' : 'View Details'}
+              </button>
               {lead.converted ? (
                 <span className="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl bg-emerald-50 text-emerald-700 text-xs font-bold">
                   <UserCheck className="w-4 h-4" />
@@ -177,6 +186,20 @@ export function AdminLeadsPage() {
           </div>
         )}
       </div>
+
+      {/* Details Modal */}
+      {detailsLead && (
+        <LeadDetailsModal
+          lead={detailsLead}
+          lang={lang}
+          onClose={() => setDetailsLead(null)}
+          onApprove={() => {
+            setSelectedLead(detailsLead);
+            setDetailsLead(null);
+            setError('');
+          }}
+        />
+      )}
 
       {/* Convert Modal */}
       {selectedLead && (
@@ -221,6 +244,182 @@ export function AdminLeadsPage() {
           </div>
         </div>
       )}
+    </div>
+  );
+}
+
+function DetailRow({ label, value, mono }: { label: string; value?: React.ReactNode; mono?: boolean }) {
+  return (
+    <div className="flex items-start justify-between gap-4 py-2.5 border-b border-slate-100 last:border-b-0">
+      <span className="text-xs font-bold text-slate-500 shrink-0">{label}</span>
+      <span className={`text-sm font-bold text-slate-900 text-end break-all ${mono ? 'font-mono' : ''}`}>
+        {value !== undefined && value !== null && value !== '' ? value : '—'}
+      </span>
+    </div>
+  );
+}
+
+function LeadDetailsModal({
+  lead,
+  lang,
+  onClose,
+  onApprove,
+}: {
+  lead: LandingLead;
+  lang: Lang;
+  onClose: () => void;
+  onApprove: () => void;
+}) {
+  const ar = lang === 'ar';
+  const isDoctor = lead.leadType === 'DOCTOR';
+  const registeredAt = lead.createdAt
+    ? new Date(lead.createdAt).toLocaleString(ar ? 'ar-EG' : 'en-GB', { dateStyle: 'medium', timeStyle: 'short' })
+    : undefined;
+  const totalFollowers =
+    lead.totalFollowers ?? lead.socialAccounts?.reduce((sum, s) => sum + (s.followersCount || 0), 0) ?? 0;
+  const waLink = `https://wa.me/2${lead.whatsappPhone}`;
+
+  return (
+    <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-900/60" onClick={onClose}>
+      <div
+        className="bg-white rounded-2xl max-w-lg w-full max-h-[90vh] overflow-y-auto shadow-2xl"
+        onClick={(e) => e.stopPropagation()}
+      >
+        <div className="sticky top-0 bg-white flex items-center justify-between gap-3 p-5 border-b border-slate-100">
+          <div className="flex items-center gap-2 flex-wrap">
+            <span
+              className={`px-2.5 py-0.5 rounded-full text-xs font-extrabold ${
+                isDoctor ? 'bg-[#EAF4F6] text-[#0F4C5C]' : 'bg-[#FEF3C7] text-[#B45309]'
+              }`}
+            >
+              {tRole(lead.leadType, lang)}
+            </span>
+            <h3 className="font-extrabold text-[#0F4C5C] text-lg">{lead.fullName}</h3>
+          </div>
+          <button type="button" onClick={onClose} className="text-slate-400 hover:text-slate-700">
+            <X className="w-5 h-5" />
+          </button>
+        </div>
+
+        <div className="p-5 space-y-5">
+          <section>
+            <h4 className="text-xs font-extrabold text-[#0F4C5C] mb-1">
+              {isDoctor ? (ar ? 'بيانات الدكتور والعيادة' : 'Doctor & Clinic Info') : ar ? 'بيانات صانع المحتوى' : 'Creator Info'}
+            </h4>
+            <div className="rounded-xl border border-slate-200 px-4">
+              <DetailRow label={ar ? 'الاسم بالكامل' : 'Full Name'} value={lead.fullName} />
+              <DetailRow
+                label={isDoctor ? (ar ? 'اسم العيادة / المركز' : 'Clinic / Center Name') : ar ? 'اسم البراند / الصفحة' : 'Brand / Page Name'}
+                value={lead.entityName}
+              />
+              <DetailRow
+                label={isDoctor ? (ar ? 'التخصص' : 'Specialty') : ar ? 'مجال المحتوى' : 'Content Niche'}
+                value={lead.specialtyOrNiche ? tSpecialty(lead.specialtyOrNiche, lang) : undefined}
+              />
+              <DetailRow label={ar ? 'المدينة' : 'City'} value={lead.city ? tCity(lead.city, lang) : undefined} />
+              <DetailRow
+                label={ar ? 'رقم الواتساب' : 'WhatsApp'}
+                mono
+                value={
+                  <a href={waLink} target="_blank" rel="noreferrer" className="text-emerald-700 hover:underline">
+                    {lead.whatsappPhone}
+                  </a>
+                }
+              />
+              <DetailRow label={ar ? 'تاريخ التسجيل' : 'Registered At'} value={registeredAt} />
+              <DetailRow
+                label={ar ? 'الموافقة على الشروط' : 'Terms Accepted'}
+                value={lead.termsAccepted === false ? (ar ? 'لا' : 'No') : ar ? 'نعم' : 'Yes'}
+              />
+              <DetailRow label={ar ? 'رقم الطلب' : 'Request ID'} mono value={`#${lead.id}`} />
+            </div>
+          </section>
+
+          {!isDoctor && (
+            <section>
+              <div className="flex items-center justify-between mb-1">
+                <h4 className="text-xs font-extrabold text-[#0F4C5C]">{ar ? 'حسابات السوشيال ميديا' : 'Social Accounts'}</h4>
+                <span className="text-xs font-extrabold text-[#B45309]">
+                  {ar ? 'إجمالي المتابعين:' : 'Total followers:'} {totalFollowers.toLocaleString()}
+                </span>
+              </div>
+              {lead.socialAccounts?.length ? (
+                <div className="space-y-2">
+                  {lead.socialAccounts.map((sa, idx) => (
+                    <a
+                      key={idx}
+                      href={sa.profileUrl}
+                      target="_blank"
+                      rel="noreferrer"
+                      className="flex items-center justify-between gap-3 p-3 rounded-xl border border-slate-200 hover:border-[#0F4C5C] hover:bg-[#F5FAFB]"
+                    >
+                      <div className="min-w-0">
+                        <p className="text-sm font-extrabold text-slate-900">{tPlatform(sa.platform, lang)}</p>
+                        <p className="text-[11px] text-slate-500 font-mono truncate" dir="ltr">
+                          {sa.profileUrl}
+                        </p>
+                      </div>
+                      <div className="flex items-center gap-2 shrink-0">
+                        <span className="text-xs font-extrabold text-[#0F4C5C]">
+                          {sa.followersCount.toLocaleString()} {ar ? 'متابع' : 'followers'}
+                        </span>
+                        <ExternalLink className="w-4 h-4 text-slate-400" />
+                      </div>
+                    </a>
+                  ))}
+                </div>
+              ) : (
+                <p className="text-xs text-slate-500 p-3 rounded-xl bg-slate-50">
+                  {ar ? 'لم يتم إضافة حسابات سوشيال' : 'No social accounts provided'}
+                </p>
+              )}
+            </section>
+          )}
+
+          {lead.converted && (
+            <section className="p-4 rounded-xl bg-emerald-50 border border-emerald-200 space-y-1">
+              <p className="text-sm font-extrabold text-emerald-800 flex items-center gap-1.5">
+                <UserCheck className="w-4 h-4" />
+                {ar ? 'تم تحويل الطلب لحساب مفعّل' : 'Converted to an active account'}
+              </p>
+              {lead.convertedEmail && (
+                <p className="text-xs text-emerald-900 font-mono">
+                  {ar ? 'البريد:' : 'Email:'} {lead.convertedEmail}
+                  {lead.convertedStatus ? ` • ${tStatus(lead.convertedStatus, lang)}` : ''}
+                </p>
+              )}
+            </section>
+          )}
+        </div>
+
+        <div className="sticky bottom-0 bg-white flex flex-wrap gap-2 p-5 border-t border-slate-100">
+          <a
+            href={waLink}
+            target="_blank"
+            rel="noreferrer"
+            className="inline-flex items-center justify-center gap-1.5 px-4 py-2.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-extrabold"
+          >
+            <MessageCircle className="w-4 h-4" />
+            {ar ? 'تواصل واتساب' : 'WhatsApp'}
+          </a>
+          {!lead.converted && (
+            <button
+              type="button"
+              onClick={onApprove}
+              className="flex-1 px-4 py-2.5 rounded-xl bg-[#F59E0B] hover:bg-[#D97706] text-slate-950 text-xs font-extrabold"
+            >
+              {ar ? 'تفعيل وتحويل لحساب' : 'Approve & Convert'}
+            </button>
+          )}
+          <button
+            type="button"
+            onClick={onClose}
+            className="px-4 py-2.5 rounded-xl bg-white border border-slate-300 text-slate-700 text-xs font-extrabold"
+          >
+            {ar ? 'إغلاق' : 'Close'}
+          </button>
+        </div>
+      </div>
     </div>
   );
 }

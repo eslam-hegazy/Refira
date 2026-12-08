@@ -41,7 +41,12 @@ public class AdminLeadService {
             String whatsappPhone,
             Instant createdAt,
             boolean converted,
-            List<SocialAccountView> socialAccounts
+            List<SocialAccountView> socialAccounts,
+            Integer totalFollowers,
+            Boolean termsAccepted,
+            Long convertedUserId,
+            String convertedEmail,
+            String convertedStatus
     ) {}
 
     public record ConvertLeadRequest(
@@ -83,7 +88,8 @@ public class AdminLeadService {
     @Transactional(readOnly = true)
     public List<LandingLeadView> listLeads(String leadType) {
         String sql = """
-                SELECT id, lead_type, full_name, entity_name, specialty_or_niche, city, whatsapp_phone, created_at
+                SELECT id, lead_type, full_name, entity_name, specialty_or_niche, city, whatsapp_phone, created_at,
+                       platform, social_url, followers_count, terms_accepted
                 FROM landing_leads
                 """ + (leadType != null && !leadType.isBlank() ? " WHERE lead_type = ? " : "") + """
                 ORDER BY created_at DESC
@@ -98,11 +104,28 @@ public class AdminLeadService {
 
         List<Long> ids = rows.stream().map(r -> ((Number) r.get("id")).longValue()).toList();
         Map<Long, List<SocialAccountView>> socialsByLead = fetchSocials(ids);
+        Map<Long, Map<String, Object>> convertedByLead = fetchConvertedUsers(ids);
 
         List<LandingLeadView> result = new ArrayList<>();
         for (Map<String, Object> r : rows) {
             Long id = ((Number) r.get("id")).longValue();
             Timestamp ts = (Timestamp) r.get("created_at");
+
+            List<SocialAccountView> socials = new ArrayList<>(socialsByLead.getOrDefault(id, List.of()));
+            // Legacy single-account leads (platform/social_url columns) — surface them too
+            String legacyPlatform = (String) r.get("platform");
+            String legacyUrl = (String) r.get("social_url");
+            if (legacyPlatform != null && legacyUrl != null && !legacyUrl.isBlank()
+                    && socials.stream().noneMatch(s -> legacyPlatform.equalsIgnoreCase(s.platform()))) {
+                int legacyFollowers = r.get("followers_count") != null ? ((Number) r.get("followers_count")).intValue() : 0;
+                socials.add(new SocialAccountView(legacyPlatform, legacyUrl, legacyFollowers));
+            }
+            int totalFollowers = socials.stream().mapToInt(SocialAccountView::followersCount).sum();
+            Object terms = r.get("terms_accepted");
+            Boolean termsAccepted = terms == null ? null
+                    : (terms instanceof Boolean b ? b : ((Number) terms).intValue() != 0);
+
+            Map<String, Object> conv = convertedByLead.get(id);
             result.add(new LandingLeadView(
                     id,
                     (String) r.get("lead_type"),
@@ -112,8 +135,13 @@ public class AdminLeadService {
                     (String) r.get("city"),
                     (String) r.get("whatsapp_phone"),
                     ts != null ? ts.toInstant() : null,
-                    userRepository.existsBySourceLeadId(id),
-                    socialsByLead.getOrDefault(id, List.of())
+                    conv != null,
+                    socials,
+                    socials.isEmpty() ? null : totalFollowers,
+                    termsAccepted,
+                    conv != null ? ((Number) conv.get("id")).longValue() : null,
+                    conv != null ? (String) conv.get("email") : null,
+                    conv != null ? (String) conv.get("status") : null
             ));
         }
         return result;
@@ -178,6 +206,16 @@ public class AdminLeadService {
         }
 
         return new ConvertLeadResponse(user.getId(), clinicId, user.getEmail(), tempPassword, role);
+    }
+
+    private Map<Long, Map<String, Object>> fetchConvertedUsers(List<Long> leadIds) {
+        String placeholders = String.join(",", Collections.nCopies(leadIds.size(), "?"));
+        String sql = "SELECT id, email, status, source_lead_id FROM users WHERE source_lead_id IN (" + placeholders + ")";
+        Map<Long, Map<String, Object>> map = new HashMap<>();
+        for (Map<String, Object> r : jdbc.queryForList(sql, leadIds.toArray())) {
+            map.put(((Number) r.get("source_lead_id")).longValue(), r);
+        }
+        return map;
     }
 
     private Map<Long, List<SocialAccountView>> fetchSocials(List<Long> leadIds) {

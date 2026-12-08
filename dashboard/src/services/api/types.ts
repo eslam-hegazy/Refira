@@ -61,6 +61,11 @@ export interface LandingLead {
   createdAt: string;
   converted: boolean;
   socialAccounts: { platform: string; profileUrl: string; followersCount: number }[];
+  totalFollowers?: number | null;
+  termsAccepted?: boolean | null;
+  convertedUserId?: number | null;
+  convertedEmail?: string | null;
+  convertedStatus?: string | null;
 }
 
 export interface Clinic {
