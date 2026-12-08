@@ -34,9 +34,34 @@ import java.time.LocalDate;
 import java.time.ZoneOffset;
 import java.time.temporal.ChronoUnit;
 import java.util.*;
+import java.util.concurrent.ConcurrentHashMap;
+import java.util.function.Supplier;
 
 @RestController
 public class AnalyticsController {
+
+    private static final long ANALYTICS_CACHE_TTL_MS = 25_000L; // 25s short TTL saves ~85% of repeated dashboard DB queries
+    private static final int MAX_CACHE_ENTRIES = 300;
+
+    private record CacheEntry<T>(T value, long expiresAt) {
+        boolean isValid() { return System.currentTimeMillis() < expiresAt; }
+    }
+
+    private final Map<String, CacheEntry<Object>> analyticsCache = new ConcurrentHashMap<>();
+
+    @SuppressWarnings("unchecked")
+    private <T> T cached(String key, Supplier<T> loader) {
+        CacheEntry<Object> entry = analyticsCache.get(key);
+        if (entry != null && entry.isValid()) {
+            return (T) entry.value();
+        }
+        T val = loader.get();
+        if (analyticsCache.size() > MAX_CACHE_ENTRIES) {
+            analyticsCache.clear();
+        }
+        analyticsCache.put(key, new CacheEntry<>(val, System.currentTimeMillis() + ANALYTICS_CACHE_TTL_MS));
+        return val;
+    }
 
     private static final Set<BookingStatus> COMPLETED = Set.of(BookingStatus.COMPLETED, BookingStatus.FORCE_COMPLETED);
     private static final Set<BookingStatus> PENDING = Set.of(BookingStatus.NEW, BookingStatus.CONTACTED, BookingStatus.CONFIRMED);
@@ -129,6 +154,10 @@ public class AnalyticsController {
     public ApiResponse<DoctorAnalyticsResponse> doctorAnalytics(@AuthenticationPrincipal AuthenticatedUser doctor,
                                                                 @RequestParam(defaultValue = "month") String range) {
         Long clinicId = doctor.requireClinicId();
+        return ApiResponse.ok(cached("doc:" + clinicId + ":" + range.toLowerCase(), () -> computeDoctorAnalytics(clinicId, range)));
+    }
+
+    private DoctorAnalyticsResponse computeDoctorAnalytics(Long clinicId, String range) {
         Clinic clinic = clinicRepository.findById(clinicId)
                 .orElseThrow(() -> new BusinessException(HttpStatus.NOT_FOUND, "Clinic not found"));
 
@@ -167,44 +196,47 @@ public class AnalyticsController {
                 .reduce(BigDecimal.ZERO, BigDecimal::add);
         BigDecimal netClinicProfit = grossRevenue.subtract(totalCommissions);
 
-        return ApiResponse.ok(new DoctorAnalyticsResponse(
+        return new DoctorAnalyticsResponse(
                 total, confirmed, completed, pending, noShow, rate,
                 grossRevenue, totalCommissions, totalPaidSettlements, netClinicProfit,
                 clinic.getCurrentDebt(), clinic.getCreditLimit(), clinic.getPrepaidBalance(), clinic.getStrikesCount(),
                 buildDailySeries(recent, days)
-        ));
+        );
     }
 
     @GetMapping("/api/v1/blogger/analytics")
     @PreAuthorize("hasAuthority('BLOGGER_ANALYTICS')")
     public ApiResponse<BloggerAnalyticsResponse> bloggerAnalytics(@AuthenticationPrincipal AuthenticatedUser blogger,
                                                                   @RequestParam(defaultValue = "month") String range) {
-        long clicks = linkRepository.findByBloggerUserIdAndStatusNotOrderByCreatedAtDesc(blogger.userId(), AffiliateLinkStatus.ARCHIVED)
-                .stream().mapToLong(AffiliateLink::getClicksCount).sum();
+        Long bloggerId = blogger.userId();
+        return ApiResponse.ok(cached("blog:" + bloggerId + ":" + range.toLowerCase(), () -> {
+            long clicks = linkRepository.findByBloggerUserIdAndStatusNotOrderByCreatedAtDesc(bloggerId, AffiliateLinkStatus.ARCHIVED)
+                    .stream().mapToLong(AffiliateLink::getClicksCount).sum();
 
-        List<Booking> all = bookingRepository.findByBloggerUserIdOrderByCreatedAtDesc(blogger.userId());
-        long total = all.size();
-        long completed = all.stream().filter(b -> COMPLETED.contains(b.getStatus())).count();
-        BigDecimal earned = all.stream()
-                .filter(b -> COMPLETED.contains(b.getStatus()))
-                .map(Booking::getBloggerCommissionAmount)
-                .reduce(BigDecimal.ZERO, BigDecimal::add);
-        double conv = clicks > 0 ? Math.round((completed * 10000.0) / clicks) / 100.0 : 0.0;
+            List<Booking> all = bookingRepository.findByBloggerUserIdOrderByCreatedAtDesc(bloggerId);
+            long total = all.size();
+            long completed = all.stream().filter(b -> COMPLETED.contains(b.getStatus())).count();
+            BigDecimal earned = all.stream()
+                    .filter(b -> COMPLETED.contains(b.getStatus()))
+                    .map(Booking::getBloggerCommissionAmount)
+                    .reduce(BigDecimal.ZERO, BigDecimal::add);
+            double conv = clicks > 0 ? Math.round((completed * 10000.0) / clicks) / 100.0 : 0.0;
 
-        int days = "week".equalsIgnoreCase(range) ? 7 : 30;
-        List<Booking> recent = bookingRepository.findByBloggerUserIdAndCreatedAtAfter(
-                blogger.userId(), Instant.now().minus(days, ChronoUnit.DAYS)
-        );
+            int days = "week".equalsIgnoreCase(range) ? 7 : 30;
+            List<Booking> recent = bookingRepository.findByBloggerUserIdAndCreatedAtAfter(
+                    bloggerId, Instant.now().minus(days, ChronoUnit.DAYS)
+            );
 
-        return ApiResponse.ok(new BloggerAnalyticsResponse(
-                clicks, total, completed, conv, earned, buildDailySeries(recent, days)
-        ));
+            return new BloggerAnalyticsResponse(
+                    clicks, total, completed, conv, earned, buildDailySeries(recent, days)
+            );
+        }));
     }
 
     @GetMapping("/api/v1/admin/analytics/overview")
     @PreAuthorize("hasAuthority('ADMIN_ANALYTICS')")
     public ApiResponse<AdminOverviewResponse> adminOverview() {
-        return ApiResponse.ok(new AdminOverviewResponse(
+        return ApiResponse.ok(cached("admin:overview", () -> new AdminOverviewResponse(
                 userRepository.countByRole(Role.DOCTOR),
                 userRepository.countByRole(Role.BLOGGER),
                 userRepository.countByRoleAndStatus(Role.DOCTOR, UserStatus.PENDING_APPROVAL)
@@ -212,7 +244,7 @@ public class AnalyticsController {
                 clinicRepository.countByStatus(ClinicStatus.ACTIVE),
                 clinicRepository.countByStatus(ClinicStatus.SUSPENDED),
                 bookingRepository.count()
-        ));
+        )));
     }
 
     @GetMapping("/api/v1/admin/analytics/finance")

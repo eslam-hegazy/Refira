@@ -27,8 +27,12 @@ import java.math.BigDecimal;
 import java.math.RoundingMode;
 import java.time.Instant;
 import java.time.LocalDate;
+import java.util.Collections;
 import java.util.List;
+import java.util.Map;
 import java.util.Set;
+import java.util.function.Function;
+import java.util.stream.Collectors;
 
 @Service
 public class AffiliateLinkService {
@@ -125,8 +129,16 @@ public class AffiliateLinkService {
 
     @Transactional(readOnly = true)
     public Page<MarketplaceOfferView> listMarketplace(Pageable pageable) {
-        return serviceRepository.findMarketplaceOffers(pageable).map(s -> {
-            Clinic c = clinicRepository.findById(s.getClinicId()).orElseThrow();
+        Page<ClinicService> page = serviceRepository.findMarketplaceOffers(pageable);
+        // Batch-fetch clinics in a single IN query (eliminates N+1 queries)
+        Set<Long> clinicIds = page.getContent().stream().map(ClinicService::getClinicId).collect(Collectors.toSet());
+        Map<Long, Clinic> clinics = clinicIds.isEmpty()
+                ? Collections.emptyMap()
+                : clinicRepository.findAllById(clinicIds).stream()
+                        .collect(Collectors.toMap(Clinic::getId, Function.identity()));
+        return page.map(s -> {
+            Clinic c = clinics.get(s.getClinicId());
+            if (c == null) throw new BusinessException(HttpStatus.NOT_FOUND, "Clinic not found");
             return toMarketplaceOffer(s, c);
         });
     }
@@ -192,13 +204,17 @@ public class AffiliateLinkService {
 
     @Transactional(readOnly = true)
     public List<AffiliateLinkSummary> listMyLinks(AuthenticatedUser blogger) {
-        return linkRepository.findByBloggerUserIdAndStatusNotOrderByCreatedAtDesc(blogger.userId(), AffiliateLinkStatus.ARCHIVED)
-                .stream()
-                .map(link -> {
-                    ClinicService s = serviceRepository.findById(link.getServiceId()).orElseThrow();
-                    Clinic c = clinicRepository.findById(link.getClinicId()).orElseThrow();
-                    return buildSummary(link, s, c);
-                })
+        List<AffiliateLink> links = linkRepository.findByBloggerUserIdAndStatusNotOrderByCreatedAtDesc(blogger.userId(), AffiliateLinkStatus.ARCHIVED);
+        if (links.isEmpty()) return List.of();
+        Set<Long> serviceIds = links.stream().map(AffiliateLink::getServiceId).collect(Collectors.toSet());
+        Set<Long> clinicIds = links.stream().map(AffiliateLink::getClinicId).collect(Collectors.toSet());
+        Map<Long, ClinicService> services = serviceRepository.findAllById(serviceIds).stream()
+                .collect(Collectors.toMap(ClinicService::getId, Function.identity()));
+        Map<Long, Clinic> clinics = clinicRepository.findAllById(clinicIds).stream()
+                .collect(Collectors.toMap(Clinic::getId, Function.identity()));
+        return links.stream()
+                .filter(link -> services.containsKey(link.getServiceId()) && clinics.containsKey(link.getClinicId()))
+                .map(link -> buildSummary(link, services.get(link.getServiceId()), clinics.get(link.getClinicId())))
                 .toList();
     }
 

@@ -21,7 +21,7 @@ import java.util.stream.Collectors;
 @Service
 public class PublicCatalogService {
 
-    private static final long CACHE_TTL_MILLIS = 60_000L;
+    private static final long CACHE_TTL_MILLIS = 300_000L; // 5 min TTL + instant eviction on clinic/service writes
     private static final int MAX_CACHE_ENTRIES = 500;
 
     private record CacheEntry<T>(T value, long expiresAtMillis) {
@@ -31,6 +31,13 @@ public class PublicCatalogService {
     private volatile CacheEntry<List<PublicOfferView>> allOffersCache;
     private final Map<String, CacheEntry<PublicOfferView>> offerCache = new ConcurrentHashMap<>();
     private final Map<String, CacheEntry<PublicClinicView>> clinicCache = new ConcurrentHashMap<>();
+
+    /** Immediately invalidates cached public catalog entries when clinics or services are modified. */
+    public void evictAll() {
+        allOffersCache = null;
+        offerCache.clear();
+        clinicCache.clear();
+    }
 
     public record PublicOfferView(
             String offerToken,

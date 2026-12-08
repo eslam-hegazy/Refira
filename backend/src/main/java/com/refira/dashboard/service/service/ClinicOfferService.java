@@ -8,6 +8,7 @@ import com.refira.dashboard.service.entity.ClinicService;
 import com.refira.dashboard.service.entity.ServiceApprovalStatus;
 import com.refira.dashboard.service.entity.ServiceStatus;
 import com.refira.dashboard.service.repository.ClinicServiceRepository;
+import com.refira.website.offer.service.PublicCatalogService;
 import jakarta.validation.constraints.*;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
@@ -43,13 +44,16 @@ public class ClinicOfferService {
     private final ClinicServiceRepository repository;
     private final PlatformSettingService settingService;
     private final MessageResolver messages;
+    private final PublicCatalogService publicCatalogService;
 
     public ClinicOfferService(ClinicServiceRepository repository,
                               PlatformSettingService settingService,
-                              MessageResolver messages) {
+                              MessageResolver messages,
+                              PublicCatalogService publicCatalogService) {
         this.repository = repository;
         this.settingService = settingService;
         this.messages = messages;
+        this.publicCatalogService = publicCatalogService;
     }
 
     @Transactional(readOnly = true)
@@ -103,7 +107,9 @@ public class ClinicOfferService {
             s.setApprovalStatus(ServiceApprovalStatus.PENDING_REVIEW);
             s.setRejectionReason(null);
         }
-        return repository.save(s);
+        ClinicService saved = repository.save(s);
+        publicCatalogService.evictAll();
+        return saved;
     }
 
     @Transactional
@@ -111,7 +117,9 @@ public class ClinicOfferService {
         ClinicService s = repository.findByIdAndClinicId(serviceId, doctor.requireClinicId())
                 .orElseThrow(() -> new BusinessException(HttpStatus.NOT_FOUND, "Service not found in your clinic"));
         s.setStatus(status);
-        return repository.save(s);
+        ClinicService saved = repository.save(s);
+        publicCatalogService.evictAll();
+        return saved;
     }
 
     @Transactional(readOnly = true)
@@ -130,7 +138,9 @@ public class ClinicOfferService {
                 .orElseThrow(() -> new BusinessException(HttpStatus.NOT_FOUND, "Service not found"));
         s.setApprovalStatus(req.decision());
         s.setRejectionReason(req.decision() == ServiceApprovalStatus.REJECTED ? req.rejectionReason() : null);
-        return repository.save(s);
+        ClinicService saved = repository.save(s);
+        publicCatalogService.evictAll();
+        return saved;
     }
 
     private void validateCommissionFloor(BigDecimal commissionPercent) {

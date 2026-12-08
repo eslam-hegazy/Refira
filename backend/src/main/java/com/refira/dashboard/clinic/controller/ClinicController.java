@@ -6,6 +6,7 @@ import com.refira.dashboard.clinic.repository.ClinicRepository;
 import com.refira.dashboard.common.exception.BusinessException;
 import com.refira.dashboard.common.response.ApiResponse;
 import com.refira.dashboard.security.tenant.AuthenticatedUser;
+import com.refira.website.offer.service.PublicCatalogService;
 import jakarta.validation.Valid;
 import jakarta.validation.constraints.DecimalMin;
 import jakarta.validation.constraints.Size;
@@ -44,9 +45,11 @@ public class ClinicController {
     ) {}
 
     private final ClinicRepository clinicRepository;
+    private final PublicCatalogService publicCatalogService;
 
-    public ClinicController(ClinicRepository clinicRepository) {
+    public ClinicController(ClinicRepository clinicRepository, PublicCatalogService publicCatalogService) {
         this.clinicRepository = clinicRepository;
+        this.publicCatalogService = publicCatalogService;
     }
 
     @GetMapping("/api/v1/doctor/clinic")
@@ -76,7 +79,9 @@ public class ClinicController {
         if (clinic.getImageUrl() == null || clinic.getImageUrl().isBlank()) {
             throw new BusinessException(HttpStatus.BAD_REQUEST, "Clinic photo is required");
         }
-        return ApiResponse.ok("Clinic updated", clinicRepository.save(clinic));
+        Clinic saved = clinicRepository.save(clinic);
+        publicCatalogService.evictAll();
+        return ApiResponse.ok("Clinic updated", saved);
     }
 
     @GetMapping("/api/v1/admin/clinics")
@@ -107,6 +112,8 @@ public class ClinicController {
                 clinic.setStatus(ClinicStatus.ACTIVE);
             }
         }
-        return ApiResponse.ok("Clinic updated", clinicRepository.save(clinic));
+        Clinic saved = clinicRepository.save(clinic);
+        publicCatalogService.evictAll();
+        return ApiResponse.ok("Clinic updated", saved);
     }
 }

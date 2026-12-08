@@ -7,7 +7,10 @@ import org.springframework.transaction.annotation.Transactional;
 
 import java.math.BigDecimal;
 import java.time.Instant;
+import java.util.Comparator;
 import java.util.List;
+import java.util.Map;
+import java.util.concurrent.ConcurrentHashMap;
 
 @Service
 public class PlatformSettingService {
@@ -23,36 +26,60 @@ public class PlatformSettingService {
     public static final String PARTNER_REFERRAL_PERCENT = "partner_referral_percent";
     public static final String SUPPORT_WHATSAPP_PHONE = "support_whatsapp_phone";
 
+    private static final long CACHE_TTL_MILLIS = 300_000L; // 5 minutes, with instant write-through on update()
+    private final Map<String, PlatformSetting> cache = new ConcurrentHashMap<>();
+    private volatile long cacheExpiresAt = 0L;
+
     private final PlatformSettingRepository repository;
 
     public PlatformSettingService(PlatformSettingRepository repository) {
         this.repository = repository;
     }
 
+    private void ensureLoaded() {
+        if (System.currentTimeMillis() < cacheExpiresAt && !cache.isEmpty()) {
+            return;
+        }
+        synchronized (this) {
+            if (System.currentTimeMillis() < cacheExpiresAt && !cache.isEmpty()) {
+                return;
+            }
+            List<PlatformSetting> all = repository.findAll();
+            cache.clear();
+            for (PlatformSetting s : all) {
+                cache.put(s.getKey(), s);
+            }
+            cacheExpiresAt = System.currentTimeMillis() + CACHE_TTL_MILLIS;
+        }
+    }
+
     @Transactional(readOnly = true)
     public List<PlatformSetting> listAll() {
-        return repository.findAll();
+        ensureLoaded();
+        return cache.values().stream()
+                .sorted(Comparator.comparing(PlatformSetting::getKey))
+                .toList();
     }
 
     @Transactional(readOnly = true)
     public BigDecimal getDecimal(String key, BigDecimal fallback) {
-        return repository.findById(key)
-                .map(s -> new BigDecimal(s.getValue()))
-                .orElse(fallback);
+        ensureLoaded();
+        PlatformSetting s = cache.get(key);
+        return s != null ? new BigDecimal(s.getValue()) : fallback;
     }
 
     @Transactional(readOnly = true)
     public int getInt(String key, int fallback) {
-        return repository.findById(key)
-                .map(s -> Integer.parseInt(s.getValue()))
-                .orElse(fallback);
+        ensureLoaded();
+        PlatformSetting s = cache.get(key);
+        return s != null ? Integer.parseInt(s.getValue()) : fallback;
     }
 
     @Transactional(readOnly = true)
     public String getString(String key, String fallback) {
-        return repository.findById(key)
-                .map(PlatformSetting::getValue)
-                .orElse(fallback);
+        ensureLoaded();
+        PlatformSetting s = cache.get(key);
+        return s != null ? s.getValue() : fallback;
     }
 
     @Transactional
@@ -63,7 +90,10 @@ public class PlatformSettingService {
         setting.setValue(value.trim());
         setting.setUpdatedBy(adminUserId);
         setting.setUpdatedAt(Instant.now());
-        return repository.save(setting);
+        PlatformSetting saved = repository.save(setting);
+        // Write-through cache update so all endpoints see the new setting immediately
+        cache.put(saved.getKey(), saved);
+        return saved;
     }
 
     private void validateSettingValue(String key, String value) {
