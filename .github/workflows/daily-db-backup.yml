@@ -1,9 +1,9 @@
-name: Daily Off-Site Database Backup
+name: Automated Off-Site Database Backup (Every 6 Hours)
 
 on:
   schedule:
-    # Runs automatically every day at 01:00 UTC (03:00 AM Cairo time)
-    - cron: '0 1 * * *'
+    # Runs automatically every 6 hours (00:00, 06:00, 12:00, 18:00 UTC)
+    - cron: '0 */6 * * *'
   workflow_dispatch: # Allows triggering a manual backup anytime from GitHub Actions tab
 
 jobs:
