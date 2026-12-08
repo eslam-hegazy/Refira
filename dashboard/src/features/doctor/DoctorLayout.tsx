@@ -1,5 +1,5 @@
 import { Outlet } from 'react-router-dom';
-import { BarChart3, Building2, CalendarCheck, CreditCard, Sparkles, Users } from 'lucide-react';
+import { BarChart3, Building2, CalendarCheck, CreditCard, Gift, Sparkles, Users } from 'lucide-react';
 import { DashboardShell, type NavItem } from '../../components/layout/DashboardShell';
 
 const doctorNav: NavItem[] = [
@@ -8,6 +8,7 @@ const doctorNav: NavItem[] = [
   { to: '/doctor/services', labelAr: 'العروض والعمولات', labelEn: 'Services & Commissions', icon: <Sparkles className="w-5 h-5" /> },
   { to: '/doctor/staff', labelAr: 'موظفي الاستقبال', labelEn: 'Receptionists', icon: <Users className="w-5 h-5" /> },
   { to: '/doctor/billing', labelAr: 'الشحن والتسويات', labelEn: 'Billing & InstaPay', icon: <CreditCard className="w-5 h-5" /> },
+  { to: '/doctor/partner-referrals', labelAr: 'دعوة شركاء (اربح عمولة)', labelEn: 'Invite Partners', icon: <Gift className="w-5 h-5" /> },
   { to: '/doctor/profile', labelAr: 'ملف العيادة', labelEn: 'Clinic Profile', icon: <Building2 className="w-5 h-5" /> },
 ];
 

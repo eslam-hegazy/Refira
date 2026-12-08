@@ -8,6 +8,7 @@ import java.util.List;
 public record AppProperties(
         boolean trustProxy,
         String websiteBaseUrl,
+        String dashboardBaseUrl,
         String dashboardMediaBaseUrl,
         Cors cors,
         Jwt jwt,

@@ -115,6 +115,18 @@ public class AuthService {
             if (isBlank(req.clinicName()) || isBlank(req.specialty()) || isBlank(req.city())) {
                 throw new BusinessException(HttpStatus.BAD_REQUEST, "clinicName, specialty, and city are required for doctors");
             }
+        } else if (req.accountType() == Role.BLOGGER) {
+            if (isBlank(req.socialAccounts())) {
+                throw new BusinessException(HttpStatus.BAD_REQUEST, "At least one social media profile link is required for bloggers");
+            }
+        }
+
+        Long referredById = null;
+        if (!isBlank(req.inviteCode())) {
+            referredById = userRepository.findByInviteCodeIgnoreCase(req.inviteCode().trim())
+                    .filter(u -> u.getStatus() == UserStatus.ACTIVE && (u.getRole() == Role.DOCTOR || u.getRole() == Role.BLOGGER))
+                    .map(User::getId)
+                    .orElse(null);
         }
 
         User user = new User();
@@ -124,7 +136,20 @@ public class AuthService {
         user.setWhatsappPhone(req.whatsappPhone().trim());
         user.setRole(req.accountType());
         user.setStatus(UserStatus.PENDING_APPROVAL);
+        user.setInviteCode(CryptoUtil.randomCode("RF", 6));
+        user.setReferredByUserId(referredById);
+        if (req.accountType() == Role.BLOGGER) {
+            user.setSocialAccounts(req.socialAccounts().trim());
+            user.setTotalFollowers(req.totalFollowers());
+            user.setExpectedMonthlyBookings(!isBlank(req.expectedMonthlyBookings()) ? req.expectedMonthlyBookings().trim() : null);
+            user.setContentBio(!isBlank(req.contentBio()) ? req.contentBio().trim() : null);
+        }
         user = userRepository.save(user);
+
+        // Both Doctors and Bloggers get a Wallet (for Blogger commissions + Partner Referral earnings)
+        Wallet wallet = new Wallet();
+        wallet.setUserId(user.getId());
+        walletRepository.save(wallet);
 
         Long clinicId = null;
         if (req.accountType() == Role.DOCTOR) {
@@ -136,13 +161,12 @@ public class AuthService {
             clinic.setAddress(req.address());
             clinic.setPhone(req.whatsappPhone().trim());
             clinic.setLicenseNumber(req.licenseNumber());
+            clinic.setVerificationDocUrl(!isBlank(req.verificationDocUrl()) ? req.verificationDocUrl().trim() : null);
+            clinic.setMultiDoctor(Boolean.TRUE.equals(req.isMultiDoctor()));
+            clinic.setClinicDoctorsJson(!isBlank(req.clinicDoctorsJson()) ? req.clinicDoctorsJson().trim() : null);
             clinic.setCreditLimit(settingService.getDecimal(PlatformSettingService.DEFAULT_CREDIT_LIMIT, new BigDecimal("5000.00")));
             clinic.setStatus(ClinicStatus.PENDING_APPROVAL);
             clinicId = clinicRepository.save(clinic).getId();
-        } else {
-            Wallet wallet = new Wallet();
-            wallet.setUserId(user.getId());
-            walletRepository.save(wallet);
         }
 
         return toProfile(user, clinicId);

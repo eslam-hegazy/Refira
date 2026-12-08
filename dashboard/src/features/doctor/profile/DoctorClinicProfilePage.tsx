@@ -1,8 +1,10 @@
 import { useEffect, useState } from 'react';
 import { Building2, CheckCircle2, ExternalLink, ImagePlus, MapPin, Phone, Plus, Trash2 } from 'lucide-react';
 import { StatusBadge } from '../../../components/ui/StatusBadge';
+import { SupportBanner } from '../../../components/common/SupportBanner';
 import { useLanguage } from '../../../app/providers/LanguageContext';
 import { tCurrency, tSpecialty } from '../../../lib/i18n/labels';
+import { compressImageForUpload } from '../../../lib/utils/imageCompress';
 import { api, extractErrorMessage } from '../../../services/api/client';
 import type { ApiResponse, Clinic } from '../../../services/api/types';
 
@@ -47,11 +49,10 @@ export function DoctorClinicProfilePage() {
     setUploadingPhoto(true);
     setMsg(null);
     try {
+      const prepared = await compressImageForUpload(file);
       const form = new FormData();
-      form.append('file', file);
-      const res = await api.post<ApiResponse<{ url: string }>>('/api/v1/uploads/clinic-photos', form, {
-        headers: { 'Content-Type': 'multipart/form-data' },
-      });
+      form.append('file', prepared);
+      const res = await api.post<ApiResponse<{ url: string }>>('/api/v1/uploads/clinic-photos', form);
       setImageUrl(res.data.data.url);
       setMsg({
         type: 'ok',
@@ -173,7 +174,7 @@ export function DoctorClinicProfilePage() {
               </span>
               <input
                 type="file"
-                accept="image/jpeg,image/png,image/webp"
+                accept="image/*"
                 className="hidden"
                 onChange={(e) => void handlePhotoUpload(e.target.files?.[0])}
               />
@@ -313,6 +314,11 @@ export function DoctorClinicProfilePage() {
           {saving ? '...' : lang === 'ar' ? 'حفظ التغييرات' : 'Save Changes'}
         </button>
       </form>
+
+      <SupportBanner
+        compact
+        whatsappMessage={`مرحباً دعم ريفيرا، أحتاج مساعدة بخصوص بيانات ملف عيادة ${name || clinic?.name || ''}.`}
+      />
     </div>
   );
 }

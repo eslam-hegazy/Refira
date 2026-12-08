@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react';
 import { CalendarClock, Clock, Pencil, Plus, Stethoscope, Trash2, X } from 'lucide-react';
 import { StatusBadge } from '../../../components/ui/StatusBadge';
+import { SupportBanner } from '../../../components/common/SupportBanner';
 import { useLanguage } from '../../../app/providers/LanguageContext';
 import {
   parseDoctors,
@@ -326,6 +327,13 @@ export function DoctorServicesPage() {
           );
         })}
       </div>
+
+      <SupportBanner
+        compact
+        titleAr="تحتاج مساعدة في إضافة عرض أو تفعيل خدمة؟"
+        titleEn="Need help adding or activating a service?"
+        whatsappMessage="مرحباً دعم ريفيرا، أحتاج مساعدة بخصوص العروض والخدمات في حساب العيادة."
+      />
     </div>
   );
 }

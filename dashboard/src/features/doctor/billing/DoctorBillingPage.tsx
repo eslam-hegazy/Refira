@@ -1,9 +1,13 @@
 import { useEffect, useState } from 'react';
-import { Eye, Image as ImageIcon, Upload, X } from 'lucide-react';
+import { Eye, Image as ImageIcon, MessageCircle, Upload, X } from 'lucide-react';
 import { AuthImage } from '../../../components/common/AuthImage';
+import { SupportBanner } from '../../../components/common/SupportBanner';
 import { StatusBadge } from '../../../components/ui/StatusBadge';
+import { useAuth } from '../../../app/providers/AuthContext';
 import { useLanguage } from '../../../app/providers/LanguageContext';
 import { tCurrency, tPaymentMethod, tSettlementType } from '../../../lib/i18n/labels';
+import { compressImageForUpload } from '../../../lib/utils/imageCompress';
+import { buildSupportWhatsappUrl, usePublicPlatformConfig } from '../../../lib/utils/supportWhatsapp';
 import { api, extractErrorMessage } from '../../../services/api/client';
 import type { ApiResponse, ClinicSettlement } from '../../../services/api/types';
 
@@ -16,7 +20,9 @@ interface Instructions {
 }
 
 export function DoctorBillingPage() {
+  const { user } = useAuth();
   const { lang } = useLanguage();
+  const { supportWhatsappPhone } = usePublicPlatformConfig();
   const cur = tCurrency(lang);
   const [info, setInfo] = useState<Instructions | null>(null);
   const [list, setList] = useState<ClinicSettlement[]>([]);
@@ -29,7 +35,7 @@ export function DoctorBillingPage() {
   const [transferReference, setTransferReference] = useState('');
   const [receiptUrl, setReceiptUrl] = useState('');
   const [uploading, setUploading] = useState(false);
-  const [msg, setMsg] = useState<{ type: 'ok' | 'err'; text: string } | null>(null);
+  const [msg, setMsg] = useState<{ type: 'ok' | 'err'; text: string; waUrl?: string } | null>(null);
 
   const load = () => {
     api.get<ApiResponse<Instructions>>('/api/v1/doctor/settlements/instructions').then((r) => setInfo(r.data.data));
@@ -43,13 +49,12 @@ export function DoctorBillingPage() {
     setUploading(true);
     setMsg(null);
     try {
+      const prepared = await compressImageForUpload(file);
       const form = new FormData();
-      form.append('file', file);
-      const res = await api.post<ApiResponse<{ url: string }>>('/api/v1/uploads/receipts', form, {
-        headers: { 'Content-Type': 'multipart/form-data' },
-      });
+      form.append('file', prepared);
+      const res = await api.post<ApiResponse<{ url: string }>>('/api/v1/uploads/receipts', form);
       setReceiptUrl(res.data.data.url);
-      setMsg({ type: 'ok', text: lang === 'ar' ? 'تم رفع صورة إيصال التحويل بنجاح ✓' : 'Transfer receipt uploaded ✓' });
+      setMsg({ type: 'ok', text: lang === 'ar' ? 'تم ضغط ورفع صورة إيصال التحويل بنجاح ✓' : 'Transfer receipt compressed & uploaded ✓' });
     } catch (err) {
       setMsg({ type: 'err', text: extractErrorMessage(err) });
     } finally {
@@ -78,11 +83,21 @@ export function DoctorBillingPage() {
         transferReference,
         receiptUrl,
       });
+      const sentAmount = amount;
+      const sentMethod = paymentMethod === 'INSTAPAY' ? 'إنستاباي' : 'محفظة إلكترونية';
+      const sentRef = transferReference;
       setAmount('');
       setSenderAccount('');
       setTransferReference('');
       setReceiptUrl('');
-      setMsg({ type: 'ok', text: lang === 'ar' ? 'تم إرسال طلب التسوية مع الإيصال للمراجعة' : 'Settlement & receipt submitted for review' });
+      const waText = `مرحباً دعم ريفيرا، أنا د. ${user?.fullName || ''}، قمت بإرسال طلب تسوية مالية بمبلغ ${sentAmount} ج.م عبر ${sentMethod} (رقم المرجع: ${sentRef}) ومرفق صورة الإيصال، ومنتظر تأكيد ومراجعة الأدمن.`;
+      setMsg({
+        type: 'ok',
+        text: lang === 'ar'
+          ? 'تم إرسال طلب التسوية مع الإيصال للمراجعة ✓ — اضغط الزر لإبلاغ الدعم فوراً على واتساب'
+          : 'Settlement & receipt submitted ✓ — click below to notify support on WhatsApp',
+        waUrl: buildSupportWhatsappUrl(supportWhatsappPhone, waText),
+      });
       load();
     } catch (err) {
       setMsg({ type: 'err', text: extractErrorMessage(err) });
@@ -168,7 +183,7 @@ export function DoctorBillingPage() {
             </span>
             <input
               type="file"
-              accept="image/jpeg,image/png,image/webp"
+              accept="image/*"
               className="hidden"
               onChange={(e) => void handleReceiptUpload(e.target.files?.[0])}
             />
@@ -180,11 +195,34 @@ export function DoctorBillingPage() {
           )}
         </div>
 
-        {msg && <p className={`text-xs font-bold ${msg.type === 'ok' ? 'text-emerald-700' : 'text-rose-600'}`}>{msg.text}</p>}
+        {msg && (
+          <div className={`rounded-xl p-3.5 text-xs font-bold flex flex-wrap items-center justify-between gap-2 ${msg.type === 'ok' ? 'bg-emerald-50 text-emerald-800 border border-emerald-200' : 'bg-rose-50 text-rose-700 border border-rose-200'}`}>
+            <span>{msg.text}</span>
+            {msg.waUrl && (
+              <a
+                href={msg.waUrl}
+                target="_blank"
+                rel="noreferrer"
+                className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-extrabold"
+              >
+                <MessageCircle className="w-4 h-4" />
+                <span>{lang === 'ar' ? 'إرسال تفاصيل التسوية للدعم (واتساب)' : 'Send Settlement Notice (WhatsApp)'}</span>
+              </a>
+            )}
+          </div>
+        )}
         <button type="submit" disabled={uploading} className="px-6 py-2.5 rounded-xl bg-[#F59E0B] hover:bg-[#D97706] text-slate-950 font-extrabold disabled:opacity-60">
           {lang === 'ar' ? 'إرسال التحويل للمراجعة' : 'Submit Transfer for Review'}
         </button>
       </form>
+
+      <SupportBanner
+        titleAr="مشكلة في التسوية أو التحويل؟ تواصل مع الدعم الفني"
+        titleEn="Settlement or transfer issue? Contact Refira Support"
+        subtitleAr="لو واجهتك أي مشكلة في رفع الإيصال أو مراجعة التسوية أو حساب المديونية، كلمنا مباشرة على واتساب أو التليفون."
+        subtitleEn="If you face any issue with receipts, settlement review, or balances, reach us directly on WhatsApp or phone."
+        whatsappMessage={`مرحباً دعم ريفيرا، أنا د. ${user?.fullName || ''}، أحتاج مساعدة بخصوص التسويات والفواتير في حساب العيادة.`}
+      />
 
       <div className="grid gap-3">
         {list.map((s) => (

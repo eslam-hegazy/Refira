@@ -45,6 +45,24 @@ public class User {
     @Column(name = "source_lead_id")
     private Long sourceLeadId;
 
+    @Column(name = "invite_code", unique = true, length = 32)
+    private String inviteCode;
+
+    @Column(name = "referred_by_user_id")
+    private Long referredByUserId;
+
+    @Column(name = "social_accounts", columnDefinition = "TEXT")
+    private String socialAccounts;
+
+    @Column(name = "total_followers")
+    private Integer totalFollowers;
+
+    @Column(name = "expected_monthly_bookings", length = 40)
+    private String expectedMonthlyBookings;
+
+    @Column(name = "content_bio", columnDefinition = "TEXT")
+    private String contentBio;
+
     @Column(name = "created_at", nullable = false, updatable = false)
     private Instant createdAt;
 
@@ -84,6 +102,18 @@ public class User {
     public void setLockedUntil(Instant lockedUntil) { this.lockedUntil = lockedUntil; }
     public Long getSourceLeadId() { return sourceLeadId; }
     public void setSourceLeadId(Long sourceLeadId) { this.sourceLeadId = sourceLeadId; }
+    public String getInviteCode() { return inviteCode; }
+    public void setInviteCode(String inviteCode) { this.inviteCode = inviteCode; }
+    public Long getReferredByUserId() { return referredByUserId; }
+    public void setReferredByUserId(Long referredByUserId) { this.referredByUserId = referredByUserId; }
+    public String getSocialAccounts() { return socialAccounts; }
+    public void setSocialAccounts(String socialAccounts) { this.socialAccounts = socialAccounts; }
+    public Integer getTotalFollowers() { return totalFollowers; }
+    public void setTotalFollowers(Integer totalFollowers) { this.totalFollowers = totalFollowers; }
+    public String getExpectedMonthlyBookings() { return expectedMonthlyBookings; }
+    public void setExpectedMonthlyBookings(String expectedMonthlyBookings) { this.expectedMonthlyBookings = expectedMonthlyBookings; }
+    public String getContentBio() { return contentBio; }
+    public void setContentBio(String contentBio) { this.contentBio = contentBio; }
     public Instant getCreatedAt() { return createdAt; }
     public Instant getUpdatedAt() { return updatedAt; }
 }

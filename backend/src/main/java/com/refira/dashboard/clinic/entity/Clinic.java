@@ -43,6 +43,15 @@ public class Clinic {
     @Column(name = "license_number", length = 100)
     private String licenseNumber;
 
+    @Column(name = "verification_doc_url", length = 500)
+    private String verificationDocUrl;
+
+    @Column(name = "is_multi_doctor", nullable = false)
+    private boolean multiDoctor = false;
+
+    @Column(name = "clinic_doctors_json", columnDefinition = "TEXT")
+    private String clinicDoctorsJson;
+
     @Column(name = "verified_at")
     private Instant verifiedAt;
 
@@ -113,6 +122,12 @@ public class Clinic {
     public void setAdditionalPhones(String additionalPhones) { this.additionalPhones = additionalPhones; }
     public String getLicenseNumber() { return licenseNumber; }
     public void setLicenseNumber(String licenseNumber) { this.licenseNumber = licenseNumber; }
+    public String getVerificationDocUrl() { return verificationDocUrl; }
+    public void setVerificationDocUrl(String verificationDocUrl) { this.verificationDocUrl = verificationDocUrl; }
+    public boolean isMultiDoctor() { return multiDoctor; }
+    public void setMultiDoctor(boolean multiDoctor) { this.multiDoctor = multiDoctor; }
+    public String getClinicDoctorsJson() { return clinicDoctorsJson; }
+    public void setClinicDoctorsJson(String clinicDoctorsJson) { this.clinicDoctorsJson = clinicDoctorsJson; }
     public Instant getVerifiedAt() { return verifiedAt; }
     public void setVerifiedAt(Instant verifiedAt) { this.verifiedAt = verifiedAt; }
     public Long getVerifiedByAdminId() { return verifiedByAdminId; }

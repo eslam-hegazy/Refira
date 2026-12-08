@@ -151,6 +151,18 @@ const SETTING_META: Record<string, { titleAr: string; descAr: string; titleEn: s
     titleEn: 'Official Refira E-Wallet Number',
     descEn: 'Official Refira E-Wallet number for clinic settlements',
   },
+  partner_referral_percent: {
+    titleAr: 'عمولة برنامج دعوة الشركاء (%)',
+    descAr: 'النسبة التي يحصل عليها الدكتور أو البلوجر على كل زيارة مكتملة لأي شريك سجّل عن طريقه (تُضاف كعمولة منفصلة على العيادة)',
+    titleEn: 'Partner Referral Commission (%)',
+    descEn: 'Commission % earned by Doctors/Bloggers on completed visits of invited partners',
+  },
+  support_whatsapp_phone: {
+    titleAr: 'رقم واتساب وهاتف الدعم الفني لريفيرا',
+    descAr: 'الرقم الذي يظهر للدكاترة والبلوجرز للتواصل وإرسال إشعارات التسويات والتسجيل',
+    titleEn: 'Official Refira Support WhatsApp & Phone',
+    descEn: 'Support number shown on registration, settlements, payouts, and services',
+  },
 };
 
 export function tSetting(key: string, fallbackDesc: string | undefined, lang: Lang): { title: string; desc: string } {

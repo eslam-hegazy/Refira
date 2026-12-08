@@ -28,8 +28,7 @@ import java.util.regex.Pattern;
 @RequestMapping("/api/v1/uploads/receipts")
 public class ReceiptUploadController {
 
-    private static final long MAX_BYTES = 5L * 1024 * 1024;
-    private static final Set<String> ALLOWED_MIMES = Set.of("image/jpeg", "image/png", "image/webp");
+    private static final long MAX_BYTES = 10L * 1024 * 1024;
     private static final Pattern SAFE_FILENAME = Pattern.compile("^[a-f0-9-]{36}\\.(jpg|png|webp)$");
     private static final Path STORAGE_DIR = Path.of("uploads", "receipts").toAbsolutePath().normalize();
 
@@ -40,11 +39,7 @@ public class ReceiptUploadController {
             throw new BusinessException(HttpStatus.BAD_REQUEST, "Receipt file is required");
         }
         if (file.getSize() > MAX_BYTES) {
-            throw new BusinessException(HttpStatus.BAD_REQUEST, "Receipt file exceeds 5MB limit");
-        }
-        String contentType = file.getContentType();
-        if (contentType == null || !ALLOWED_MIMES.contains(contentType.toLowerCase())) {
-            throw new BusinessException(HttpStatus.BAD_REQUEST, "Only JPG, PNG, or WebP images are allowed");
+            throw new BusinessException(HttpStatus.BAD_REQUEST, "Receipt file exceeds 10MB limit");
         }
 
         byte[] bytes;
@@ -56,7 +51,7 @@ public class ReceiptUploadController {
 
         String ext = detectExtensionByMagicBytes(bytes);
         if (ext == null) {
-            throw new BusinessException(HttpStatus.BAD_REQUEST, "Invalid image file signature");
+            throw new BusinessException(HttpStatus.BAD_REQUEST, "Only JPG, PNG, or WebP images are allowed");
         }
 
         try {

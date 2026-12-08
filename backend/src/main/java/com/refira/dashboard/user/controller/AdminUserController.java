@@ -35,7 +35,24 @@ public class AdminUserController {
 
     private static final Set<Role> INTERNAL_ROLES = Set.of(Role.SUPER_ADMIN, Role.FINANCE_ADMIN, Role.SUPPORT_AGENT);
 
-    public record UserSummary(Long id, String email, String fullName, String whatsappPhone, Role role, UserStatus status, Instant createdAt) {}
+    public record UserSummary(
+            Long id,
+            String email,
+            String fullName,
+            String whatsappPhone,
+            Role role,
+            UserStatus status,
+            Instant createdAt,
+            String inviteCode,
+            Long referredByUserId,
+            String socialAccounts,
+            Integer totalFollowers,
+            String expectedMonthlyBookings,
+            String contentBio,
+            String verificationDocUrl,
+            Boolean isMultiDoctor,
+            String clinicDoctorsJson
+    ) {}
     public record UpdateUserStatusRequest(@NotNull UserStatus status) {}
     public record CreateInternalStaffRequest(
             @NotBlank @Size(min = 2, max = 120) String fullName,
@@ -78,8 +95,7 @@ public class AdminUserController {
         u.setStatus(UserStatus.ACTIVE);
         u.setMustChangePassword(true);
         u = userRepository.save(u);
-        return ResponseEntity.status(HttpStatus.CREATED).body(ApiResponse.ok("Internal staff created",
-                new UserSummary(u.getId(), u.getEmail(), u.getFullName(), u.getWhatsappPhone(), u.getRole(), u.getStatus(), u.getCreatedAt())));
+        return ResponseEntity.status(HttpStatus.CREATED).body(ApiResponse.ok("Internal staff created", toSummary(u)));
     }
 
     @GetMapping
@@ -89,9 +105,7 @@ public class AdminUserController {
                                                @RequestParam(defaultValue = "50") int size) {
         var pageable = PageRequest.of(Math.max(page, 0), Math.min(Math.max(size, 1), 100), Sort.by(Sort.Direction.DESC, "createdAt"));
         Page<User> users = (status != null) ? userRepository.findByStatus(status, pageable) : userRepository.findAll(pageable);
-        return ApiResponse.ok(users.map(u -> new UserSummary(
-                u.getId(), u.getEmail(), u.getFullName(), u.getWhatsappPhone(), u.getRole(), u.getStatus(), u.getCreatedAt()
-        )));
+        return ApiResponse.ok(users.map(this::toSummary));
     }
 
     @PatchMapping("/{userId}/status")
@@ -118,8 +132,19 @@ public class AdminUserController {
             });
         }
 
-        return ApiResponse.ok("User status updated", new UserSummary(
-                user.getId(), user.getEmail(), user.getFullName(), user.getWhatsappPhone(), user.getRole(), user.getStatus(), user.getCreatedAt()
-        ));
+        return ApiResponse.ok("User status updated", toSummary(user));
+    }
+
+    private UserSummary toSummary(User u) {
+        var clinic = (u.getRole() == Role.DOCTOR) ? clinicRepository.findByOwnerUserId(u.getId()).orElse(null) : null;
+        return new UserSummary(
+                u.getId(), u.getEmail(), u.getFullName(), u.getWhatsappPhone(),
+                u.getRole(), u.getStatus(), u.getCreatedAt(),
+                u.getInviteCode(), u.getReferredByUserId(),
+                u.getSocialAccounts(), u.getTotalFollowers(), u.getExpectedMonthlyBookings(), u.getContentBio(),
+                clinic != null ? clinic.getVerificationDocUrl() : null,
+                clinic != null ? clinic.isMultiDoctor() : null,
+                clinic != null ? clinic.getClinicDoctorsJson() : null
+        );
     }
 }

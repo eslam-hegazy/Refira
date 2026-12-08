@@ -33,6 +33,15 @@ export interface UserProfile {
   status: UserStatus;
   mustChangePassword: boolean;
   clinicId?: number | null;
+  inviteCode?: string;
+  referredByUserId?: number;
+  socialAccounts?: string;
+  totalFollowers?: number;
+  expectedMonthlyBookings?: string;
+  contentBio?: string;
+  verificationDocUrl?: string;
+  isMultiDoctor?: boolean;
+  clinicDoctorsJson?: string;
 }
 
 export interface AuthResponse {

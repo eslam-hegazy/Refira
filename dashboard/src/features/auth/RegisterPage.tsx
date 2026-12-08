@@ -1,28 +1,114 @@
 import { useState } from 'react';
-import { Link } from 'react-router-dom';
-import { CheckCircle2, Globe, Megaphone, Stethoscope } from 'lucide-react';
+import { Link, useSearchParams } from 'react-router-dom';
+import { CheckCircle2, FileCheck2, Gift, Globe, Megaphone, MessageCircle, Plus, Stethoscope, Trash2, Upload, Users } from 'lucide-react';
 import { RefiraLogo } from '../../components/common/RefiraLogo';
+import { SupportBanner } from '../../components/common/SupportBanner';
 import { useLanguage } from '../../app/providers/LanguageContext';
+import { compressImageForUpload } from '../../lib/utils/imageCompress';
+import { buildSupportWhatsappUrl, usePublicPlatformConfig } from '../../lib/utils/supportWhatsapp';
 import { api, extractErrorMessage } from '../../services/api/client';
+import type { ApiResponse } from '../../services/api/types';
+
+interface SocialAccountRow {
+  platform: 'INSTAGRAM' | 'TIKTOK' | 'YOUTUBE' | 'FACEBOOK';
+  url: string;
+  followers: string;
+}
+
+interface ClinicDoctorRow {
+  name: string;
+  title: string;
+}
 
 export function RegisterPage() {
   const { lang, toggleLang } = useLanguage();
+  const [searchParams] = useSearchParams();
+  const { supportWhatsappPhone, partnerReferralPercent } = usePublicPlatformConfig();
+
   const [accountType, setAccountType] = useState<'DOCTOR' | 'BLOGGER'>('DOCTOR');
   const [fullName, setFullName] = useState('');
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
   const [whatsappPhone, setWhatsappPhone] = useState('');
+  const [inviteCode, setInviteCode] = useState(() => searchParams.get('invite') || '');
+
+  // Doctor fields
   const [clinicName, setClinicName] = useState('');
   const [specialty, setSpecialty] = useState('DERMATOLOGY');
   const [city, setCity] = useState('Cairo');
   const [licenseNumber, setLicenseNumber] = useState('');
+  const [verificationDocUrl, setVerificationDocUrl] = useState('');
+  const [uploadingDoc, setUploadingDoc] = useState(false);
+  const [isMultiDoctor, setIsMultiDoctor] = useState(false);
+  const [clinicDoctors, setClinicDoctors] = useState<ClinicDoctorRow[]>([{ name: '', title: '' }]);
+
+  // Blogger fields
+  const [socials, setSocials] = useState<SocialAccountRow[]>([{ platform: 'INSTAGRAM', url: '', followers: '' }]);
+  const [expectedMonthlyBookings, setExpectedMonthlyBookings] = useState('25_60');
+  const [contentBio, setContentBio] = useState('');
+
   const [error, setError] = useState('');
   const [success, setSuccess] = useState(false);
   const [submitting, setSubmitting] = useState(false);
 
+  const handleDocUpload = async (file: File | undefined) => {
+    if (!file) return;
+    setUploadingDoc(true);
+    setError('');
+    try {
+      const prepared = await compressImageForUpload(file);
+      const form = new FormData();
+      form.append('file', prepared);
+      const res = await api.post<ApiResponse<{ url: string }>>('/api/v1/uploads/verification-docs', form);
+      setVerificationDocUrl(res.data.data.url);
+    } catch (err) {
+      setError(extractErrorMessage(err));
+    } finally {
+      setUploadingDoc(false);
+    }
+  };
+
+  const addSocialRow = () => setSocials((prev) => [...prev, { platform: 'TIKTOK', url: '', followers: '' }]);
+  const removeSocialRow = (idx: number) => setSocials((prev) => prev.filter((_, i) => i !== idx));
+  const updateSocial = (idx: number, patch: Partial<SocialAccountRow>) =>
+    setSocials((prev) => prev.map((row, i) => (i === idx ? { ...row, ...patch } : row)));
+
+  const addDoctorRow = () => setClinicDoctors((prev) => [...prev, { name: '', title: '' }]);
+  const removeDoctorRow = (idx: number) => setClinicDoctors((prev) => prev.filter((_, i) => i !== idx));
+  const updateDoctorRow = (idx: number, patch: Partial<ClinicDoctorRow>) =>
+    setClinicDoctors((prev) => prev.map((row, i) => (i === idx ? { ...row, ...patch } : row)));
+
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     setError('');
+
+    if (accountType === 'DOCTOR' && !verificationDocUrl) {
+      setError(
+        lang === 'ar'
+          ? 'يرجى رفع صورة أو ملف PDF لإثبات العيادة (الترخيص الطبي أو كارنيه النقابة) قبل التسجيل'
+          : 'Please upload a clinic verification document (license or syndicate ID) before registering'
+      );
+      return;
+    }
+
+    const cleanedSocials = socials
+      .map((s) => ({ platform: s.platform, url: s.url.trim(), followers: Math.max(0, Number(s.followers) || 0) }))
+      .filter((s) => s.url.length > 0);
+
+    if (accountType === 'BLOGGER' && cleanedSocials.length === 0) {
+      setError(
+        lang === 'ar'
+          ? 'يرجى إضافة رابط حساب سوشيال ميديا واحد على الأقل مع عدد المتابعين'
+          : 'Please add at least one social media profile link with follower count'
+      );
+      return;
+    }
+
+    const totalFollowers = cleanedSocials.reduce((sum, s) => sum + s.followers, 0);
+    const cleanedDoctors = clinicDoctors
+      .map((d) => ({ name: d.name.trim(), title: d.title.trim() }))
+      .filter((d) => d.name.length > 0);
+
     setSubmitting(true);
     try {
       await api.post('/api/v1/auth/register', {
@@ -31,7 +117,23 @@ export function RegisterPage() {
         email,
         password,
         whatsappPhone,
-        ...(accountType === 'DOCTOR' ? { clinicName, specialty, city, licenseNumber } : {}),
+        inviteCode: inviteCode.trim() || undefined,
+        ...(accountType === 'DOCTOR'
+          ? {
+              clinicName,
+              specialty,
+              city,
+              licenseNumber,
+              verificationDocUrl,
+              isMultiDoctor,
+              clinicDoctorsJson: isMultiDoctor && cleanedDoctors.length > 0 ? JSON.stringify(cleanedDoctors) : undefined,
+            }
+          : {
+              socialAccounts: JSON.stringify(cleanedSocials),
+              totalFollowers,
+              expectedMonthlyBookings,
+              contentBio: contentBio.trim() || undefined,
+            }),
       });
       setSuccess(true);
     } catch (err) {
@@ -40,6 +142,12 @@ export function RegisterPage() {
       setSubmitting(false);
     }
   };
+
+  const totalFollowersPreview = socials.reduce((sum, s) => sum + (Number(s.followers) || 0), 0);
+  const registrationWaMessage =
+    accountType === 'DOCTOR'
+      ? `مرحباً دعم ريفيرا، قمت بتسجيل حساب دكتور/عيادة جديد:\n- الاسم: ${fullName}\n- العيادة: ${clinicName}\n- التخصص: ${specialty} (${city})\n- رقم الواتساب: ${whatsappPhone}\n- تم رفع أوراق إثبات العيادة ومنتظر مراجعة وتفعيل الحساب.`
+      : `مرحباً دعم ريفيرا، قمت بتسجيل حساب بلوجر جديد:\n- الاسم: ${fullName}\n- رقم الواتساب: ${whatsappPhone}\n- إجمالي المتابعين: ${totalFollowersPreview.toLocaleString()}\n- توقع الحجوزات الشهرية: ${expectedMonthlyBookings.replace('_', '-')}\n- منتظر مراجعة البروفايل وتفعيل الحساب.`;
 
   return (
     <div className="min-h-screen bg-[#F8FAFC] flex flex-col">
@@ -55,39 +163,52 @@ export function RegisterPage() {
         </button>
       </header>
 
-      <main className="flex-1 flex items-center justify-center p-4">
-        <div className="w-full max-w-xl bg-white rounded-3xl shadow-xl border border-slate-200/80 p-6 sm:p-8">
+      <main className="flex-1 flex items-center justify-center p-4 pb-10">
+        <div className="w-full max-w-2xl bg-white rounded-3xl shadow-xl border border-slate-200/80 p-6 sm:p-8 space-y-6">
           {success ? (
-            <div className="text-center py-8 space-y-4">
+            <div className="text-center py-6 space-y-5">
               <CheckCircle2 className="w-16 h-16 text-emerald-600 mx-auto" />
               <h2 className="text-2xl font-black text-[#0F4C5C]">
-                {lang === 'ar' ? 'تم استلام طلب التسجيل!' : 'Registration Submitted!'}
+                {lang === 'ar' ? 'تم استلام طلب التسجيل بنجاح!' : 'Registration Submitted!'}
               </h2>
-              <p className="text-sm text-slate-600">
+              <p className="text-sm text-slate-600 max-w-md mx-auto">
                 {lang === 'ar'
-                  ? 'حسابك الآن قيد مراجعة الإدارة لتوثيق البيانات، وسنتواصل معك فور التفعيل.'
-                  : 'Your account is pending admin verification. We will notify you once activated.'}
+                  ? 'حسابك الآن قيد مراجعة الإدارة لتوثيق البيانات. اضغط على الزر أدناه لإبلاغ فريق الدعم فوراً على واتساب لتسريع التفعيل!'
+                  : 'Your account is pending admin verification. Click below to notify our support team on WhatsApp for faster activation!'}
               </p>
-              <Link
-                to="/login"
-                className="inline-block px-6 py-3 rounded-xl bg-[#0F4C5C] text-white font-bold"
-              >
-                {lang === 'ar' ? 'العودة لتسجيل الدخول' : 'Back to Sign In'}
-              </Link>
+              <div className="flex flex-wrap items-center justify-center gap-3">
+                <a
+                  href={buildSupportWhatsappUrl(supportWhatsappPhone, registrationWaMessage)}
+                  target="_blank"
+                  rel="noreferrer"
+                  className="inline-flex items-center gap-2 px-6 py-3 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white font-extrabold text-sm shadow-sm"
+                >
+                  <MessageCircle className="w-5 h-5" />
+                  <span>{lang === 'ar' ? 'إرسال تأكيد الطلب للدعم على واتساب' : 'Notify Support on WhatsApp'}</span>
+                </a>
+                <Link
+                  to="/login"
+                  className="inline-block px-6 py-3 rounded-xl bg-[#0F4C5C] text-white font-bold text-sm"
+                >
+                  {lang === 'ar' ? 'العودة لتسجيل الدخول' : 'Back to Sign In'}
+                </Link>
+              </div>
             </div>
           ) : (
             <>
-              <h1 className="text-2xl font-black text-[#0F4C5C]">
-                {lang === 'ar' ? 'إنشاء حساب جديد' : 'Create Account'}
-              </h1>
-              <p className="text-sm text-slate-500 mt-1">
-                {lang === 'ar'
-                  ? 'اختر نوع الحساب (الاستقبال يتم إنشاؤه من داخل حساب الدكتور)'
-                  : 'Choose your account type (Receptionists are added by the Doctor)'}
-              </p>
+              <div>
+                <h1 className="text-2xl font-black text-[#0F4C5C]">
+                  {lang === 'ar' ? 'إنشاء حساب جديد في ريفيرا' : 'Create Your Refira Account'}
+                </h1>
+                <p className="text-sm text-slate-500 mt-1">
+                  {lang === 'ar'
+                    ? 'اختر نوع الحساب (موظفو الاستقبال يتم إنشاؤهم من داخل حساب الدكتور)'
+                    : 'Choose your account type (Receptionists are created inside the Doctor portal)'}
+                </p>
+              </div>
 
               {/* Tabs */}
-              <div className="grid grid-cols-2 gap-3 mt-5 p-1.5 bg-[#EAF4F6] rounded-2xl">
+              <div className="grid grid-cols-2 gap-3 p-1.5 bg-[#EAF4F6] rounded-2xl">
                 <button
                   type="button"
                   onClick={() => setAccountType('DOCTOR')}
@@ -110,89 +231,272 @@ export function RegisterPage() {
                 </button>
               </div>
 
-              <form onSubmit={handleSubmit} className="mt-5 space-y-4">
+              <form onSubmit={handleSubmit} className="space-y-4">
                 <div className="grid sm:grid-cols-2 gap-4">
                   <div>
-                    <label className="block text-xs font-bold text-slate-700 mb-1">
-                      {lang === 'ar' ? 'الاسم الكامل' : 'Full Name'}
-                    </label>
+                    <label className="block text-xs font-bold text-slate-700 mb-1">{lang === 'ar' ? 'الاسم الكامل *' : 'Full Name *'}</label>
                     <input required value={fullName} onChange={(e) => setFullName(e.target.value)} className="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 focus:border-[#0F4C5C] focus:outline-none" />
                   </div>
                   <div>
-                    <label className="block text-xs font-bold text-slate-700 mb-1">
-                      {lang === 'ar' ? 'رقم الواتساب' : 'WhatsApp Phone'}
-                    </label>
+                    <label className="block text-xs font-bold text-slate-700 mb-1">{lang === 'ar' ? 'رقم الواتساب *' : 'WhatsApp Phone *'}</label>
                     <input type="tel" required value={whatsappPhone} onChange={(e) => setWhatsappPhone(e.target.value)} placeholder="01xxxxxxxxx" className="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 focus:border-[#0F4C5C] focus:outline-none" />
                   </div>
                 </div>
 
                 <div className="grid sm:grid-cols-2 gap-4">
                   <div>
-                    <label className="block text-xs font-bold text-slate-700 mb-1">
-                      {lang === 'ar' ? 'البريد الإلكتروني' : 'Email'}
-                    </label>
+                    <label className="block text-xs font-bold text-slate-700 mb-1">{lang === 'ar' ? 'البريد الإلكتروني *' : 'Email *'}</label>
                     <input type="email" required value={email} onChange={(e) => setEmail(e.target.value)} className="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 focus:border-[#0F4C5C] focus:outline-none" />
                   </div>
                   <div>
-                    <label className="block text-xs font-bold text-slate-700 mb-1">
-                      {lang === 'ar' ? 'كلمة المرور' : 'Password'}
-                    </label>
+                    <label className="block text-xs font-bold text-slate-700 mb-1">{lang === 'ar' ? 'كلمة المرور (8 أحرف فأكثر) *' : 'Password (min 8 chars) *'}</label>
                     <input type="password" required minLength={8} value={password} onChange={(e) => setPassword(e.target.value)} className="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 focus:border-[#0F4C5C] focus:outline-none" />
                   </div>
                 </div>
 
+                {/* Partner Invite Code */}
+                <div className="p-3.5 rounded-2xl bg-[#FEF3C7]/40 border border-[#F59E0B]/30 flex flex-col sm:flex-row sm:items-center gap-3">
+                  <div className="flex items-center gap-2 text-xs font-extrabold text-[#92400E] shrink-0">
+                    <Gift className="w-4 h-4 text-[#F59E0B]" />
+                    <span>{lang === 'ar' ? 'كود دعوة شريك (اختياري):' : 'Partner Invite Code (optional):'}</span>
+                  </div>
+                  <input
+                    value={inviteCode}
+                    onChange={(e) => setInviteCode(e.target.value)}
+                    placeholder={lang === 'ar' ? `مثال: RF-XXXXXX (عمولة دعوة ${partnerReferralPercent}%)` : 'e.g. RF-XXXXXX'}
+                    className="flex-1 px-3 py-2 rounded-xl border border-amber-300 bg-white text-xs font-mono"
+                    dir="ltr"
+                  />
+                </div>
+
+                {/* DOCTOR FIELDS */}
                 {accountType === 'DOCTOR' && (
-                  <div className="grid sm:grid-cols-2 gap-4 pt-2 border-t border-slate-100">
-                    <div>
-                      <label className="block text-xs font-bold text-slate-700 mb-1">
-                        {lang === 'ar' ? 'اسم العيادة' : 'Clinic Name'}
-                      </label>
-                      <input required value={clinicName} onChange={(e) => setClinicName(e.target.value)} className="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 focus:border-[#0F4C5C] focus:outline-none" />
+                  <div className="space-y-4 pt-3 border-t border-slate-100">
+                    <div className="grid sm:grid-cols-2 gap-4">
+                      <div>
+                        <label className="block text-xs font-bold text-slate-700 mb-1">{lang === 'ar' ? 'اسم العيادة / المركز *' : 'Clinic / Center Name *'}</label>
+                        <input required value={clinicName} onChange={(e) => setClinicName(e.target.value)} className="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 focus:border-[#0F4C5C] focus:outline-none" />
+                      </div>
+                      <div>
+                        <label className="block text-xs font-bold text-slate-700 mb-1">{lang === 'ar' ? 'التخصص الرئيسي *' : 'Main Specialty *'}</label>
+                        <select value={specialty} onChange={(e) => setSpecialty(e.target.value)} className="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 focus:border-[#0F4C5C] focus:outline-none bg-white">
+                          <option value="DERMATOLOGY">{lang === 'ar' ? 'جلدية وليزر' : 'Dermatology & Laser'}</option>
+                          <option value="DENTAL">{lang === 'ar' ? 'أسنان وتجميل' : 'Dental & Cosmetic'}</option>
+                          <option value="PLASTIC_SURGERY">{lang === 'ar' ? 'جراحة تجميل' : 'Plastic Surgery'}</option>
+                          <option value="NUTRITION">{lang === 'ar' ? 'تغذية وعلاج السمنة' : 'Nutrition'}</option>
+                          <option value="MULTI_SPECIALTY">{lang === 'ar' ? 'مركز متعدد التخصصات' : 'Multi-Specialty Center'}</option>
+                        </select>
+                      </div>
+                      <div>
+                        <label className="block text-xs font-bold text-slate-700 mb-1">{lang === 'ar' ? 'المدينة / المحافظة *' : 'City *'}</label>
+                        <input required value={city} onChange={(e) => setCity(e.target.value)} className="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 focus:border-[#0F4C5C] focus:outline-none" />
+                      </div>
+                      <div>
+                        <label className="block text-xs font-bold text-slate-700 mb-1">{lang === 'ar' ? 'رقم الترخيص الطبي / النقابة' : 'Medical License Number'}</label>
+                        <input value={licenseNumber} onChange={(e) => setLicenseNumber(e.target.value)} placeholder="MED-XXXX" className="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 focus:border-[#0F4C5C] focus:outline-none" />
+                      </div>
                     </div>
-                    <div>
-                      <label className="block text-xs font-bold text-slate-700 mb-1">
-                        {lang === 'ar' ? 'التخصص' : 'Specialty'}
+
+                    {/* Clinic Verification Document Upload */}
+                    <div className="p-4 rounded-2xl bg-slate-50 border border-slate-200 space-y-2">
+                      <p className="text-xs font-extrabold text-[#0F4C5C]">
+                        {lang === 'ar' ? 'أوراق إثبات العيادة (مطلوب للتوثيق) *' : 'Clinic Verification Document (Required) *'}
+                      </p>
+                      <p className="text-[11px] text-slate-500">
+                        {lang === 'ar'
+                          ? 'ارفع صورة واضحة من ترخيص العيادة أو كارنيه نقابة الأطباء أو السجل التجاري (صورة من الموبايل أو ملف PDF).'
+                          : 'Upload a clear photo of your clinic license, medical syndicate ID, or commercial register (photo or PDF).'}
+                      </p>
+                      <label className="inline-flex items-center gap-2 px-4 py-2.5 rounded-xl border border-dashed border-[#0F4C5C]/50 bg-white hover:bg-[#EAF4F6] text-xs font-bold text-[#0F4C5C] cursor-pointer">
+                        {verificationDocUrl ? <FileCheck2 className="w-4 h-4 text-emerald-600" /> : <Upload className="w-4 h-4" />}
+                        <span>
+                          {uploadingDoc
+                            ? lang === 'ar' ? 'جاري رفع المستند...' : 'Uploading document...'
+                            : verificationDocUrl
+                              ? lang === 'ar' ? 'تم رفع أوراق إثبات العيادة بنجاح ✓ (اضغط للتغيير)' : 'Verification document uploaded ✓ (Click to replace)'
+                              : lang === 'ar' ? 'اختيار صورة أو ملف PDF لإثبات العيادة *' : 'Choose Image or PDF Document *'}
+                        </span>
+                        <input
+                          type="file"
+                          accept="image/*,application/pdf"
+                          className="hidden"
+                          onChange={(e) => void handleDocUpload(e.target.files?.[0])}
+                        />
                       </label>
-                      <select value={specialty} onChange={(e) => setSpecialty(e.target.value)} className="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 focus:border-[#0F4C5C] focus:outline-none bg-white">
-                        <option value="DERMATOLOGY">{lang === 'ar' ? 'جلدية وليزر' : 'Dermatology & Laser'}</option>
-                        <option value="DENTAL">{lang === 'ar' ? 'أسنان وتجميل' : 'Dental & Cosmetic'}</option>
-                        <option value="PLASTIC_SURGERY">{lang === 'ar' ? 'جراحة تجميل' : 'Plastic Surgery'}</option>
-                        <option value="NUTRITION">{lang === 'ar' ? 'تغذية وعلاج السمنة' : 'Nutrition'}</option>
-                      </select>
                     </div>
-                    <div>
-                      <label className="block text-xs font-bold text-slate-700 mb-1">
-                        {lang === 'ar' ? 'المدينة' : 'City'}
+
+                    {/* Multi-Doctor Clinic Support */}
+                    <div className="p-4 rounded-2xl bg-[#EAF4F6]/50 border border-[#0F4C5C]/15 space-y-3">
+                      <label className="flex items-center gap-2.5 cursor-pointer">
+                        <input
+                          type="checkbox"
+                          checked={isMultiDoctor}
+                          onChange={(e) => setIsMultiDoctor(e.target.checked)}
+                          className="w-4 h-4 accent-[#0F4C5C]"
+                        />
+                        <Users className="w-4 h-4 text-[#0F4C5C]" />
+                        <span className="text-xs font-extrabold text-[#0F4C5C]">
+                          {lang === 'ar'
+                            ? 'العيادة / المركز يضم أكثر من دكتور (حساب مالي واحد + قائمة أطباء العيادة)'
+                            : 'Multi-doctor clinic/center (single billing account + multiple performing doctors)'}
+                        </span>
                       </label>
-                      <input required value={city} onChange={(e) => setCity(e.target.value)} className="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 focus:border-[#0F4C5C] focus:outline-none" />
-                    </div>
-                    <div>
-                      <label className="block text-xs font-bold text-slate-700 mb-1">
-                        {lang === 'ar' ? 'رقم الترخيص / الكارنيه' : 'License Number'}
-                      </label>
-                      <input value={licenseNumber} onChange={(e) => setLicenseNumber(e.target.value)} className="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 focus:border-[#0F4C5C] focus:outline-none" />
+
+                      {isMultiDoctor && (
+                        <div className="space-y-2 pt-1">
+                          <p className="text-[11px] text-slate-600">
+                            {lang === 'ar'
+                              ? 'أضف أسماء وتخصصات الأطباء العاملين في العيادة (يمكنك تعديلهم وتحديد طبيب كل خدمة لاحقاً من لوحة التحكم):'
+                              : 'Add the doctors working at your clinic (you can assign them per service later):'}
+                          </p>
+                          {clinicDoctors.map((doc, idx) => (
+                            <div key={idx} className="flex gap-2">
+                              <input
+                                value={doc.name}
+                                onChange={(e) => updateDoctorRow(idx, { name: e.target.value })}
+                                placeholder={lang === 'ar' ? 'اسم الطبيب (مثال: د. سلمى طارق)' : 'Doctor name'}
+                                className="flex-1 px-3 py-2 rounded-xl border border-slate-300 bg-white text-xs"
+                              />
+                              <input
+                                value={doc.title}
+                                onChange={(e) => updateDoctorRow(idx, { title: e.target.value })}
+                                placeholder={lang === 'ar' ? 'التخصص / الدرجة' : 'Specialty / Title'}
+                                className="flex-1 px-3 py-2 rounded-xl border border-slate-300 bg-white text-xs"
+                              />
+                              {clinicDoctors.length > 1 && (
+                                <button type="button" onClick={() => removeDoctorRow(idx)} className="p-2 rounded-xl text-rose-600 hover:bg-rose-50">
+                                  <Trash2 className="w-4 h-4" />
+                                </button>
+                              )}
+                            </div>
+                          ))}
+                          <button type="button" onClick={addDoctorRow} className="inline-flex items-center gap-1 text-xs font-extrabold text-[#0F4C5C] hover:underline">
+                            <Plus className="w-3.5 h-3.5" />
+                            <span>{lang === 'ar' ? 'إضافة طبيب آخر بالعيادة' : 'Add Another Doctor'}</span>
+                          </button>
+                        </div>
+                      )}
                     </div>
                   </div>
                 )}
 
-                {error && (
-                  <div className="p-3 rounded-xl bg-rose-50 border border-rose-200 text-xs font-bold text-rose-700">
-                    {error}
+                {/* BLOGGER FIELDS */}
+                {accountType === 'BLOGGER' && (
+                  <div className="space-y-4 pt-3 border-t border-slate-100">
+                    <div className="space-y-2.5">
+                      <div className="flex items-center justify-between">
+                        <label className="text-xs font-extrabold text-[#0F4C5C]">
+                          {lang === 'ar' ? 'حسابات السوشيال ميديا وعدد المتابعين (رابط واحد على الأقل) *' : 'Social Media Profiles & Followers (at least 1 required) *'}
+                        </label>
+                        {totalFollowersPreview > 0 && (
+                          <span className="text-[11px] font-extrabold text-emerald-700">
+                            {lang === 'ar' ? `الإجمالي: ${totalFollowersPreview.toLocaleString()} متابع` : `Total: ${totalFollowersPreview.toLocaleString()}`}
+                          </span>
+                        )}
+                      </div>
+
+                      {socials.map((s, idx) => (
+                        <div key={idx} className="grid sm:grid-cols-12 gap-2 items-center">
+                          <select
+                            value={s.platform}
+                            onChange={(e) => updateSocial(idx, { platform: e.target.value as SocialAccountRow['platform'] })}
+                            className="sm:col-span-3 px-2.5 py-2.5 rounded-xl border border-slate-300 bg-white text-xs font-bold"
+                          >
+                            <option value="INSTAGRAM">Instagram</option>
+                            <option value="TIKTOK">TikTok</option>
+                            <option value="YOUTUBE">YouTube</option>
+                            <option value="FACEBOOK">Facebook</option>
+                          </select>
+                          <input
+                            required={idx === 0}
+                            type="url"
+                            value={s.url}
+                            onChange={(e) => updateSocial(idx, { url: e.target.value })}
+                            placeholder="https://instagram.com/username"
+                            className="sm:col-span-5 px-3 py-2.5 rounded-xl border border-slate-300 text-xs"
+                            dir="ltr"
+                          />
+                          <input
+                            required={idx === 0}
+                            type="number"
+                            min="0"
+                            value={s.followers}
+                            onChange={(e) => updateSocial(idx, { followers: e.target.value })}
+                            placeholder={lang === 'ar' ? 'عدد المتابعين' : 'Followers'}
+                            className="sm:col-span-3 px-3 py-2.5 rounded-xl border border-slate-300 text-xs"
+                          />
+                          <div className="sm:col-span-1 flex justify-end">
+                            {socials.length > 1 && (
+                              <button type="button" onClick={() => removeSocialRow(idx)} className="p-2 rounded-xl text-rose-600 hover:bg-rose-50">
+                                <Trash2 className="w-4 h-4" />
+                              </button>
+                            )}
+                          </div>
+                        </div>
+                      ))}
+
+                      <button type="button" onClick={addSocialRow} className="inline-flex items-center gap-1 text-xs font-extrabold text-[#0F4C5C] hover:underline">
+                        <Plus className="w-3.5 h-3.5" />
+                        <span>{lang === 'ar' ? 'إضافة منصة سوشيال أخرى' : 'Add Another Social Platform'}</span>
+                      </button>
+                    </div>
+
+                    <div className="grid sm:grid-cols-2 gap-4">
+                      <div>
+                        <label className="block text-xs font-bold text-slate-700 mb-1">
+                          {lang === 'ar' ? 'متوسط الحجوزات المتوقع شهرياً من جمهورك *' : 'Expected Monthly Bookings from Your Audience *'}
+                        </label>
+                        <select
+                          value={expectedMonthlyBookings}
+                          onChange={(e) => setExpectedMonthlyBookings(e.target.value)}
+                          className="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 bg-white text-xs font-bold"
+                        >
+                          <option value="10_25">{lang === 'ar' ? '10 – 25 حجز شهرياً (مؤثر صاعد)' : '10 – 25 bookings / month'}</option>
+                          <option value="25_60">{lang === 'ar' ? '25 – 60 حجز شهرياً (متوسط قوي)' : '25 – 60 bookings / month'}</option>
+                          <option value="60_150">{lang === 'ar' ? '60 – 150 حجز شهرياً (مرتفع)' : '60 – 150 bookings / month'}</option>
+                          <option value="150_PLUS">{lang === 'ar' ? 'أكثر من 150 حجز شهرياً (كبير)' : '150+ bookings / month'}</option>
+                        </select>
+                      </div>
+                      <div>
+                        <label className="block text-xs font-bold text-slate-700 mb-1">
+                          {lang === 'ar' ? 'نبذة عن نوع محتواك وجمهورك (اختياري)' : 'Brief Bio about Your Content & Audience (optional)'}
+                        </label>
+                        <input
+                          value={contentBio}
+                          onChange={(e) => setContentBio(e.target.value)}
+                          placeholder={lang === 'ar' ? 'مثال: عناية بالبشرة، لايف ستايل، جمهور من القاهرة...' : 'e.g. Skincare, beauty, Cairo audience...'}
+                          className="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 text-xs"
+                        />
+                      </div>
+                    </div>
                   </div>
                 )}
+
+                {error && <p className="text-xs font-bold text-rose-600 bg-rose-50 p-3 rounded-xl border border-rose-200">{error}</p>}
 
                 <button
                   type="submit"
-                  disabled={submitting}
-                  className="w-full py-3.5 rounded-xl bg-[#F59E0B] hover:bg-[#D97706] text-slate-950 font-extrabold transition-colors disabled:opacity-60"
+                  disabled={submitting || uploadingDoc}
+                  className="w-full py-3 rounded-xl bg-[#F59E0B] hover:bg-[#D97706] text-slate-950 font-extrabold text-sm shadow-sm transition-colors disabled:opacity-60 min-h-[46px]"
                 >
-                  {submitting ? '...' : lang === 'ar' ? 'إرسال طلب التسجيل' : 'Submit Registration'}
+                  {submitting
+                    ? lang === 'ar' ? 'جاري إنشاء الحساب...' : 'Submitting...'
+                    : lang === 'ar' ? 'إرسال طلب التسجيل للمراجعة' : 'Submit Registration for Review'}
                 </button>
               </form>
 
-              <p className="mt-5 text-center text-sm text-slate-600">
-                {lang === 'ar' ? 'لديك حساب بالفعل؟ ' : 'Already have an account? '}
-                <Link to="/login" className="font-extrabold text-[#0F4C5C] hover:underline">
+              <SupportBanner
+                compact
+                titleAr="تحتاج مساعدة أثناء التسجيل؟"
+                titleEn="Need help signing up?"
+                subtitleAr="تواصل مع دعم ريفيرا مباشرة على واتساب أو هاتفياً وسنساعدك فوراً."
+                subtitleEn="Message or call Refira Support directly for instant onboarding help."
+                whatsappMessage={`مرحباً دعم ريفيرا، أحتاج مساعدة أثناء التسجيل في المنصة كـ ${accountType === 'DOCTOR' ? 'دكتور / عيادة' : 'بلوجر / صانع محتوى'}.`}
+              />
+
+              <p className="text-center text-xs text-slate-500">
+                {lang === 'ar' ? 'لديك حساب بالفعل؟ ' : 'Already registered? '}
+                <Link to="/login" className="font-bold text-[#0F4C5C] hover:underline">
                   {lang === 'ar' ? 'تسجيل الدخول' : 'Sign In'}
                 </Link>
               </p>

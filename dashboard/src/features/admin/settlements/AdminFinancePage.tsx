@@ -4,6 +4,7 @@ import { AuthImage } from '../../../components/common/AuthImage';
 import { StatusBadge } from '../../../components/ui/StatusBadge';
 import { useLanguage } from '../../../app/providers/LanguageContext';
 import { tCurrency, tPaymentMethod, tSettlementType, tStatus } from '../../../lib/i18n/labels';
+import { compressImageForUpload } from '../../../lib/utils/imageCompress';
 import { api, extractErrorMessage } from '../../../services/api/client';
 import type { ApiResponse, ClinicSettlement, PageResponse, PayoutRequest } from '../../../services/api/types';
 
@@ -78,11 +79,10 @@ export function AdminFinancePage() {
     setUploadingReceipt(true);
     setActionErr('');
     try {
+      const prepared = await compressImageForUpload(file);
       const form = new FormData();
-      form.append('file', file);
-      const res = await api.post<ApiResponse<{ url: string }>>('/api/v1/uploads/receipts', form, {
-        headers: { 'Content-Type': 'multipart/form-data' },
-      });
+      form.append('file', prepared);
+      const res = await api.post<ApiResponse<{ url: string }>>('/api/v1/uploads/receipts', form);
       setPayoutReceiptUrl(res.data.data.url);
     } catch (err) {
       setActionErr(extractErrorMessage(err));
@@ -505,7 +505,7 @@ export function AdminFinancePage() {
                     </span>
                     <input
                       type="file"
-                      accept="image/jpeg,image/png,image/webp"
+                      accept="image/*"
                       className="hidden"
                       onChange={(e) => void uploadPayoutReceipt(e.target.files?.[0])}
                     />

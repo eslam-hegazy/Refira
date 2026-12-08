@@ -1,14 +1,19 @@
 import { useEffect, useState } from 'react';
-import { ArrowDownLeft, ArrowUpRight, Clock, Lock, Wallet as WalletIcon } from 'lucide-react';
+import { ArrowDownLeft, ArrowUpRight, Clock, Lock, MessageCircle, Wallet as WalletIcon } from 'lucide-react';
 import { StatCard } from '../../../components/ui/StatCard';
 import { StatusBadge } from '../../../components/ui/StatusBadge';
+import { SupportBanner } from '../../../components/common/SupportBanner';
+import { useAuth } from '../../../app/providers/AuthContext';
 import { useLanguage } from '../../../app/providers/LanguageContext';
 import { tCurrency, tPaymentMethod, tTxType } from '../../../lib/i18n/labels';
+import { buildSupportWhatsappUrl, usePublicPlatformConfig } from '../../../lib/utils/supportWhatsapp';
 import { api, extractErrorMessage } from '../../../services/api/client';
 import type { ApiResponse, LedgerTransaction, PageResponse, PayoutRequest, Wallet } from '../../../services/api/types';
 
 export function BloggerWalletPage() {
+  const { user } = useAuth();
   const { lang } = useLanguage();
+  const { supportWhatsappPhone } = usePublicPlatformConfig();
   const cur = tCurrency(lang);
   const [wallet, setWallet] = useState<Wallet | null>(null);
   const [payouts, setPayouts] = useState<PayoutRequest[]>([]);
@@ -18,6 +23,7 @@ export function BloggerWalletPage() {
   const [paymentMethod, setPaymentMethod] = useState<'INSTAPAY' | 'E_WALLET'>('INSTAPAY');
   const [destinationAccount, setDestinationAccount] = useState('');
   const [msg, setMsg] = useState('');
+  const [waUrl, setWaUrl] = useState('');
 
   const load = () => {
     api.get<ApiResponse<Wallet>>('/api/v1/blogger/wallet').then((r) => setWallet(r.data.data));
@@ -30,7 +36,11 @@ export function BloggerWalletPage() {
   const requestPayout = async (e: React.FormEvent) => {
     e.preventDefault();
     setMsg('');
+    setWaUrl('');
     try {
+      const sentAmt = amount;
+      const sentDest = destinationAccount;
+      const sentMethod = paymentMethod === 'INSTAPAY' ? 'إنستاباي' : 'محفظة إلكترونية';
       await api.post('/api/v1/blogger/payouts', {
         amount: Number(amount),
         paymentMethod,
@@ -38,7 +48,13 @@ export function BloggerWalletPage() {
       });
       setAmount('');
       setDestinationAccount('');
-      setMsg(lang === 'ar' ? 'تم إرسال طلب السحب وسيتم التحويل خلال 1-2 يوم' : 'Payout requested! Transfer within 1-2 days.');
+      setMsg(lang === 'ar' ? 'تم إرسال طلب السحب وسيتم التحويل خلال 1-2 يوم ✓' : 'Payout requested! Transfer within 1-2 days.');
+      setWaUrl(
+        buildSupportWhatsappUrl(
+          supportWhatsappPhone,
+          `مرحباً دعم ريفيرا، أنا البلوجر ${user?.fullName || ''}، قدمت طلب سحب أرباح بمبلغ ${sentAmt} ج.م عبر ${sentMethod} إلى الحساب ${sentDest}، ومنتظر التحويل والمراجعة.`
+        )
+      );
       load();
     } catch (err) {
       setMsg(extractErrorMessage(err));
@@ -169,6 +185,24 @@ export function BloggerWalletPage() {
           )}
         </div>
       </section>
+
+      {waUrl && (
+        <div className="p-4 rounded-2xl bg-emerald-50 border border-emerald-200 flex flex-wrap items-center justify-between gap-3">
+          <span className="text-xs font-extrabold text-emerald-800">{msg}</span>
+          <a href={waUrl} target="_blank" rel="noreferrer" className="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-extrabold">
+            <MessageCircle className="w-4 h-4" />
+            <span>{lang === 'ar' ? 'إبلاغ الدعم بطلب السحب (واتساب)' : 'Notify Support on WhatsApp'}</span>
+          </a>
+        </div>
+      )}
+
+      <SupportBanner
+        titleAr="مشكلة في المحفظة أو طلب السحب؟ تواصل مع الدعم"
+        titleEn="Wallet or payout question? Contact Support"
+        subtitleAr="لو عندك استفسار عن أرباحك المعلّقة أو موعد التحويل، كلمنا مباشرة على واتساب أو التليفون."
+        subtitleEn="Questions about pending earnings or payout timing? Reach Refira Support directly."
+        whatsappMessage={`مرحباً دعم ريفيرا، أنا البلوجر ${user?.fullName || ''}، لدي استفسار بخصوص المحفظة وطلبات السحب.`}
+      />
     </div>
   );
 }

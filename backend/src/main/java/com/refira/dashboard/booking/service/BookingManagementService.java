@@ -16,6 +16,9 @@ import com.refira.dashboard.config.settings.PlatformSettingService;
 import com.refira.dashboard.ledger.entity.LedgerTransaction;
 import com.refira.dashboard.ledger.repository.LedgerTransactionRepository;
 import com.refira.dashboard.security.tenant.AuthenticatedUser;
+import com.refira.dashboard.user.entity.User;
+import com.refira.dashboard.user.entity.UserStatus;
+import com.refira.dashboard.user.repository.UserRepository;
 import com.refira.dashboard.wallet.entity.Wallet;
 import com.refira.dashboard.wallet.repository.WalletRepository;
 import jakarta.validation.constraints.NotBlank;
@@ -68,6 +71,7 @@ public class BookingManagementService {
     private final ClinicViolationRepository violationRepository;
     private final WalletRepository walletRepository;
     private final LedgerTransactionRepository ledgerRepository;
+    private final UserRepository userRepository;
     private final PlatformSettingService settingService;
     private final MessageResolver messages;
 
@@ -77,6 +81,7 @@ public class BookingManagementService {
                                     ClinicViolationRepository violationRepository,
                                     WalletRepository walletRepository,
                                     LedgerTransactionRepository ledgerRepository,
+                                    UserRepository userRepository,
                                     PlatformSettingService settingService,
                                     MessageResolver messages) {
         this.bookingRepository = bookingRepository;
@@ -85,6 +90,7 @@ public class BookingManagementService {
         this.violationRepository = violationRepository;
         this.walletRepository = walletRepository;
         this.ledgerRepository = ledgerRepository;
+        this.userRepository = userRepository;
         this.settingService = settingService;
         this.messages = messages;
     }
@@ -234,9 +240,22 @@ public class BookingManagementService {
         booking.setCheckedInByUserId(actorUserId);
         booking.setCheckedInAt(Instant.now());
 
-        // Lock clinic row and charge clinic debt (or deduct prepaid_balance first)
+        // Lock clinic row and resolve Partner-to-Partner referral commission (added as separate clinic commission)
         Clinic clinic = clinicRepository.findByIdForUpdate(booking.getClinicId())
                 .orElseThrow(() -> new BusinessException(HttpStatus.NOT_FOUND, "Clinic not found"));
+
+        Long partnerReferrerId = resolvePartnerReferrerId(booking, clinic);
+        if (partnerReferrerId != null && booking.getPriceSnapshot() != null) {
+            BigDecimal partnerPct = settingService.getDecimal(PlatformSettingService.PARTNER_REFERRAL_PERCENT, new BigDecimal("1.50"));
+            if (partnerPct.compareTo(BigDecimal.ZERO) > 0) {
+                BigDecimal partnerAmt = booking.getPriceSnapshot()
+                        .multiply(partnerPct)
+                        .divide(new BigDecimal("100"), 2, RoundingMode.HALF_UP);
+                booking.setPartnerReferrerUserId(partnerReferrerId);
+                booking.setPartnerReferralPercentSnapshot(partnerPct);
+                booking.setPartnerReferralAmount(partnerAmt);
+            }
+        }
 
         BigDecimal totalCharge = booking.totalClinicCharge();
         if (totalCharge.compareTo(BigDecimal.ZERO) > 0) {
@@ -295,9 +314,64 @@ public class BookingManagementService {
             ledgerRepository.save(bloggerTx);
         }
 
+        // Credit Partner-to-Partner referrer wallet (Doctor or Blogger who invited this partner)
+        Long referrerId = booking.getPartnerReferrerUserId();
+        if (referrerId != null && booking.getPartnerReferralAmount().compareTo(BigDecimal.ZERO) > 0) {
+            Wallet refWallet = walletRepository.findByUserIdForUpdate(referrerId)
+                    .orElseGet(() -> {
+                        Wallet w = new Wallet();
+                        w.setUserId(referrerId);
+                        return walletRepository.save(w);
+                    });
+            BigDecimal refAmt = booking.getPartnerReferralAmount();
+            if (booking.isSettledWithClinic()) {
+                refWallet.setAvailableBalance(refWallet.getAvailableBalance().add(refAmt));
+            } else {
+                refWallet.setPendingBalance(refWallet.getPendingBalance().add(refAmt));
+            }
+            refWallet.setTotalEarned(refWallet.getTotalEarned().add(refAmt));
+            walletRepository.save(refWallet);
+
+            LedgerTransaction refTx = new LedgerTransaction();
+            refTx.setTxType(booking.isSettledWithClinic() ? "PARTNER_REFERRAL_AVAILABLE" : "PARTNER_REFERRAL_PENDING");
+            refTx.setWalletId(refWallet.getId());
+            refTx.setBookingId(booking.getId());
+            refTx.setAmount(refAmt);
+            refTx.setDirection("CREDIT");
+            refTx.setDescription("Partner referral commission (" + booking.getPartnerReferralPercentSnapshot() + "%) for booking " + booking.getBookingCode());
+            refTx.setCreatedByUserId(actorUserId);
+            ledgerRepository.save(refTx);
+        }
+
         booking = bookingRepository.save(booking);
         recordAudit(booking.getId(), previous, targetStatus, actorUserId, note);
         return booking;
+    }
+
+    private Long resolvePartnerReferrerId(Booking booking, Clinic clinic) {
+        // Priority 1: Partner who invited the booking's blogger
+        if (booking.getBloggerUserId() != null) {
+            User blogger = userRepository.findById(booking.getBloggerUserId()).orElse(null);
+            if (blogger != null && blogger.getReferredByUserId() != null
+                    && !blogger.getReferredByUserId().equals(blogger.getId())) {
+                User inviter = userRepository.findById(blogger.getReferredByUserId()).orElse(null);
+                if (inviter != null && inviter.getStatus() == UserStatus.ACTIVE) {
+                    return inviter.getId();
+                }
+            }
+        }
+        // Priority 2: Partner who invited the clinic's owner doctor
+        if (clinic.getOwnerUserId() != null) {
+            User owner = userRepository.findById(clinic.getOwnerUserId()).orElse(null);
+            if (owner != null && owner.getReferredByUserId() != null
+                    && !owner.getReferredByUserId().equals(owner.getId())) {
+                User inviter = userRepository.findById(owner.getReferredByUserId()).orElse(null);
+                if (inviter != null && inviter.getStatus() == UserStatus.ACTIVE) {
+                    return inviter.getId();
+                }
+            }
+        }
+        return null;
     }
 
     private void recordAudit(Long bookingId, BookingStatus from, BookingStatus to, Long userId, String note) {

@@ -20,6 +20,8 @@ public class PlatformSettingService {
     public static final String NO_SHOW_THRESHOLD = "no_show_alert_threshold_percent";
     public static final String INSTAPAY_ACCOUNT = "refira_instapay_account";
     public static final String EWALLET_NUMBER = "refira_ewallet_number";
+    public static final String PARTNER_REFERRAL_PERCENT = "partner_referral_percent";
+    public static final String SUPPORT_WHATSAPP_PHONE = "support_whatsapp_phone";
 
     private final PlatformSettingRepository repository;
 
@@ -70,7 +72,7 @@ public class PlatformSettingService {
         }
         try {
             switch (key) {
-                case MIN_BLOGGER_COMMISSION, PLATFORM_FEE -> {
+                case MIN_BLOGGER_COMMISSION, PLATFORM_FEE, PARTNER_REFERRAL_PERCENT -> {
                     BigDecimal pct = new BigDecimal(value.trim());
                     if (pct.compareTo(BigDecimal.ZERO) < 0 || pct.compareTo(new BigDecimal("80")) > 0) {
                         throw new BusinessException(HttpStatus.BAD_REQUEST, "Percentage must be between 0 and 80");

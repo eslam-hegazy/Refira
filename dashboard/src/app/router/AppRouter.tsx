@@ -23,6 +23,7 @@ import { BloggerLayout } from '../../features/blogger/BloggerLayout';
 import { BloggerMarketplacePage } from '../../features/blogger/marketplace/BloggerMarketplacePage';
 import { BloggerReferralsPage } from '../../features/blogger/referrals/BloggerReferralsPage';
 import { BloggerWalletPage } from '../../features/blogger/wallet/BloggerWalletPage';
+import { PartnerReferralsPage } from '../../features/partner-referrals/PartnerReferralsPage';
 
 function RootRedirect() {
   const { user, loading } = useAuth();
@@ -60,6 +61,7 @@ export function AppRouter() {
             <Route path="services" element={<DoctorServicesPage />} />
             <Route path="staff" element={<DoctorStaffPage />} />
             <Route path="billing" element={<DoctorBillingPage />} />
+            <Route path="partner-referrals" element={<PartnerReferralsPage />} />
             <Route path="profile" element={<DoctorClinicProfilePage />} />
           </Route>
         </Route>
@@ -77,6 +79,7 @@ export function AppRouter() {
             <Route index element={<BloggerMarketplacePage />} />
             <Route path="links" element={<BloggerReferralsPage />} />
             <Route path="wallet" element={<BloggerWalletPage />} />
+            <Route path="partner-referrals" element={<PartnerReferralsPage />} />
           </Route>
         </Route>
 

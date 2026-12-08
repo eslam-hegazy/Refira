@@ -274,6 +274,30 @@ public class SettlementService {
                     }
                 }
             }
+
+            if (b.getPartnerReferrerUserId() != null && b.getPartnerReferralAmount() != null
+                    && b.getPartnerReferralAmount().compareTo(BigDecimal.ZERO) > 0) {
+                Wallet refWallet = walletRepository.findByUserIdForUpdate(b.getPartnerReferrerUserId()).orElse(null);
+                if (refWallet != null) {
+                    BigDecimal release = b.getPartnerReferralAmount().min(refWallet.getPendingBalance());
+                    if (release.compareTo(BigDecimal.ZERO) > 0) {
+                        refWallet.setPendingBalance(refWallet.getPendingBalance().subtract(release));
+                        refWallet.setAvailableBalance(refWallet.getAvailableBalance().add(release));
+                        walletRepository.save(refWallet);
+
+                        LedgerTransaction tx = new LedgerTransaction();
+                        tx.setTxType("PARTNER_REFERRAL_RELEASED");
+                        tx.setWalletId(refWallet.getId());
+                        tx.setBookingId(b.getId());
+                        tx.setReferenceId(settlementId);
+                        tx.setAmount(release);
+                        tx.setDirection("CREDIT");
+                        tx.setDescription("Partner referral escrow released after clinic settlement for " + b.getBookingCode());
+                        tx.setCreatedByUserId(adminId);
+                        ledgerRepository.save(tx);
+                    }
+                }
+            }
         }
     }
 }

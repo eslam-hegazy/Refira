@@ -24,12 +24,22 @@ public final class AuthDtos {
             @NotBlank @Email @Size(max = 150) String email,
             @NotBlank @Size(min = 8, max = 100) String password,
             @NotBlank @Size(min = 10, max = 20) String whatsappPhone,
+            // Optional Partner Invite Code (Doctor or Blogger referral)
+            @Size(max = 32) String inviteCode,
             // Doctor-only fields
             @Size(max = 150) String clinicName,
             @Size(max = 80) String specialty,
             @Size(max = 80) String city,
             @Size(max = 300) String address,
-            @Size(max = 100) String licenseNumber
+            @Size(max = 100) String licenseNumber,
+            @Size(max = 500) String verificationDocUrl,
+            Boolean isMultiDoctor,
+            @Size(max = 4000) String clinicDoctorsJson,
+            // Blogger-only fields
+            @Size(max = 4000) String socialAccounts,
+            Integer totalFollowers,
+            @Size(max = 40) String expectedMonthlyBookings,
+            @Size(max = 1000) String contentBio
     ) {}
 
     public record ChangePasswordRequest(

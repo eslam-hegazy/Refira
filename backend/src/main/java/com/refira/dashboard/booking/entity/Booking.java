@@ -59,6 +59,15 @@ public class Booking {
     @Column(name = "platform_fee_amount", nullable = false, precision = 12, scale = 2)
     private BigDecimal platformFeeAmount = BigDecimal.ZERO;
 
+    @Column(name = "partner_referrer_user_id")
+    private Long partnerReferrerUserId;
+
+    @Column(name = "partner_referral_percent_snapshot", nullable = false, precision = 5, scale = 2)
+    private BigDecimal partnerReferralPercentSnapshot = BigDecimal.ZERO;
+
+    @Column(name = "partner_referral_amount", nullable = false, precision = 12, scale = 2)
+    private BigDecimal partnerReferralAmount = BigDecimal.ZERO;
+
     @Enumerated(EnumType.STRING)
     @Column(nullable = false, length = 30)
     private BookingStatus status = BookingStatus.NEW;
@@ -97,8 +106,17 @@ public class Booking {
     }
 
     public BigDecimal totalClinicCharge() {
-        return bloggerCommissionAmount.add(platformFeeAmount);
+        return bloggerCommissionAmount
+                .add(platformFeeAmount)
+                .add(partnerReferralAmount != null ? partnerReferralAmount : BigDecimal.ZERO);
     }
+
+    public Long getPartnerReferrerUserId() { return partnerReferrerUserId; }
+    public void setPartnerReferrerUserId(Long partnerReferrerUserId) { this.partnerReferrerUserId = partnerReferrerUserId; }
+    public BigDecimal getPartnerReferralPercentSnapshot() { return partnerReferralPercentSnapshot; }
+    public void setPartnerReferralPercentSnapshot(BigDecimal partnerReferralPercentSnapshot) { this.partnerReferralPercentSnapshot = partnerReferralPercentSnapshot; }
+    public BigDecimal getPartnerReferralAmount() { return partnerReferralAmount; }
+    public void setPartnerReferralAmount(BigDecimal partnerReferralAmount) { this.partnerReferralAmount = partnerReferralAmount; }
 
     public Long getId() { return id; }
     public String getBookingCode() { return bookingCode; }
