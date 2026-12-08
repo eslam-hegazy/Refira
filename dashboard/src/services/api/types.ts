@@ -32,8 +32,17 @@ export interface DoctorPerformanceRow {
   clinicName?: string | null;
   specialty?: string | null;
   city?: string | null;
+  address?: string | null;
+  locationUrl?: string | null;
+  imageUrl?: string | null;
+  licenseNumber?: string | null;
+  verificationDocUrl?: string | null;
+  multiDoctor?: boolean;
+  clinicDoctorsJson?: string | null;
+  inviteCode?: string | null;
   clinicStatus?: string | null;
   userStatus: string;
+  createdAt?: string | null;
   activeOffersCount: number;
   totalBookings: number;
   completedVisits: number;
@@ -52,8 +61,11 @@ export interface BloggerPerformanceRow {
   whatsappPhone?: string | null;
   userStatus: string;
   totalFollowers: number;
+  socialAccounts?: string | null;
   expectedMonthlyBookings?: string | null;
+  contentBio?: string | null;
   inviteCode?: string | null;
+  createdAt?: string | null;
   activeLinksCount: number;
   totalClicks: number;
   totalBookings: number;
@@ -61,6 +73,7 @@ export interface BloggerPerformanceRow {
   totalEarned: number;
   availableBalance: number;
   pendingBalance: number;
+  lockedBalance: number;
   totalWithdrawn: number;
 }
 
@@ -121,6 +134,7 @@ export interface Clinic {
   phone?: string;
   additionalPhones?: string;
   licenseNumber?: string;
+  verificationDocUrl?: string;
   creditLimit: number;
   currentDebt: number;
   prepaidBalance: number;

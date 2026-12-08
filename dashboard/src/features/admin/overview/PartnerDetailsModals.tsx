@@ -1,0 +1,483 @@
+import { useState } from 'react';
+import {
+  Building2,
+  ExternalLink,
+  FileText,
+  MapPin,
+  Megaphone,
+  MessageCircle,
+  Stethoscope,
+  Users,
+  X,
+} from 'lucide-react';
+import { AuthImage } from '../../../components/common/AuthImage';
+import { StatusBadge } from '../../../components/ui/StatusBadge';
+import { LoadingButton } from '../../../components/ui/Spinner';
+import {
+  parseDoctors,
+  tCity,
+  tCurrency,
+  tExpectedBookings,
+  tPlatform,
+  tSpecialty,
+  type Lang,
+} from '../../../lib/i18n/labels';
+import { api } from '../../../services/api/client';
+import type { BloggerPerformanceRow, DoctorPerformanceRow } from '../../../services/api/types';
+
+function MetricBox({ label, value, tone = 'slate' }: { label: string; value: string; tone?: 'slate' | 'emerald' | 'teal' | 'rose' | 'amber' }) {
+  const toneClass = {
+    slate: 'bg-slate-50 border-slate-200 text-slate-900',
+    emerald: 'bg-emerald-50 border-emerald-200 text-emerald-800',
+    teal: 'bg-[#EAF4F6] border-[#0F4C5C]/20 text-[#0F4C5C]',
+    rose: 'bg-rose-50 border-rose-200 text-rose-700',
+    amber: 'bg-amber-50 border-amber-200 text-amber-800',
+  }[tone];
+
+  return (
+    <div className={`p-3 rounded-xl border ${toneClass}`}>
+      <p className="text-[11px] font-bold opacity-80">{label}</p>
+      <p className="text-sm font-black mt-1">{value}</p>
+    </div>
+  );
+}
+
+function InfoRow({ label, value, mono }: { label: string; value?: React.ReactNode; mono?: boolean }) {
+  return (
+    <div className="flex items-start justify-between gap-4 py-2 border-b border-slate-100 last:border-b-0">
+      <span className="text-xs font-bold text-slate-500 shrink-0">{label}</span>
+      <span className={`text-xs font-bold text-slate-900 text-end break-all ${mono ? 'font-mono' : ''}`}>
+        {value !== undefined && value !== null && value !== '' ? value : '—'}
+      </span>
+    </div>
+  );
+}
+
+export function DoctorDetailsModal({
+  doctor,
+  lang,
+  onClose,
+}: {
+  doctor: DoctorPerformanceRow;
+  lang: Lang;
+  onClose: () => void;
+}) {
+  const ar = lang === 'ar';
+  const cur = tCurrency(lang);
+  const [openingPdf, setOpeningPdf] = useState(false);
+  const clinicDocs = parseDoctors(doctor.clinicDoctorsJson ?? undefined);
+  const waUrl = doctor.whatsappPhone ? `https://wa.me/2${doctor.whatsappPhone.replace(/^\+?2/, '')}` : null;
+
+  const openVerificationPdf = async () => {
+    if (!doctor.verificationDocUrl || openingPdf) return;
+    setOpeningPdf(true);
+    try {
+      const res = await api.get<Blob>(doctor.verificationDocUrl, { responseType: 'blob' });
+      const blobUrl = URL.createObjectURL(res.data);
+      window.open(blobUrl, '_blank', 'noopener,noreferrer');
+    } catch {
+      // handled silently
+    } finally {
+      setOpeningPdf(false);
+    }
+  };
+
+  return (
+    <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-900/60" onClick={onClose}>
+      <div
+        className="bg-white rounded-2xl max-w-2xl w-full max-h-[90vh] overflow-y-auto shadow-2xl"
+        onClick={(e) => e.stopPropagation()}
+      >
+        <div className="sticky top-0 bg-white z-10 flex items-center justify-between gap-3 p-5 border-b border-slate-100">
+          <div className="flex items-center gap-3 min-w-0">
+            {doctor.imageUrl ? (
+              <img src={doctor.imageUrl} alt={doctor.clinicName || doctor.doctorName} className="w-12 h-12 rounded-xl object-cover border border-slate-200 shrink-0" />
+            ) : (
+              <div className="w-12 h-12 rounded-xl bg-[#EAF4F6] text-[#0F4C5C] flex items-center justify-center shrink-0">
+                <Building2 className="w-6 h-6" />
+              </div>
+            )}
+            <div className="min-w-0">
+              <div className="flex items-center gap-2 flex-wrap">
+                <h3 className="font-black text-[#0F4C5C] text-base truncate">{doctor.clinicName || doctor.doctorName}</h3>
+                <StatusBadge status={doctor.clinicStatus || doctor.userStatus} />
+              </div>
+              <p className="text-xs text-slate-500 flex items-center gap-1.5 mt-0.5">
+                <Stethoscope className="w-3.5 h-3.5" />
+                <span>{doctor.doctorName}</span>
+                {doctor.specialty && <span>• {tSpecialty(doctor.specialty, lang)}</span>}
+                {doctor.city && <span>• {tCity(doctor.city, lang)}</span>}
+              </p>
+            </div>
+          </div>
+          <button type="button" onClick={onClose} className="text-slate-400 hover:text-slate-700 shrink-0">
+            <X className="w-5 h-5" />
+          </button>
+        </div>
+
+        <div className="p-5 space-y-5">
+          {/* Performance & Financial Stats */}
+          <section className="space-y-2">
+            <h4 className="text-xs font-extrabold text-[#0F4C5C]">
+              {ar ? 'الإحصائيات والدخل والتسويات' : 'Performance, Revenue & Billing'}
+            </h4>
+            <div className="grid grid-cols-2 sm:grid-cols-4 gap-2.5">
+              <MetricBox
+                label={ar ? 'إجمالي الإيراد' : 'Gross Revenue'}
+                value={`${Number(doctor.grossRevenue || 0).toLocaleString()} ${cur}`}
+                tone="emerald"
+              />
+              <MetricBox
+                label={ar ? 'ربح المنصة' : 'Platform Fees'}
+                value={`${Number(doctor.platformFeesGenerated || 0).toLocaleString()} ${cur}`}
+                tone="teal"
+              />
+              <MetricBox
+                label={ar ? 'إجمالي المسدد' : 'Total Settled'}
+                value={`${Number(doctor.totalSettled || 0).toLocaleString()} ${cur}`}
+                tone="slate"
+              />
+              <MetricBox
+                label={ar ? 'المديونية الحالية' : 'Current Debt'}
+                value={`${Number(doctor.currentDebt || 0).toLocaleString()} / ${Number(doctor.creditLimit || 0).toLocaleString()} ${cur}`}
+                tone={Number(doctor.currentDebt || 0) > 0 ? 'rose' : 'slate'}
+              />
+              <MetricBox
+                label={ar ? 'إجمالي الحجوزات' : 'Total Bookings'}
+                value={`${doctor.totalBookings}`}
+                tone="teal"
+              />
+              <MetricBox
+                label={ar ? 'الزيارات المكتملة' : 'Completed Visits'}
+                value={`${doctor.completedVisits}`}
+                tone="emerald"
+              />
+              <MetricBox
+                label={ar ? 'العروض النشطة' : 'Active Offers'}
+                value={`${doctor.activeOffersCount}`}
+                tone="amber"
+              />
+              <MetricBox
+                label={ar ? 'المخالفات (Strikes)' : 'Strikes'}
+                value={`${doctor.strikesCount}`}
+                tone={doctor.strikesCount > 0 ? 'rose' : 'slate'}
+              />
+            </div>
+          </section>
+
+          {/* Profile Details */}
+          <section className="space-y-2">
+            <h4 className="text-xs font-extrabold text-[#0F4C5C]">
+              {ar ? 'بيانات الدكتور والعيادة' : 'Doctor & Clinic Details'}
+            </h4>
+            <div className="rounded-xl border border-slate-200 px-4">
+              <InfoRow label={ar ? 'اسم الدكتور' : 'Doctor Name'} value={doctor.doctorName} />
+              <InfoRow label={ar ? 'اسم العيادة' : 'Clinic Name'} value={doctor.clinicName} />
+              <InfoRow label={ar ? 'البريد الإلكتروني' : 'Email'} value={doctor.email} mono />
+              <InfoRow
+                label={ar ? 'رقم الواتساب' : 'WhatsApp'}
+                mono
+                value={
+                  waUrl ? (
+                    <a href={waUrl} target="_blank" rel="noreferrer" className="text-emerald-700 hover:underline">
+                      {doctor.whatsappPhone}
+                    </a>
+                  ) : (
+                    doctor.whatsappPhone
+                  )
+                }
+              />
+              <InfoRow label={ar ? 'التخصص' : 'Specialty'} value={doctor.specialty ? tSpecialty(doctor.specialty, lang) : undefined} />
+              <InfoRow label={ar ? 'المدينة' : 'City'} value={doctor.city ? tCity(doctor.city, lang) : undefined} />
+              <InfoRow label={ar ? 'العنوان' : 'Address'} value={doctor.address} />
+              <InfoRow
+                label={ar ? 'الموقع على الخريطة' : 'Google Maps'}
+                value={
+                  doctor.locationUrl ? (
+                    <a
+                      href={doctor.locationUrl}
+                      target="_blank"
+                      rel="noreferrer"
+                      className="inline-flex items-center gap-1 text-[#0F4C5C] hover:underline"
+                    >
+                      <MapPin className="w-3.5 h-3.5" />
+                      <span>{ar ? 'فتح الخريطة' : 'Open Map'}</span>
+                    </a>
+                  ) : undefined
+                }
+              />
+              <InfoRow label={ar ? 'رقم الترخيص الطبي / النقابة' : 'License / Syndicate No.'} value={doctor.licenseNumber} mono />
+              <InfoRow label={ar ? 'كود الدعوة' : 'Invite Code'} value={doctor.inviteCode} mono />
+            </div>
+          </section>
+
+          {/* Multi-Doctor Roster */}
+          {clinicDocs.length > 0 && (
+            <section className="space-y-2">
+              <h4 className="text-xs font-extrabold text-[#0F4C5C] flex items-center gap-1.5">
+                <Users className="w-4 h-4" />
+                <span>{ar ? `أطباء العيادة (${clinicDocs.length})` : `Clinic Doctors (${clinicDocs.length})`}</span>
+              </h4>
+              <div className="flex flex-wrap gap-2">
+                {clinicDocs.map((d, idx) => (
+                  <span key={idx} className="px-3 py-1.5 rounded-xl bg-[#EAF4F6] text-[#0F4C5C] text-xs font-bold">
+                    {d.name}
+                    {d.title ? ` — ${d.title}` : ''}
+                  </span>
+                ))}
+              </div>
+            </section>
+          )}
+
+          {/* Clinic Verification Document */}
+          {doctor.verificationDocUrl && (
+            <section className="space-y-2">
+              <h4 className="text-xs font-extrabold text-[#0F4C5C]">
+                {ar ? 'أوراق إثبات العيادة (الترخيص / الكارنيه)' : 'Clinic Verification Document'}
+              </h4>
+              {doctor.verificationDocUrl.endsWith('.pdf') ? (
+                <LoadingButton
+                  loading={openingPdf}
+                  loadingText={ar ? 'جاري فتح الملف...' : 'Opening PDF...'}
+                  onClick={() => void openVerificationPdf()}
+                  className="px-4 py-2.5 rounded-xl bg-[#EAF4F6] text-[#0F4C5C] text-xs font-extrabold"
+                >
+                  <FileText className="w-4 h-4" />
+                  <span>{ar ? 'فتح ملف PDF لإثبات العيادة' : 'Open Verification PDF'}</span>
+                </LoadingButton>
+              ) : (
+                <AuthImage
+                  src={doctor.verificationDocUrl}
+                  alt={doctor.clinicName || doctor.doctorName}
+                  className="w-full max-h-64 object-contain rounded-xl border border-slate-200 bg-slate-50"
+                />
+              )}
+            </section>
+          )}
+        </div>
+
+        <div className="sticky bottom-0 bg-white flex flex-wrap justify-between gap-2 p-4 border-t border-slate-100">
+          {waUrl ? (
+            <a
+              href={waUrl}
+              target="_blank"
+              rel="noreferrer"
+              className="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-extrabold"
+            >
+              <MessageCircle className="w-4 h-4" />
+              <span>{ar ? 'تواصل واتساب' : 'WhatsApp'}</span>
+            </a>
+          ) : (
+            <div />
+          )}
+          <button
+            type="button"
+            onClick={onClose}
+            className="px-4 py-2 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-800 text-xs font-extrabold"
+          >
+            {ar ? 'إغلاق' : 'Close'}
+          </button>
+        </div>
+      </div>
+    </div>
+  );
+}
+
+export function BloggerDetailsModal({
+  blogger,
+  lang,
+  onClose,
+}: {
+  blogger: BloggerPerformanceRow;
+  lang: Lang;
+  onClose: () => void;
+}) {
+  const ar = lang === 'ar';
+  const cur = tCurrency(lang);
+  const waUrl = blogger.whatsappPhone ? `https://wa.me/2${blogger.whatsappPhone.replace(/^\+?2/, '')}` : null;
+
+  let socials: { platform: string; url: string; followers: number }[] = [];
+  if (blogger.socialAccounts) {
+    try {
+      const parsed = JSON.parse(blogger.socialAccounts);
+      if (Array.isArray(parsed)) socials = parsed;
+    } catch {
+      // ignore malformed json
+    }
+  }
+
+  const conversionRate =
+    blogger.totalClicks > 0 ? ((blogger.completedVisits / blogger.totalClicks) * 100).toFixed(1) : '0.0';
+
+  return (
+    <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-900/60" onClick={onClose}>
+      <div
+        className="bg-white rounded-2xl max-w-2xl w-full max-h-[90vh] overflow-y-auto shadow-2xl"
+        onClick={(e) => e.stopPropagation()}
+      >
+        <div className="sticky top-0 bg-white z-10 flex items-center justify-between gap-3 p-5 border-b border-slate-100">
+          <div className="flex items-center gap-3 min-w-0">
+            <div className="w-12 h-12 rounded-xl bg-[#FEF3C7] text-[#B45309] flex items-center justify-center shrink-0">
+              <Megaphone className="w-6 h-6" />
+            </div>
+            <div className="min-w-0">
+              <div className="flex items-center gap-2 flex-wrap">
+                <h3 className="font-black text-[#0F4C5C] text-base truncate">{blogger.fullName}</h3>
+                <StatusBadge status={blogger.userStatus} />
+              </div>
+              <p className="text-xs text-slate-500 font-mono truncate">{blogger.email}</p>
+            </div>
+          </div>
+          <button type="button" onClick={onClose} className="text-slate-400 hover:text-slate-700 shrink-0">
+            <X className="w-5 h-5" />
+          </button>
+        </div>
+
+        <div className="p-5 space-y-5">
+          {/* Performance & Earnings Stats */}
+          <section className="space-y-2">
+            <h4 className="text-xs font-extrabold text-[#0F4C5C]">
+              {ar ? 'التفاعلات والإحصائيات والدخل' : 'Interactions, Performance & Income'}
+            </h4>
+            <div className="grid grid-cols-2 sm:grid-cols-4 gap-2.5">
+              <MetricBox
+                label={ar ? 'إجمالي الدخل' : 'Total Earned'}
+                value={`${Number(blogger.totalEarned || 0).toLocaleString()} ${cur}`}
+                tone="emerald"
+              />
+              <MetricBox
+                label={ar ? 'الرصيد المتاح' : 'Available Balance'}
+                value={`${Number(blogger.availableBalance || 0).toLocaleString()} ${cur}`}
+                tone="teal"
+              />
+              <MetricBox
+                label={ar ? 'رصيد معلق / محجوز' : 'Pending / Locked'}
+                value={`${(Number(blogger.pendingBalance || 0) + Number(blogger.lockedBalance || 0)).toLocaleString()} ${cur}`}
+                tone="amber"
+              />
+              <MetricBox
+                label={ar ? 'إجمالي المسحوبات' : 'Total Withdrawn'}
+                value={`${Number(blogger.totalWithdrawn || 0).toLocaleString()} ${cur}`}
+                tone="slate"
+              />
+              <MetricBox
+                label={ar ? 'التفاعلات (النقرات)' : 'Total Clicks'}
+                value={`${blogger.totalClicks.toLocaleString()}`}
+                tone="teal"
+              />
+              <MetricBox
+                label={ar ? 'روابط التسويق' : 'Affiliate Links'}
+                value={`${blogger.activeLinksCount}`}
+                tone="slate"
+              />
+              <MetricBox
+                label={ar ? 'الحجوزات / المكتملة' : 'Bookings / Visits'}
+                value={`${blogger.totalBookings} / ${blogger.completedVisits}`}
+                tone="emerald"
+              />
+              <MetricBox
+                label={ar ? 'نسبة التحويل' : 'Conversion Rate'}
+                value={`${conversionRate}%`}
+                tone="amber"
+              />
+            </div>
+          </section>
+
+          {/* Profile Details */}
+          <section className="space-y-2">
+            <h4 className="text-xs font-extrabold text-[#0F4C5C]">
+              {ar ? 'بيانات البلوجر' : 'Blogger Profile Details'}
+            </h4>
+            <div className="rounded-xl border border-slate-200 px-4">
+              <InfoRow label={ar ? 'الاسم بالكامل' : 'Full Name'} value={blogger.fullName} />
+              <InfoRow label={ar ? 'البريد الإلكتروني' : 'Email'} value={blogger.email} mono />
+              <InfoRow
+                label={ar ? 'رقم الواتساب' : 'WhatsApp'}
+                mono
+                value={
+                  waUrl ? (
+                    <a href={waUrl} target="_blank" rel="noreferrer" className="text-emerald-700 hover:underline">
+                      {blogger.whatsappPhone}
+                    </a>
+                  ) : (
+                    blogger.whatsappPhone
+                  )
+                }
+              />
+              <InfoRow
+                label={ar ? 'إجمالي المتابعين' : 'Total Followers'}
+                value={blogger.totalFollowers > 0 ? blogger.totalFollowers.toLocaleString() : '0'}
+              />
+              <InfoRow
+                label={ar ? 'توقع الحجوزات الشهرية' : 'Expected Monthly Bookings'}
+                value={blogger.expectedMonthlyBookings ? tExpectedBookings(blogger.expectedMonthlyBookings, lang) : undefined}
+              />
+              <InfoRow label={ar ? 'كود الدعوة' : 'Invite Code'} value={blogger.inviteCode} mono />
+              {blogger.contentBio && <InfoRow label={ar ? 'نبذة عن المحتوى' : 'Content Bio'} value={blogger.contentBio} />}
+            </div>
+          </section>
+
+          {/* Social Accounts */}
+          <section className="space-y-2">
+            <h4 className="text-xs font-extrabold text-[#0F4C5C]">
+              {ar ? 'حسابات السوشيال ميديا' : 'Social Media Accounts'}
+            </h4>
+            {socials.length > 0 ? (
+              <div className="space-y-2">
+                {socials.map((sa, idx) => (
+                  <a
+                    key={idx}
+                    href={sa.url}
+                    target="_blank"
+                    rel="noreferrer"
+                    className="flex items-center justify-between gap-3 p-3 rounded-xl border border-slate-200 hover:border-[#0F4C5C] hover:bg-[#F5FAFB]"
+                  >
+                    <div className="min-w-0">
+                      <p className="text-xs font-extrabold text-slate-900">{tPlatform(sa.platform, lang)}</p>
+                      <p className="text-[11px] text-slate-500 font-mono truncate" dir="ltr">
+                        {sa.url}
+                      </p>
+                    </div>
+                    <div className="flex items-center gap-2 shrink-0">
+                      <span className="text-xs font-extrabold text-[#0F4C5C]">
+                        {Number(sa.followers || 0).toLocaleString()} {ar ? 'متابع' : 'followers'}
+                      </span>
+                      <ExternalLink className="w-4 h-4 text-slate-400" />
+                    </div>
+                  </a>
+                ))}
+              </div>
+            ) : (
+              <p className="text-xs text-slate-500 p-3 rounded-xl bg-slate-50">
+                {ar ? 'لم يتم إضافة حسابات سوشيال ميديا' : 'No social accounts linked'}
+              </p>
+            )}
+          </section>
+        </div>
+
+        <div className="sticky bottom-0 bg-white flex flex-wrap justify-between gap-2 p-4 border-t border-slate-100">
+          {waUrl ? (
+            <a
+              href={waUrl}
+              target="_blank"
+              rel="noreferrer"
+              className="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-extrabold"
+            >
+              <MessageCircle className="w-4 h-4" />
+              <span>{ar ? 'تواصل واتساب' : 'WhatsApp'}</span>
+            </a>
+          ) : (
+            <div />
+          )}
+          <button
+            type="button"
+            onClick={onClose}
+            className="px-4 py-2 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-800 text-xs font-extrabold"
+          >
+            {ar ? 'إغلاق' : 'Close'}
+          </button>
+        </div>
+      </div>
+    </div>
+  );
+}

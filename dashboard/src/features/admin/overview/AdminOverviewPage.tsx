@@ -7,6 +7,7 @@ import {
   CalendarCheck,
   Clock,
   Coins,
+  Eye,
   Megaphone,
   Search,
   ShieldAlert,
@@ -18,6 +19,7 @@ import { StatCard } from '../../../components/ui/StatCard';
 import { StatusBadge } from '../../../components/ui/StatusBadge';
 import { Pagination } from '../../../components/ui/Pagination';
 import { SkeletonChart, SkeletonStatGrid, SkeletonTable } from '../../../components/ui/Skeleton';
+import { BloggerDetailsModal, DoctorDetailsModal } from './PartnerDetailsModals';
 import { useLanguage } from '../../../app/providers/LanguageContext';
 import { tCity, tCurrency, tSpecialty } from '../../../lib/i18n/labels';
 import { api } from '../../../services/api/client';
@@ -60,6 +62,8 @@ export function AdminOverviewPage() {
   const [bloggersPage, setBloggersPage] = useState(0);
   const [bloggersData, setBloggersData] = useState<PageResponse<BloggerPerformanceRow> | null>(null);
   const [loadingBloggers, setLoadingBloggers] = useState(true);
+  const [selectedDoctor, setSelectedDoctor] = useState<DoctorPerformanceRow | null>(null);
+  const [selectedBlogger, setSelectedBlogger] = useState<BloggerPerformanceRow | null>(null);
 
   useEffect(() => {
     let active = true;
@@ -400,11 +404,16 @@ export function AdminOverviewPage() {
                       <th className="py-3 px-3 font-extrabold text-start">{lang === 'ar' ? 'العروض والحجوزات' : 'Offers & Bookings'}</th>
                       <th className="py-3 px-3 font-extrabold text-start">{lang === 'ar' ? 'إجمالي الإيراد / عمولة المنصة' : 'Revenue / Platform Fee'}</th>
                       <th className="py-3 px-3 font-extrabold text-start">{lang === 'ar' ? 'المسدد / المديونية' : 'Settled / Debt'}</th>
+                      <th className="py-3 px-3 font-extrabold text-end">{lang === 'ar' ? 'التفاصيل' : 'Details'}</th>
                     </tr>
                   </thead>
                   <tbody className="divide-y divide-slate-100">
                     {(doctorsData?.content ?? []).map((doc) => (
-                      <tr key={doc.userId} className="hover:bg-slate-50/70">
+                      <tr
+                        key={doc.userId}
+                        onClick={() => setSelectedDoctor(doc)}
+                        className="hover:bg-[#EAF4F6]/40 cursor-pointer transition-colors"
+                      >
                         <td className="py-3 px-3">
                           <p className="font-extrabold text-slate-900">{doc.clinicName || doc.doctorName}</p>
                           <p className="text-[11px] text-slate-500">
@@ -447,11 +456,24 @@ export function AdminOverviewPage() {
                             {lang === 'ar' ? 'مديونية:' : 'Debt:'} {Number(doc.currentDebt || 0).toLocaleString()} / {Number(doc.creditLimit || 0).toLocaleString()} {cur}
                           </p>
                         </td>
+                        <td className="py-3 px-3 text-end">
+                          <button
+                            type="button"
+                            onClick={(e) => {
+                              e.stopPropagation();
+                              setSelectedDoctor(doc);
+                            }}
+                            className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg bg-[#EAF4F6] hover:bg-[#0F4C5C] text-[#0F4C5C] hover:text-white text-[11px] font-extrabold transition-colors"
+                          >
+                            <Eye className="w-3.5 h-3.5" />
+                            <span>{lang === 'ar' ? 'التفاصيل' : 'Details'}</span>
+                          </button>
+                        </td>
                       </tr>
                     ))}
                     {(doctorsData?.content?.length ?? 0) === 0 && (
                       <tr>
-                        <td colSpan={6} className="py-8 text-center text-slate-500">
+                        <td colSpan={7} className="py-8 text-center text-slate-500">
                           {lang === 'ar' ? 'لا يوجد دكاترة مطابقون للبحث' : 'No doctors found'}
                         </td>
                       </tr>
@@ -483,11 +505,16 @@ export function AdminOverviewPage() {
                     <th className="py-3 px-3 font-extrabold text-start">{lang === 'ar' ? 'الحجوزات والزيارات' : 'Bookings & Visits'}</th>
                     <th className="py-3 px-3 font-extrabold text-start">{lang === 'ar' ? 'إجمالي الدخل' : 'Total Income'}</th>
                     <th className="py-3 px-3 font-extrabold text-start">{lang === 'ar' ? 'الرصيد والمسحوبات' : 'Wallet & Withdrawn'}</th>
+                    <th className="py-3 px-3 font-extrabold text-end">{lang === 'ar' ? 'التفاصيل' : 'Details'}</th>
                   </tr>
                 </thead>
                 <tbody className="divide-y divide-slate-100">
                   {(bloggersData?.content ?? []).map((b) => (
-                    <tr key={b.userId} className="hover:bg-slate-50/70">
+                    <tr
+                      key={b.userId}
+                      onClick={() => setSelectedBlogger(b)}
+                      className="hover:bg-[#FEF3C7]/40 cursor-pointer transition-colors"
+                    >
                       <td className="py-3 px-3">
                         <p className="font-extrabold text-slate-900">{b.fullName}</p>
                         <p className="text-[11px] text-slate-500 font-mono">{b.email}</p>
@@ -530,11 +557,24 @@ export function AdminOverviewPage() {
                           {lang === 'ar' ? 'تم سحبه:' : 'Withdrawn:'} {Number(b.totalWithdrawn || 0).toLocaleString()} {cur}
                         </p>
                       </td>
+                      <td className="py-3 px-3 text-end">
+                        <button
+                          type="button"
+                          onClick={(e) => {
+                            e.stopPropagation();
+                            setSelectedBlogger(b);
+                          }}
+                          className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg bg-[#FEF3C7] hover:bg-[#D97706] text-[#B45309] hover:text-white text-[11px] font-extrabold transition-colors"
+                        >
+                          <Eye className="w-3.5 h-3.5" />
+                          <span>{lang === 'ar' ? 'التفاصيل' : 'Details'}</span>
+                        </button>
+                      </td>
                     </tr>
                   ))}
                   {(bloggersData?.content?.length ?? 0) === 0 && (
                     <tr>
-                      <td colSpan={6} className="py-8 text-center text-slate-500">
+                      <td colSpan={7} className="py-8 text-center text-slate-500">
                         {lang === 'ar' ? 'لا يوجد بلوجرز مطابقون للبحث' : 'No bloggers found'}
                       </td>
                     </tr>
@@ -553,6 +593,13 @@ export function AdminOverviewPage() {
           </div>
         )}
       </section>
+
+      {selectedDoctor && (
+        <DoctorDetailsModal doctor={selectedDoctor} lang={lang} onClose={() => setSelectedDoctor(null)} />
+      )}
+      {selectedBlogger && (
+        <BloggerDetailsModal blogger={selectedBlogger} lang={lang} onClose={() => setSelectedBlogger(null)} />
+      )}
     </div>
   );
 }

@@ -1,14 +1,15 @@
 import { useCallback, useEffect, useState } from 'react';
-import { AlertTriangle, History, Settings2, ShieldAlert, X } from 'lucide-react';
+import { AlertTriangle, Eye, History, Settings2, ShieldAlert, X } from 'lucide-react';
 import { Pagination } from '../../../components/ui/Pagination';
 import { Skeleton, SkeletonGroup, SkeletonList } from '../../../components/ui/Skeleton';
 import { LoadingButton } from '../../../components/ui/Spinner';
 import { StatusBadge } from '../../../components/ui/StatusBadge';
+import { DoctorDetailsModal } from '../overview/PartnerDetailsModals';
 import { useLanguage } from '../../../app/providers/LanguageContext';
 import { useAction } from '../../../lib/hooks/useAction';
 import { tCurrency, tSpecialty, tStatus } from '../../../lib/i18n/labels';
 import { api, extractErrorMessage } from '../../../services/api/client';
-import type { ApiResponse, Clinic, ClinicRiskAlert, ClinicViolation, PageResponse } from '../../../services/api/types';
+import type { ApiResponse, Clinic, ClinicRiskAlert, ClinicViolation, DoctorPerformanceRow, PageResponse } from '../../../services/api/types';
 
 export function AdminClinicsPage() {
   const { lang } = useLanguage();
@@ -37,6 +38,57 @@ export function AdminClinicsPage() {
   const [historyClinic, setHistoryClinic] = useState<Clinic | null>(null);
   const [violations, setViolations] = useState<ClinicViolation[]>([]);
   const [loadingHistory, setLoadingHistory] = useState(false);
+
+  // Full Clinic Details + Performance modal
+  const [detailsDoctor, setDetailsDoctor] = useState<DoctorPerformanceRow | null>(null);
+  const [loadingDetailsId, setLoadingDetailsId] = useState<number | null>(null);
+
+  const openClinicDetails = async (c: Clinic) => {
+    if (loadingDetailsId !== null) return;
+    setLoadingDetailsId(c.id);
+    try {
+      const res = await api.get<ApiResponse<PageResponse<DoctorPerformanceRow>>>('/api/v1/admin/analytics/doctors', {
+        params: { page: 0, size: 10, q: c.name },
+      });
+      const match = res.data.data?.content?.find((d) => d.clinicId === c.id || d.userId === c.ownerUserId);
+      if (match) {
+        setDetailsDoctor(match);
+        return;
+      }
+    } catch {
+      // fall back to basic clinic fields below
+    } finally {
+      setLoadingDetailsId(null);
+    }
+    setDetailsDoctor({
+      userId: c.ownerUserId,
+      clinicId: c.id,
+      doctorName: c.name,
+      email: '',
+      whatsappPhone: c.phone ?? null,
+      clinicName: c.name,
+      specialty: c.specialty,
+      city: c.city,
+      address: c.address ?? null,
+      locationUrl: c.locationUrl ?? null,
+      imageUrl: c.imageUrl ?? null,
+      licenseNumber: c.licenseNumber ?? null,
+      verificationDocUrl: c.verificationDocUrl ?? null,
+      multiDoctor: Boolean(c.multiDoctor),
+      clinicDoctorsJson: c.clinicDoctorsJson ?? null,
+      clinicStatus: c.status,
+      userStatus: c.status,
+      activeOffersCount: 0,
+      totalBookings: 0,
+      completedVisits: 0,
+      grossRevenue: 0,
+      platformFeesGenerated: 0,
+      totalSettled: 0,
+      currentDebt: c.currentDebt,
+      creditLimit: c.creditLimit,
+      strikesCount: c.strikesCount,
+    });
+  };
 
   const [err, setErr] = useState('');
 
@@ -189,6 +241,15 @@ export function AdminClinicsPage() {
                 </p>
               </div>
               <div className="flex flex-wrap gap-2">
+                <LoadingButton
+                  type="button"
+                  loading={loadingDetailsId === c.id}
+                  onClick={() => void openClinicDetails(c)}
+                  className="px-3 py-2 rounded-xl bg-white border border-slate-300 hover:border-[#0F4C5C] text-[#0F4C5C] text-xs font-extrabold"
+                >
+                  <Eye className="w-4 h-4" />
+                  <span>{lang === 'ar' ? 'التفاصيل والإحصائيات' : 'Details & Stats'}</span>
+                </LoadingButton>
                 <button
                   type="button"
                   onClick={() => {
@@ -386,6 +447,10 @@ export function AdminClinicsPage() {
             )}
           </div>
         </div>
+      )}
+
+      {detailsDoctor && (
+        <DoctorDetailsModal doctor={detailsDoctor} lang={lang} onClose={() => setDetailsDoctor(null)} />
       )}
     </div>
   );

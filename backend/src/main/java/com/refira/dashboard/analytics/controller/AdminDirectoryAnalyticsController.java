@@ -34,8 +34,17 @@ public class AdminDirectoryAnalyticsController {
             String clinicName,
             String specialty,
             String city,
+            String address,
+            String locationUrl,
+            String imageUrl,
+            String licenseNumber,
+            String verificationDocUrl,
+            boolean multiDoctor,
+            String clinicDoctorsJson,
+            String inviteCode,
             String clinicStatus,
             String userStatus,
+            String createdAt,
             long activeOffersCount,
             long totalBookings,
             long completedVisits,
@@ -54,8 +63,11 @@ public class AdminDirectoryAnalyticsController {
             String whatsappPhone,
             String userStatus,
             int totalFollowers,
+            String socialAccounts,
             String expectedMonthlyBookings,
+            String contentBio,
             String inviteCode,
+            String createdAt,
             long activeLinksCount,
             long totalClicks,
             long totalBookings,
@@ -63,6 +75,7 @@ public class AdminDirectoryAnalyticsController {
             BigDecimal totalEarned,
             BigDecimal availableBalance,
             BigDecimal pendingBalance,
+            BigDecimal lockedBalance,
             BigDecimal totalWithdrawn
     ) {}
 
@@ -109,8 +122,17 @@ public class AdminDirectoryAnalyticsController {
                        c.name AS clinic_name,
                        c.specialty AS specialty,
                        c.city AS city,
+                       c.address AS address,
+                       c.location_url AS location_url,
+                       c.image_url AS image_url,
+                       c.license_number AS license_number,
+                       c.verification_doc_url AS verification_doc_url,
+                       COALESCE(c.is_multi_doctor, 0) AS is_multi_doctor,
+                       c.clinic_doctors_json AS clinic_doctors_json,
+                       u.invite_code AS invite_code,
                        c.status AS clinic_status,
                        u.status AS user_status,
+                       u.created_at AS created_at,
                        COALESCE(s.active_offers, 0) AS active_offers_count,
                        COALESCE(b.total_bookings, 0) AS total_bookings,
                        COALESCE(b.completed_visits, 0) AS completed_visits,
@@ -168,8 +190,17 @@ public class AdminDirectoryAnalyticsController {
                 (String) r.get("clinic_name"),
                 (String) r.get("specialty"),
                 (String) r.get("city"),
+                (String) r.get("address"),
+                (String) r.get("location_url"),
+                (String) r.get("image_url"),
+                (String) r.get("license_number"),
+                (String) r.get("verification_doc_url"),
+                toBool(r.get("is_multi_doctor")),
+                (String) r.get("clinic_doctors_json"),
+                (String) r.get("invite_code"),
                 (String) r.get("clinic_status"),
                 (String) r.get("user_status"),
+                r.get("created_at") != null ? r.get("created_at").toString() : null,
                 toLong(r.get("active_offers_count")),
                 toLong(r.get("total_bookings")),
                 toLong(r.get("completed_visits")),
@@ -215,8 +246,11 @@ public class AdminDirectoryAnalyticsController {
                        u.whatsapp_phone AS whatsapp_phone,
                        u.status AS user_status,
                        COALESCE(u.total_followers, 0) AS total_followers,
+                       u.social_accounts AS social_accounts,
                        u.expected_monthly_bookings AS expected_monthly_bookings,
+                       u.content_bio AS content_bio,
                        u.invite_code AS invite_code,
+                       u.created_at AS created_at,
                        COALESCE(l.active_links, 0) AS active_links_count,
                        COALESCE(l.total_clicks, 0) AS total_clicks,
                        COALESCE(b.total_bookings, 0) AS total_bookings,
@@ -224,6 +258,7 @@ public class AdminDirectoryAnalyticsController {
                        COALESCE(w.total_earned, 0) AS total_earned,
                        COALESCE(w.available_balance, 0) AS available_balance,
                        COALESCE(w.pending_balance, 0) AS pending_balance,
+                       COALESCE(w.locked_balance, 0) AS locked_balance,
                        COALESCE(w.total_withdrawn, 0) AS total_withdrawn
                 FROM users u
                 LEFT JOIN (
@@ -263,8 +298,11 @@ public class AdminDirectoryAnalyticsController {
                 (String) r.get("whatsapp_phone"),
                 (String) r.get("user_status"),
                 (int) toLong(r.get("total_followers")),
+                (String) r.get("social_accounts"),
                 (String) r.get("expected_monthly_bookings"),
+                (String) r.get("content_bio"),
                 (String) r.get("invite_code"),
+                r.get("created_at") != null ? r.get("created_at").toString() : null,
                 toLong(r.get("active_links_count")),
                 toLong(r.get("total_clicks")),
                 toLong(r.get("total_bookings")),
@@ -272,10 +310,18 @@ public class AdminDirectoryAnalyticsController {
                 toDecimal(r.get("total_earned")),
                 toDecimal(r.get("available_balance")),
                 toDecimal(r.get("pending_balance")),
+                toDecimal(r.get("locked_balance")),
                 toDecimal(r.get("total_withdrawn"))
         )).toList();
 
         return ApiResponse.ok(new PageImpl<>(content, PageRequest.of(safePage, safeSize), total));
+    }
+
+    private boolean toBool(Object val) {
+        if (val == null) return false;
+        if (val instanceof Boolean b) return b;
+        if (val instanceof Number n) return n.intValue() != 0;
+        return Boolean.parseBoolean(val.toString());
     }
 
     private long toLong(Object val) {
