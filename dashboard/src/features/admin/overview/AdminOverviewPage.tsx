@@ -53,9 +53,10 @@ export function AdminOverviewPage() {
   const [fromDate, setFromDate] = useState('');
   const [toDate, setToDate] = useState('');
 
-  // Paginated Doctors & Bloggers Performance Directory
+  // Paginated Doctors & Bloggers Performance Directory (with 300ms debounced search)
   const [directoryTab, setDirectoryTab] = useState<'DOCTORS' | 'BLOGGERS'>('DOCTORS');
   const [searchText, setSearchText] = useState('');
+  const [debouncedSearch, setDebouncedSearch] = useState('');
   const [doctorsPage, setDoctorsPage] = useState(0);
   const [doctorsData, setDoctorsData] = useState<PageResponse<DoctorPerformanceRow> | null>(null);
   const [loadingDoctors, setLoadingDoctors] = useState(true);
@@ -66,11 +67,18 @@ export function AdminOverviewPage() {
   const [selectedBlogger, setSelectedBlogger] = useState<BloggerPerformanceRow | null>(null);
 
   useEffect(() => {
+    const timer = window.setTimeout(() => {
+      setDebouncedSearch(searchText.trim());
+    }, 300);
+    return () => window.clearTimeout(timer);
+  }, [searchText]);
+
+  useEffect(() => {
     let active = true;
     setLoadingDoctors(true);
     api
       .get<ApiResponse<PageResponse<DoctorPerformanceRow>>>('/api/v1/admin/analytics/doctors', {
-        params: { page: doctorsPage, size: 10, q: searchText.trim() || undefined },
+        params: { page: doctorsPage, size: 10, q: debouncedSearch || undefined },
       })
       .then((r) => {
         if (active) setDoctorsData(r.data.data);
@@ -82,14 +90,14 @@ export function AdminOverviewPage() {
     return () => {
       active = false;
     };
-  }, [doctorsPage, searchText]);
+  }, [doctorsPage, debouncedSearch]);
 
   useEffect(() => {
     let active = true;
     setLoadingBloggers(true);
     api
       .get<ApiResponse<PageResponse<BloggerPerformanceRow>>>('/api/v1/admin/analytics/bloggers', {
-        params: { page: bloggersPage, size: 10, q: searchText.trim() || undefined },
+        params: { page: bloggersPage, size: 10, q: debouncedSearch || undefined },
       })
       .then((r) => {
         if (active) setBloggersData(r.data.data);
@@ -101,7 +109,7 @@ export function AdminOverviewPage() {
     return () => {
       active = false;
     };
-  }, [bloggersPage, searchText]);
+  }, [bloggersPage, debouncedSearch]);
 
   useEffect(() => {
     let active = true;

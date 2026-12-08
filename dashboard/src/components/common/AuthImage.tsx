@@ -44,9 +44,9 @@ export function AuthImage({ src, alt, className = 'w-full max-h-80 object-contai
 
   if (failed) {
     return (
-      <div className="p-6 rounded-xl border border-dashed border-slate-300 bg-slate-50 flex flex-col items-center gap-2 text-xs text-slate-500">
+      <div className="p-6 rounded-xl border border-dashed border-slate-300 bg-slate-50 flex flex-col items-center gap-2 text-xs text-slate-500 text-center">
         <ImageOff className="w-6 h-6 text-slate-400" />
-        <span>{lang === 'ar' ? 'تعذر تحميل صورة الإيصال' : 'Failed to load receipt image'}</span>
+        <span>{lang === 'ar' ? 'تعذر تحميل الصورة أو الوثيقة المرفقة' : 'Unable to load attached image or document'}</span>
       </div>
     );
   }

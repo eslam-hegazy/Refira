@@ -47,12 +47,9 @@ export function AdminClinicsPage() {
     if (loadingDetailsId !== null) return;
     setLoadingDetailsId(c.id);
     try {
-      const res = await api.get<ApiResponse<PageResponse<DoctorPerformanceRow>>>('/api/v1/admin/analytics/doctors', {
-        params: { page: 0, size: 10, q: c.name },
-      });
-      const match = res.data.data?.content?.find((d) => d.clinicId === c.id || d.userId === c.ownerUserId);
-      if (match) {
-        setDetailsDoctor(match);
+      const res = await api.get<ApiResponse<DoctorPerformanceRow>>(`/api/v1/admin/analytics/doctors/by-clinic/${c.id}`);
+      if (res.data.data) {
+        setDetailsDoctor(res.data.data);
         return;
       }
     } catch {

@@ -2,6 +2,7 @@ package com.refira.dashboard.common.upload;
 
 import com.refira.dashboard.common.exception.BusinessException;
 import com.refira.dashboard.common.response.ApiResponse;
+import org.springframework.core.io.ByteArrayResource;
 import org.springframework.core.io.Resource;
 import org.springframework.core.io.UrlResource;
 import org.springframework.http.HttpHeaders;
@@ -28,9 +29,16 @@ import java.util.regex.Pattern;
 @RequestMapping("/api/v1/uploads/clinic-photos")
 public class ClinicPhotoUploadController {
 
+    private static final String CATEGORY = "clinic-photos";
     private static final long MAX_BYTES = 10L * 1024 * 1024;
     private static final Pattern SAFE_FILENAME = Pattern.compile("^[a-f0-9-]{36}\\.(jpg|png|webp)$");
     private static final Path STORAGE_DIR = Path.of("uploads", "clinic-photos").toAbsolutePath().normalize();
+
+    private final UploadedFileStorageService storage;
+
+    public ClinicPhotoUploadController(UploadedFileStorageService storage) {
+        this.storage = storage;
+    }
 
     @PostMapping(consumes = MediaType.MULTIPART_FORM_DATA_VALUE)
     @PreAuthorize("hasAnyAuthority('CLINIC_MANAGE', 'ADMIN_CLINICS')")
@@ -54,19 +62,11 @@ public class ClinicPhotoUploadController {
             throw new BusinessException(HttpStatus.BAD_REQUEST, "Only JPG, PNG, or WebP images are allowed");
         }
 
-        try {
-            Files.createDirectories(STORAGE_DIR);
-            String filename = UUID.randomUUID() + "." + ext;
-            Path target = STORAGE_DIR.resolve(filename).normalize();
-            if (!target.startsWith(STORAGE_DIR)) {
-                throw new BusinessException(HttpStatus.BAD_REQUEST, "Invalid storage path");
-            }
-            Files.write(target, bytes);
-            String url = "/api/v1/uploads/clinic-photos/" + filename;
-            return ResponseEntity.status(HttpStatus.CREATED).body(ApiResponse.ok("Clinic photo uploaded", Map.of("url", url)));
-        } catch (IOException e) {
-            throw new BusinessException(HttpStatus.INTERNAL_SERVER_ERROR, "Failed to store clinic photo");
-        }
+        String filename = UUID.randomUUID() + "." + ext;
+        MediaType mediaType = resolveMediaType(filename);
+        storage.save(CATEGORY, filename, mediaType.toString(), bytes);
+        String url = "/api/v1/uploads/clinic-photos/" + filename;
+        return ResponseEntity.status(HttpStatus.CREATED).body(ApiResponse.ok("Clinic photo uploaded", Map.of("url", url)));
     }
 
     @GetMapping("/{filename}")
@@ -74,23 +74,34 @@ public class ClinicPhotoUploadController {
         if (!SAFE_FILENAME.matcher(filename).matches()) {
             throw new BusinessException(HttpStatus.BAD_REQUEST, "Invalid filename");
         }
+        var stored = storage.find(CATEGORY, filename);
+        if (stored.isPresent()) {
+            return ResponseEntity.ok()
+                    .contentType(MediaType.parseMediaType(stored.get().contentType()))
+                    .header(HttpHeaders.CACHE_CONTROL, "public, max-age=86400")
+                    .header(HttpHeaders.CONTENT_DISPOSITION, "inline; filename=\"" + filename + "\"")
+                    .body(new ByteArrayResource(stored.get().data()));
+        }
         try {
             Path target = STORAGE_DIR.resolve(filename).normalize();
             if (!target.startsWith(STORAGE_DIR) || !Files.exists(target)) {
                 throw new BusinessException(HttpStatus.NOT_FOUND, "Photo not found");
             }
             Resource resource = new UrlResource(target.toUri());
-            MediaType mediaType = filename.endsWith(".png") ? MediaType.IMAGE_PNG
-                    : filename.endsWith(".webp") ? MediaType.parseMediaType("image/webp")
-                    : MediaType.IMAGE_JPEG;
             return ResponseEntity.ok()
-                    .contentType(mediaType)
+                    .contentType(resolveMediaType(filename))
                     .header(HttpHeaders.CACHE_CONTROL, "public, max-age=86400")
                     .header(HttpHeaders.CONTENT_DISPOSITION, "inline; filename=\"" + filename + "\"")
                     .body(resource);
         } catch (IOException e) {
             throw new BusinessException(HttpStatus.INTERNAL_SERVER_ERROR, "Failed to load photo");
         }
+    }
+
+    private MediaType resolveMediaType(String filename) {
+        return filename.endsWith(".png") ? MediaType.IMAGE_PNG
+                : filename.endsWith(".webp") ? MediaType.parseMediaType("image/webp")
+                : MediaType.IMAGE_JPEG;
     }
 
     private String detectExtensionByMagicBytes(byte[] b) {

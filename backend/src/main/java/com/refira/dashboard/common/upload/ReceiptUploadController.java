@@ -2,6 +2,7 @@ package com.refira.dashboard.common.upload;
 
 import com.refira.dashboard.common.exception.BusinessException;
 import com.refira.dashboard.common.response.ApiResponse;
+import org.springframework.core.io.ByteArrayResource;
 import org.springframework.core.io.Resource;
 import org.springframework.core.io.UrlResource;
 import org.springframework.http.HttpHeaders;
@@ -28,9 +29,16 @@ import java.util.regex.Pattern;
 @RequestMapping("/api/v1/uploads/receipts")
 public class ReceiptUploadController {
 
+    private static final String CATEGORY = "receipts";
     private static final long MAX_BYTES = 10L * 1024 * 1024;
     private static final Pattern SAFE_FILENAME = Pattern.compile("^[a-f0-9-]{36}\\.(jpg|png|webp)$");
     private static final Path STORAGE_DIR = Path.of("uploads", "receipts").toAbsolutePath().normalize();
+
+    private final UploadedFileStorageService storage;
+
+    public ReceiptUploadController(UploadedFileStorageService storage) {
+        this.storage = storage;
+    }
 
     @PostMapping(consumes = MediaType.MULTIPART_FORM_DATA_VALUE)
     @PreAuthorize("hasAnyAuthority('SETTLEMENT_SUBMIT', 'ADMIN_SETTLEMENTS', 'ADMIN_PAYOUTS')")
@@ -54,19 +62,11 @@ public class ReceiptUploadController {
             throw new BusinessException(HttpStatus.BAD_REQUEST, "Only JPG, PNG, or WebP images are allowed");
         }
 
-        try {
-            Files.createDirectories(STORAGE_DIR);
-            String filename = UUID.randomUUID() + "." + ext;
-            Path target = STORAGE_DIR.resolve(filename).normalize();
-            if (!target.startsWith(STORAGE_DIR)) {
-                throw new BusinessException(HttpStatus.BAD_REQUEST, "Invalid storage path");
-            }
-            Files.write(target, bytes);
-            String url = "/api/v1/uploads/receipts/" + filename;
-            return ResponseEntity.status(HttpStatus.CREATED).body(ApiResponse.ok("Receipt uploaded", Map.of("url", url)));
-        } catch (IOException e) {
-            throw new BusinessException(HttpStatus.INTERNAL_SERVER_ERROR, "Failed to store receipt file");
-        }
+        String filename = UUID.randomUUID() + "." + ext;
+        MediaType mediaType = resolveMediaType(filename);
+        storage.save(CATEGORY, filename, mediaType.toString(), bytes);
+        String url = "/api/v1/uploads/receipts/" + filename;
+        return ResponseEntity.status(HttpStatus.CREATED).body(ApiResponse.ok("Receipt uploaded", Map.of("url", url)));
     }
 
     @GetMapping("/{filename}")
@@ -75,23 +75,34 @@ public class ReceiptUploadController {
         if (!SAFE_FILENAME.matcher(filename).matches()) {
             throw new BusinessException(HttpStatus.BAD_REQUEST, "Invalid filename");
         }
+        var stored = storage.find(CATEGORY, filename);
+        if (stored.isPresent()) {
+            return ResponseEntity.ok()
+                    .contentType(MediaType.parseMediaType(stored.get().contentType()))
+                    .header(HttpHeaders.CACHE_CONTROL, "private, max-age=3600")
+                    .header(HttpHeaders.CONTENT_DISPOSITION, "inline; filename=\"" + filename + "\"")
+                    .body(new ByteArrayResource(stored.get().data()));
+        }
         try {
             Path target = STORAGE_DIR.resolve(filename).normalize();
             if (!target.startsWith(STORAGE_DIR) || !Files.exists(target)) {
                 throw new BusinessException(HttpStatus.NOT_FOUND, "Receipt not found");
             }
             Resource resource = new UrlResource(target.toUri());
-            MediaType mediaType = filename.endsWith(".png") ? MediaType.IMAGE_PNG
-                    : filename.endsWith(".webp") ? MediaType.parseMediaType("image/webp")
-                    : MediaType.IMAGE_JPEG;
             return ResponseEntity.ok()
-                    .contentType(mediaType)
-                    .header(HttpHeaders.CACHE_CONTROL, "private, no-store, max-age=0")
+                    .contentType(resolveMediaType(filename))
+                    .header(HttpHeaders.CACHE_CONTROL, "private, max-age=3600")
                     .header(HttpHeaders.CONTENT_DISPOSITION, "inline; filename=\"" + filename + "\"")
                     .body(resource);
         } catch (IOException e) {
             throw new BusinessException(HttpStatus.INTERNAL_SERVER_ERROR, "Failed to load receipt");
         }
+    }
+
+    private MediaType resolveMediaType(String filename) {
+        return filename.endsWith(".png") ? MediaType.IMAGE_PNG
+                : filename.endsWith(".webp") ? MediaType.parseMediaType("image/webp")
+                : MediaType.IMAGE_JPEG;
     }
 
     private String detectExtensionByMagicBytes(byte[] b) {
