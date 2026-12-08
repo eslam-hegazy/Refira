@@ -13,4 +13,4 @@ RUN addgroup -S refira && adduser -S refira -G refira \
 COPY --from=build /app/target/*.jar app.jar
 USER refira
 EXPOSE 8081
-ENTRYPOINT ["java", "-XX:+UseContainerSupport", "-XX:MaxRAMPercentage=75.0", "-jar", "app.jar"]
+ENTRYPOINT ["java", "-XX:+UseContainerSupport", "-XX:MaxRAMPercentage=72.0", "-XX:+ExitOnOutOfMemoryError", "-jar", "app.jar"]

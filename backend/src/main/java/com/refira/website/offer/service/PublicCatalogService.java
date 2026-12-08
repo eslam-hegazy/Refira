@@ -12,10 +12,25 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 import java.math.BigDecimal;
+import java.time.Instant;
 import java.util.*;
+import java.util.concurrent.ConcurrentHashMap;
+import java.util.function.Function;
+import java.util.stream.Collectors;
 
 @Service
 public class PublicCatalogService {
+
+    private static final long CACHE_TTL_MILLIS = 60_000L;
+    private static final int MAX_CACHE_ENTRIES = 500;
+
+    private record CacheEntry<T>(T value, long expiresAtMillis) {
+        boolean isValid() { return System.currentTimeMillis() < expiresAtMillis; }
+    }
+
+    private volatile CacheEntry<List<PublicOfferView>> allOffersCache;
+    private final Map<String, CacheEntry<PublicOfferView>> offerCache = new ConcurrentHashMap<>();
+    private final Map<String, CacheEntry<PublicClinicView>> clinicCache = new ConcurrentHashMap<>();
 
     public record PublicOfferView(
             String offerToken,
@@ -71,22 +86,13 @@ public class PublicCatalogService {
 
     @Transactional(readOnly = true)
     public List<PublicOfferView> listOffers(String specialty, String city, String q, String sort) {
-        List<PublicService> all = serviceRepository.findAllEligibleOffers();
-        Map<Long, PublicClinic> clinics = new HashMap<>();
-        for (PublicService s : all) {
-            clinics.computeIfAbsent(s.getClinicId(), id -> clinicRepository.findById(id).orElse(null));
-        }
+        List<PublicOfferView> allViews = loadAllEligibleOfferViewsCached();
 
         String specFilter = specialty != null && !specialty.isBlank() ? specialty.trim().toUpperCase() : null;
         String cityFilter = city != null && !city.isBlank() ? city.trim().toLowerCase() : null;
         String query = q != null && !q.isBlank() ? q.trim().toLowerCase() : null;
 
-        List<PublicOfferView> list = all.stream()
-                .map(s -> {
-                    PublicClinic c = clinics.get(s.getClinicId());
-                    return c != null ? toOfferView(s, c) : null;
-                })
-                .filter(Objects::nonNull)
+        List<PublicOfferView> list = allViews.stream()
                 .filter(o -> specFilter == null || o.specialty().equalsIgnoreCase(specFilter))
                 .filter(o -> cityFilter == null || o.city().toLowerCase().contains(cityFilter))
                 .filter(o -> query == null
@@ -104,8 +110,36 @@ public class PublicCatalogService {
         return list;
     }
 
+    private List<PublicOfferView> loadAllEligibleOfferViewsCached() {
+        CacheEntry<List<PublicOfferView>> cached = allOffersCache;
+        if (cached != null && cached.isValid()) {
+            return cached.value();
+        }
+        List<PublicService> all = serviceRepository.findAllEligibleOffers();
+        // Batch-fetch all clinics in a single IN query (eliminates N+1 queries)
+        Set<Long> clinicIds = all.stream().map(PublicService::getClinicId).collect(Collectors.toSet());
+        Map<Long, PublicClinic> clinics = clinicIds.isEmpty()
+                ? Collections.emptyMap()
+                : clinicRepository.findAllById(clinicIds).stream()
+                        .collect(Collectors.toMap(PublicClinic::getId, Function.identity()));
+
+        List<PublicOfferView> views = all.stream()
+                .map(s -> {
+                    PublicClinic c = clinics.get(s.getClinicId());
+                    return c != null ? toOfferView(s, c) : null;
+                })
+                .filter(Objects::nonNull)
+                .toList();
+        allOffersCache = new CacheEntry<>(views, System.currentTimeMillis() + CACHE_TTL_MILLIS);
+        return views;
+    }
+
     @Transactional(readOnly = true)
     public PublicOfferView getOffer(String offerToken) {
+        CacheEntry<PublicOfferView> cached = offerCache.get(offerToken);
+        if (cached != null && cached.isValid()) {
+            return cached.value();
+        }
         long serviceId = idCipher.decodeOfferId(offerToken);
         PublicService s = serviceRepository.findById(serviceId)
                 .orElseThrow(() -> new BusinessException(HttpStatus.NOT_FOUND, "Offer not found"));
@@ -117,11 +151,18 @@ public class PublicCatalogService {
         if (!c.isEligibleForBookings()) {
             throw new BusinessException(HttpStatus.NOT_FOUND, "Clinic is not currently accepting bookings");
         }
-        return toOfferView(s, c);
+        PublicOfferView view = toOfferView(s, c);
+        if (offerCache.size() > MAX_CACHE_ENTRIES) offerCache.clear();
+        offerCache.put(offerToken, new CacheEntry<>(view, System.currentTimeMillis() + CACHE_TTL_MILLIS));
+        return view;
     }
 
     @Transactional(readOnly = true)
     public PublicClinicView getClinic(String clinicToken) {
+        CacheEntry<PublicClinicView> cached = clinicCache.get(clinicToken);
+        if (cached != null && cached.isValid()) {
+            return cached.value();
+        }
         long clinicId = idCipher.decodeClinicId(clinicToken);
         PublicClinic c = clinicRepository.findById(clinicId)
                 .orElseThrow(() -> new BusinessException(HttpStatus.NOT_FOUND, "Clinic not found"));
@@ -132,12 +173,15 @@ public class PublicCatalogService {
                 .stream()
                 .map(s -> toOfferView(s, c))
                 .toList();
-        return new PublicClinicView(
+        PublicClinicView view = new PublicClinicView(
                 idCipher.encodeClinicId(c.getId()), c.getName(), c.getSpecialty(), c.getCity(),
                 c.getAddress(), c.getLocationUrl(), resolveMediaUrl(c.getImageUrl()),
                 c.getPhone(), c.getAdditionalPhones(), c.getLicenseNumber(),
                 c.getVerifiedAt() != null, offers
         );
+        if (clinicCache.size() > MAX_CACHE_ENTRIES) clinicCache.clear();
+        clinicCache.put(clinicToken, new CacheEntry<>(view, System.currentTimeMillis() + CACHE_TTL_MILLIS));
+        return view;
     }
 
     private PublicOfferView toOfferView(PublicService s, PublicClinic c) {

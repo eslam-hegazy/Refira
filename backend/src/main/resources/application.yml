@@ -1,6 +1,16 @@
 server:
   port: ${PORT:8081}
   forward-headers-strategy: native
+  compression:
+    enabled: true
+    min-response-size: 1024
+    mime-types: application/json,text/html,text/plain,text/css,application/javascript
+  tomcat:
+    threads:
+      max: 100
+      min-spare: 10
+    accept-count: 200
+    connection-timeout: 15s
   error:
     include-stacktrace: never
     include-message: never

@@ -6,7 +6,12 @@ spring:
     password: ${DATABASE_PASSWORD}
     driver-class-name: com.mysql.cj.jdbc.Driver
     hikari:
-      maximum-pool-size: 10
+      maximum-pool-size: ${DB_POOL_SIZE:15}
+      minimum-idle: 3
+      connection-timeout: 10000
+      idle-timeout: 300000
+      max-lifetime: 1200000
+      keepalive-time: 180000
 
 refira:
   trust-proxy: ${TRUST_PROXY:true}

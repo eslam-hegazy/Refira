@@ -4,6 +4,17 @@ import tailwindcss from '@tailwindcss/vite';
 
 export default defineConfig({
   plugins: [react(), tailwindcss()],
+  build: {
+    rollupOptions: {
+      output: {
+        manualChunks: {
+          'vendor-react': ['react', 'react-dom', 'react-router-dom', 'axios'],
+          'vendor-charts': ['recharts'],
+          'vendor-qr': ['html5-qrcode'],
+        },
+      },
+    },
+  },
   server: {
     port: 5175,
     host: true,
