@@ -1,0 +1,81 @@
+name: Daily Off-Site Database Backup
+
+on:
+  schedule:
+    # Runs automatically every day at 01:00 UTC (03:00 AM Cairo time)
+    - cron: '0 1 * * *'
+  workflow_dispatch: # Allows triggering a manual backup anytime from GitHub Actions tab
+
+jobs:
+  backup:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Authenticate as Super Admin & Download Streaming ZIP Backup
+        env:
+          API_BASE_URL: ${{ secrets.BACKUP_API_BASE_URL }}
+          ADMIN_EMAIL: ${{ secrets.BACKUP_ADMIN_EMAIL }}
+          ADMIN_PASSWORD: ${{ secrets.BACKUP_ADMIN_PASSWORD }}
+        run: |
+          set -euo pipefail
+          BASE="${API_BASE_URL:-https://refira-production.up.railway.app}"
+          BASE="${BASE%/}"
+
+          if [ -z "${ADMIN_EMAIL:-}" ] || [ -z "${ADMIN_PASSWORD:-}" ]; then
+            echo "ERROR: Please set BACKUP_ADMIN_EMAIL and BACKUP_ADMIN_PASSWORD in GitHub Repo Secrets."
+            exit 1
+          fi
+
+          TOKEN=$(curl -fsS -X POST "${BASE}/api/v1/auth/login" \
+            -H "Content-Type: application/json" \
+            -d "{\"email\":\"${ADMIN_EMAIL}\",\"password\":\"${ADMIN_PASSWORD}\"}" \
+            | jq -r '.data.accessToken')
+
+          if [ -z "$TOKEN" ] || [ "$TOKEN" = "null" ]; then
+            echo "ERROR: Failed to obtain Super Admin JWT token."
+            exit 1
+          fi
+
+          STAMP=$(date -u +%Y%m%d-%H%M%S)
+          OUT_FILE="refira-backup-${STAMP}.zip"
+
+          curl -fsS -H "Authorization: Bearer ${TOKEN}" \
+            "${BASE}/api/v1/admin/backup/export" \
+            -o "${OUT_FILE}"
+
+          # Verify ZIP integrity before storing
+          unzip -t "${OUT_FILE}" > /dev/null
+          echo "Backup verified OK: ${OUT_FILE} ($(du -h "${OUT_FILE}" | cut -f1))"
+          echo "BACKUP_FILE=${OUT_FILE}" >> "$GITHUB_ENV"
+
+      - name: Optional AES-256 Encryption (if BACKUP_ENCRYPTION_KEY secret is set)
+        env:
+          ENC_KEY: ${{ secrets.BACKUP_ENCRYPTION_KEY }}
+        run: |
+          if [ -n "${ENC_KEY:-}" ]; then
+            openssl enc -aes-256-cbc -pbkdf2 -salt \
+              -in "${BACKUP_FILE}" \
+              -out "${BACKUP_FILE}.enc" \
+              -pass env:ENC_KEY
+            rm -f "${BACKUP_FILE}"
+            echo "BACKUP_FILE=${BACKUP_FILE}.enc" >> "$GITHUB_ENV"
+            echo "Encrypted backup with AES-256-CBC."
+          fi
+
+      - name: Upload Off-Site Backup to GitHub Artifacts (90-day retention, outside Railway)
+        uses: actions/upload-artifact@v4
+        with:
+          name: ${{ env.BACKUP_FILE }}
+          path: ${{ env.BACKUP_FILE }}
+          retention-days: 90
+
+      - name: Optional Send Backup to Private Telegram Bot (if configured)
+        if: ${{ secrets.TELEGRAM_BOT_TOKEN != '' && secrets.TELEGRAM_CHAT_ID != '' }}
+        env:
+          TG_TOKEN: ${{ secrets.TELEGRAM_BOT_TOKEN }}
+          TG_CHAT: ${{ secrets.TELEGRAM_CHAT_ID }}
+        run: |
+          curl -fsS -X POST "https://api.telegram.org/bot${TG_TOKEN}/sendDocument" \
+            -F "chat_id=${TG_CHAT}" \
+            -F "caption=Refira Automated Daily DB Backup (${BACKUP_FILE})" \
+            -F "document=@${BACKUP_FILE}" > /dev/null
+          echo "Backup sent to Telegram successfully."
