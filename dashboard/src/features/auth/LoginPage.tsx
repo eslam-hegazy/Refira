@@ -3,6 +3,7 @@ import { Link, useNavigate } from 'react-router-dom';
 import { Globe, Lock, Mail, MessageCircle, ShieldCheck } from 'lucide-react';
 import { RefiraLogo } from '../../components/common/RefiraLogo';
 import { LoadingButton } from '../../components/ui/Spinner';
+import { PasswordInput } from '../../components/ui/PasswordInput';
 import { getHomeRouteForRole, useAuth } from '../../app/providers/AuthContext';
 import { useLanguage } from '../../app/providers/LanguageContext';
 import { buildSupportWhatsappUrl, usePublicPlatformConfig } from '../../lib/utils/supportWhatsapp';
@@ -127,17 +128,14 @@ export function LoginPage() {
                     <span>{lang === 'ar' ? 'نسيت كلمة المرور؟ تواصل مع الدعم' : 'Forgot password? Contact Support'}</span>
                   </a>
                 </div>
-                <div className="relative">
-                  <Lock className="w-4 h-4 text-slate-400 absolute top-1/2 -translate-y-1/2 start-3.5" />
-                  <input
-                    type="password"
-                    required
-                    value={password}
-                    onChange={(e) => setPassword(e.target.value)}
-                    placeholder="••••••••"
-                    className="w-full ps-10 pe-4 py-3 rounded-xl border border-slate-300 focus:border-[#0F4C5C] focus:ring-2 focus:ring-[#0F4C5C]/15 focus:outline-none"
-                  />
-                </div>
+                <PasswordInput
+                  icon={<Lock className="w-4 h-4" />}
+                  required
+                  value={password}
+                  onChange={(e) => setPassword(e.target.value)}
+                  placeholder="••••••••"
+                  className="w-full py-3 rounded-xl border border-slate-300 focus:border-[#0F4C5C] focus:ring-2 focus:ring-[#0F4C5C]/15 focus:outline-none"
+                />
               </div>
 
               {error && (

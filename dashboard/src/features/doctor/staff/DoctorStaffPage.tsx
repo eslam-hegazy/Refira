@@ -4,6 +4,7 @@ import { StatusBadge } from '../../../components/ui/StatusBadge';
 import { Pagination, paginateSlice } from '../../../components/ui/Pagination';
 import { Skeleton, SkeletonGroup } from '../../../components/ui/Skeleton';
 import { LoadingButton } from '../../../components/ui/Spinner';
+import { PasswordInput } from '../../../components/ui/PasswordInput';
 import { useLanguage } from '../../../app/providers/LanguageContext';
 import { api, extractErrorMessage } from '../../../services/api/client';
 import type { ApiResponse, StaffMember } from '../../../services/api/types';
@@ -90,7 +91,7 @@ export function DoctorStaffPage() {
         <div className="grid sm:grid-cols-2 lg:grid-cols-4 gap-3">
           <input required value={fullName} onChange={(e) => setFullName(e.target.value)} placeholder={lang === 'ar' ? 'الاسم الكامل' : 'Full Name'} className="px-3.5 py-2.5 rounded-xl border border-slate-300" />
           <input type="email" required value={email} onChange={(e) => setEmail(e.target.value)} placeholder="email@clinic.com" className="px-3.5 py-2.5 rounded-xl border border-slate-300" />
-          <input type="password" required minLength={8} value={password} onChange={(e) => setPassword(e.target.value)} placeholder={lang === 'ar' ? 'كلمة مرور مؤقتة' : 'Temp Password'} className="px-3.5 py-2.5 rounded-xl border border-slate-300" />
+          <PasswordInput required minLength={8} value={password} onChange={(e) => setPassword(e.target.value)} placeholder={lang === 'ar' ? 'كلمة مرور مؤقتة' : 'Temp Password'} className="w-full ps-3.5 py-2.5 rounded-xl border border-slate-300" />
           <input type="tel" value={whatsappPhone} onChange={(e) => setWhatsappPhone(e.target.value)} placeholder="01xxxxxxxxx" className="px-3.5 py-2.5 rounded-xl border border-slate-300" />
         </div>
         {error && <p className="text-xs font-bold text-rose-600">{error}</p>}

@@ -3,6 +3,7 @@ import { NavLink, useNavigate } from 'react-router-dom';
 import { Globe, KeyRound, LogOut, Menu, X } from 'lucide-react';
 import { RefiraLogo } from '../common/RefiraLogo';
 import { LoadingButton, Spinner } from '../ui/Spinner';
+import { PasswordInput } from '../ui/PasswordInput';
 import { useAuth } from '../../app/providers/AuthContext';
 import { useLanguage } from '../../app/providers/LanguageContext';
 import { tRole } from '../../lib/i18n/labels';
@@ -206,25 +207,23 @@ export function DashboardShell({ navItems, children }: DashboardShellProps) {
                 <label className="block text-xs font-bold text-slate-700 mb-1">
                   {lang === 'ar' ? 'كلمة المرور الحالية' : 'Current Password'}
                 </label>
-                <input
-                  type="password"
+                <PasswordInput
                   required
                   value={currentPassword}
                   onChange={(e) => setCurrentPassword(e.target.value)}
-                  className="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 focus:border-[#0F4C5C] focus:outline-none"
+                  className="w-full ps-3.5 py-2.5 rounded-xl border border-slate-300 focus:border-[#0F4C5C] focus:outline-none"
                 />
               </div>
               <div>
                 <label className="block text-xs font-bold text-slate-700 mb-1">
                   {lang === 'ar' ? 'كلمة المرور الجديدة (8 أحرف على الأقل)' : 'New Password (min 8 chars)'}
                 </label>
-                <input
-                  type="password"
+                <PasswordInput
                   required
                   minLength={8}
                   value={newPassword}
                   onChange={(e) => setNewPassword(e.target.value)}
-                  className="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 focus:border-[#0F4C5C] focus:outline-none"
+                  className="w-full ps-3.5 py-2.5 rounded-xl border border-slate-300 focus:border-[#0F4C5C] focus:outline-none"
                 />
               </div>
               {pwMsg && (

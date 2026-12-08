@@ -4,6 +4,7 @@ import { AuthImage } from '../../../components/common/AuthImage';
 import { Pagination } from '../../../components/ui/Pagination';
 import { SkeletonList } from '../../../components/ui/Skeleton';
 import { LoadingButton } from '../../../components/ui/Spinner';
+import { PasswordInput } from '../../../components/ui/PasswordInput';
 import { StatusBadge } from '../../../components/ui/StatusBadge';
 import { useAuth } from '../../../app/providers/AuthContext';
 import { useLanguage } from '../../../app/providers/LanguageContext';
@@ -379,7 +380,7 @@ export function AdminApprovalsPage() {
             <div className="grid sm:grid-cols-2 lg:grid-cols-4 gap-3">
               <input required value={staffName} onChange={(e) => setStaffName(e.target.value)} placeholder={lang === 'ar' ? 'الاسم الكامل' : 'Full Name'} className="px-3.5 py-2.5 rounded-xl border border-slate-300" />
               <input type="email" required value={staffEmail} onChange={(e) => setStaffEmail(e.target.value)} placeholder="staff@refira.com" className="px-3.5 py-2.5 rounded-xl border border-slate-300" />
-              <input type="password" required minLength={8} value={staffPassword} onChange={(e) => setStaffPassword(e.target.value)} placeholder={lang === 'ar' ? 'كلمة مرور مؤقتة' : 'Temp Password'} className="px-3.5 py-2.5 rounded-xl border border-slate-300" />
+              <PasswordInput required minLength={8} value={staffPassword} onChange={(e) => setStaffPassword(e.target.value)} placeholder={lang === 'ar' ? 'كلمة مرور مؤقتة' : 'Temp Password'} className="w-full ps-3.5 py-2.5 rounded-xl border border-slate-300" />
               <select value={staffRole} onChange={(e) => setStaffRole(e.target.value as 'FINANCE_ADMIN' | 'SUPPORT_AGENT' | 'SUPER_ADMIN')} className="px-3.5 py-2.5 rounded-xl border border-slate-300 bg-white">
                 <option value="FINANCE_ADMIN">{tRole('FINANCE_ADMIN', lang)}</option>
                 <option value="SUPPORT_AGENT">{tRole('SUPPORT_AGENT', lang)}</option>
