@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react';
 import { UserPlus } from 'lucide-react';
 import { StatusBadge } from '../../../components/ui/StatusBadge';
+import { Pagination, paginateSlice } from '../../../components/ui/Pagination';
 import { Skeleton, SkeletonGroup } from '../../../components/ui/Skeleton';
 import { LoadingButton } from '../../../components/ui/Spinner';
 import { useLanguage } from '../../../app/providers/LanguageContext';
@@ -10,6 +11,7 @@ import type { ApiResponse, StaffMember } from '../../../services/api/types';
 export function DoctorStaffPage() {
   const { lang } = useLanguage();
   const [staff, setStaff] = useState<StaffMember[]>([]);
+  const [page, setPage] = useState(0);
   const [loading, setLoading] = useState(true);
   const [submitting, setSubmitting] = useState(false);
   const [togglingId, setTogglingId] = useState<number | null>(null);
@@ -65,6 +67,8 @@ export function DoctorStaffPage() {
     }
   };
 
+  const paginated = paginateSlice(staff, page, 10);
+
   return (
     <div className="space-y-6">
       <div>
@@ -116,8 +120,9 @@ export function DoctorStaffPage() {
           ))}
         </SkeletonGroup>
       ) : (
-        <div className="grid gap-3 rf-fade-in">
-          {staff.map((m) => (
+        <div className="space-y-3 rf-fade-in">
+          <div className="grid gap-3">
+            {paginated.slice.map((m) => (
             <div key={m.userId} className="bg-white rounded-2xl border border-slate-200 p-4 flex flex-wrap items-center justify-between gap-3">
               <div>
                 <div className="flex items-center gap-2">
@@ -136,6 +141,13 @@ export function DoctorStaffPage() {
               </LoadingButton>
             </div>
           ))}
+          </div>
+          <Pagination
+            page={paginated.page}
+            totalPages={paginated.totalPages}
+            totalElements={paginated.totalElements}
+            onPageChange={setPage}
+          />
         </div>
       )}
     </div>

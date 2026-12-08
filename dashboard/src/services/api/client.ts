@@ -53,6 +53,14 @@ export const api = axios.create({
 api.interceptors.request.use((config: InternalAxiosRequestConfig) => {
   trackStart();
   config.headers['Accept-Language'] = currentLang;
+  if (config.data instanceof FormData) {
+    // Let the browser set multipart/form-data with the exact boundary (overrides default application/json)
+    if (typeof config.headers.delete === 'function') {
+      config.headers.delete('Content-Type');
+    } else {
+      delete (config.headers as Record<string, unknown>)['Content-Type'];
+    }
+  }
   if (accessToken) {
     config.headers.Authorization = `Bearer ${accessToken}`;
   }

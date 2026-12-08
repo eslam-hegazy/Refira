@@ -5,6 +5,7 @@ import { StatCard } from '../../../components/ui/StatCard';
 import { StatusBadge } from '../../../components/ui/StatusBadge';
 import { SkeletonChart, SkeletonList, SkeletonStatGrid } from '../../../components/ui/Skeleton';
 import { LoadingButton } from '../../../components/ui/Spinner';
+import { Pagination, paginateSlice } from '../../../components/ui/Pagination';
 import { useLanguage } from '../../../app/providers/LanguageContext';
 import { tCurrency } from '../../../lib/i18n/labels';
 import { api } from '../../../services/api/client';
@@ -14,6 +15,7 @@ export function BloggerReferralsPage() {
   const { lang } = useLanguage();
   const cur = tCurrency(lang);
   const [links, setLinks] = useState<AffiliateLinkSummary[]>([]);
+  const [page, setPage] = useState(0);
   const [loadingLinks, setLoadingLinks] = useState(true);
   const [analytics, setAnalytics] = useState<BloggerAnalytics | null>(null);
   const [loadingAnalytics, setLoadingAnalytics] = useState(true);
@@ -58,6 +60,8 @@ export function BloggerReferralsPage() {
     setCopiedKey(key);
     setTimeout(() => setCopiedKey(null), 1500);
   };
+
+  const pagedLinks = paginateSlice(links, page, 10);
 
   return (
     <div className="space-y-6">
@@ -152,7 +156,7 @@ export function BloggerReferralsPage() {
         <SkeletonList rows={3} withAction />
       ) : (
       <div className="grid gap-3 rf-fade-in">
-        {links.map((l) => (
+        {pagedLinks.slice.map((l) => (
           <div key={l.id} className="bg-white rounded-2xl border border-slate-200 p-5 flex flex-col lg:flex-row lg:items-center justify-between gap-4">
             <div className="space-y-1.5">
               <h3 className="font-extrabold text-slate-900">
@@ -216,6 +220,15 @@ export function BloggerReferralsPage() {
           </div>
         )}
       </div>
+      )}
+
+      {!loadingLinks && (
+        <Pagination
+          page={pagedLinks.page}
+          totalPages={pagedLinks.totalPages}
+          totalElements={pagedLinks.totalElements}
+          onPageChange={setPage}
+        />
       )}
 
       {/* Link Details Modal */}

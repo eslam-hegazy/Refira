@@ -1,5 +1,6 @@
-import { useEffect, useState } from 'react';
+import { useCallback, useEffect, useState } from 'react';
 import { AlertTriangle, History, Settings2, ShieldAlert, X } from 'lucide-react';
+import { Pagination } from '../../../components/ui/Pagination';
 import { Skeleton, SkeletonGroup, SkeletonList } from '../../../components/ui/Skeleton';
 import { LoadingButton } from '../../../components/ui/Spinner';
 import { StatusBadge } from '../../../components/ui/StatusBadge';
@@ -13,6 +14,9 @@ export function AdminClinicsPage() {
   const { lang } = useLanguage();
   const cur = tCurrency(lang);
   const [clinics, setClinics] = useState<Clinic[]>([]);
+  const [page, setPage] = useState(0);
+  const [totalPages, setTotalPages] = useState(1);
+  const [totalElements, setTotalElements] = useState(0);
   const [loading, setLoading] = useState(true);
   const [alerts, setAlerts] = useState<ClinicRiskAlert[]>([]);
   const [togglingId, setTogglingId] = useState<number | null>(null);
@@ -36,19 +40,29 @@ export function AdminClinicsPage() {
 
   const [err, setErr] = useState('');
 
-  const load = (showSkeleton = false) => {
-    if (showSkeleton) setLoading(true);
-    api
-      .get<ApiResponse<PageResponse<Clinic>>>('/api/v1/admin/clinics')
-      .then((r) => setClinics(r.data.data.content))
-      .catch(() => {})
-      .finally(() => setLoading(false));
-    api.get<ApiResponse<ClinicRiskAlert[]>>('/api/v1/admin/clinics/risk-alerts').then((r) => setAlerts(r.data.data)).catch(() => {});
-  };
+  const load = useCallback(
+    (showSkeleton = false) => {
+      if (showSkeleton) setLoading(true);
+      api
+        .get<ApiResponse<PageResponse<Clinic>>>('/api/v1/admin/clinics', {
+          params: { page, size: 10 },
+        })
+        .then((r) => {
+          const data = r.data.data;
+          setClinics(data.content);
+          setTotalPages(data.totalPages);
+          setTotalElements(data.totalElements);
+        })
+        .catch(() => {})
+        .finally(() => setLoading(false));
+      api.get<ApiResponse<ClinicRiskAlert[]>>('/api/v1/admin/clinics/risk-alerts').then((r) => setAlerts(r.data.data)).catch(() => {});
+    },
+    [page]
+  );
 
   useEffect(() => {
     load(true);
-  }, []);
+  }, [load]);
 
   const [runSubmitStrike, submittingStrike] = useAction(async () => {
     if (!strikeClinic) return;
@@ -155,8 +169,9 @@ export function AdminClinicsPage() {
       {loading ? (
         <SkeletonList rows={4} withAction />
       ) : (
-        <div className="grid gap-3 rf-fade-in">
-          {clinics.map((c) => (
+        <div className="space-y-4 rf-fade-in">
+          <div className="grid gap-3">
+            {clinics.map((c) => (
             <div key={c.id} className="bg-white rounded-2xl border border-slate-200 p-5 flex flex-wrap items-center justify-between gap-4">
               <div className="space-y-1">
                 <div className="flex items-center gap-2 flex-wrap">
@@ -222,11 +237,19 @@ export function AdminClinicsPage() {
               </div>
             </div>
           ))}
-          {clinics.length === 0 && (
-            <div className="bg-white rounded-2xl border border-slate-200 p-10 text-center text-sm text-slate-500">
-              {lang === 'ar' ? 'لا توجد عيادات مسجلة حالياً' : 'No clinics found'}
-            </div>
-          )}
+            {clinics.length === 0 && (
+              <div className="bg-white rounded-2xl border border-slate-200 p-10 text-center text-sm text-slate-500">
+                {lang === 'ar' ? 'لا توجد عيادات مسجلة حالياً' : 'No clinics found'}
+              </div>
+            )}
+          </div>
+          <Pagination
+            page={page}
+            totalPages={totalPages}
+            totalElements={totalElements}
+            onPageChange={setPage}
+            loading={loading}
+          />
         </div>
       )}
 

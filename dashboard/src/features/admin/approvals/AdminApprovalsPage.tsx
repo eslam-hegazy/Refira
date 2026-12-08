@@ -1,6 +1,7 @@
-import { useEffect, useState } from 'react';
+import { useCallback, useEffect, useState } from 'react';
 import { ExternalLink, FileCheck2, Users } from 'lucide-react';
 import { AuthImage } from '../../../components/common/AuthImage';
+import { Pagination } from '../../../components/ui/Pagination';
 import { SkeletonList } from '../../../components/ui/Skeleton';
 import { LoadingButton } from '../../../components/ui/Spinner';
 import { StatusBadge } from '../../../components/ui/StatusBadge';
@@ -16,7 +17,13 @@ export function AdminApprovalsPage() {
   const { lang } = useLanguage();
   const cur = tCurrency(lang);
   const [pendingUsers, setPendingUsers] = useState<UserProfile[]>([]);
+  const [usersPage, setUsersPage] = useState(0);
+  const [usersTotalPages, setUsersTotalPages] = useState(1);
+  const [usersTotalElements, setUsersTotalElements] = useState(0);
   const [pendingServices, setPendingServices] = useState<ClinicServiceItem[]>([]);
+  const [servicesPage, setServicesPage] = useState(0);
+  const [servicesTotalPages, setServicesTotalPages] = useState(1);
+  const [servicesTotalElements, setServicesTotalElements] = useState(0);
   const [loadingUsers, setLoadingUsers] = useState(true);
   const [loadingServices, setLoadingServices] = useState(true);
   const [busyService, setBusyService] = useState<{ id: number; decision: 'APPROVED' | 'REJECTED' } | null>(null);
@@ -28,33 +35,62 @@ export function AdminApprovalsPage() {
   const [staffRole, setStaffRole] = useState<'FINANCE_ADMIN' | 'SUPPORT_AGENT' | 'SUPER_ADMIN'>('FINANCE_ADMIN');
   const [staffMsg, setStaffMsg] = useState('');
 
-  const load = (showSkeleton = false) => {
-    if (showSkeleton) {
-      setLoadingUsers(true);
-      setLoadingServices(true);
-    }
-    api
-      .get<ApiResponse<PageResponse<UserProfile>>>('/api/v1/admin/users?status=PENDING_APPROVAL')
-      .then((r) => setPendingUsers(r.data.data.content))
-      .catch(() => {})
-      .finally(() => setLoadingUsers(false));
-    api
-      .get<ApiResponse<PageResponse<ClinicServiceItem>>>('/api/v1/admin/services?approvalStatus=PENDING_REVIEW')
-      .then((r) => setPendingServices(r.data.data.content))
-      .catch(() => {})
-      .finally(() => setLoadingServices(false));
-  };
+  const loadUsers = useCallback(
+    (showSkeleton = false) => {
+      if (showSkeleton) setLoadingUsers(true);
+      api
+        .get<ApiResponse<PageResponse<UserProfile>>>('/api/v1/admin/users', {
+          params: { status: 'PENDING_APPROVAL', page: usersPage, size: 10 },
+        })
+        .then((r) => {
+          const data = r.data.data;
+          setPendingUsers(data.content);
+          setUsersTotalPages(data.totalPages);
+          setUsersTotalElements(data.totalElements);
+        })
+        .catch(() => {})
+        .finally(() => setLoadingUsers(false));
+    },
+    [usersPage]
+  );
+
+  const loadServices = useCallback(
+    (showSkeleton = false) => {
+      if (showSkeleton) setLoadingServices(true);
+      api
+        .get<ApiResponse<PageResponse<ClinicServiceItem>>>('/api/v1/admin/services', {
+          params: { approvalStatus: 'PENDING_REVIEW', page: servicesPage, size: 10 },
+        })
+        .then((r) => {
+          const data = r.data.data;
+          setPendingServices(data.content);
+          setServicesTotalPages(data.totalPages);
+          setServicesTotalElements(data.totalElements);
+        })
+        .catch(() => {})
+        .finally(() => setLoadingServices(false));
+    },
+    [servicesPage]
+  );
 
   useEffect(() => {
-    load(true);
-  }, []);
+    loadUsers(true);
+  }, [loadUsers]);
+
+  useEffect(() => {
+    loadServices(true);
+  }, [loadServices]);
 
   const decideUser = async (id: number, status: 'ACTIVE' | 'SUSPENDED') => {
     if (busyUser?.id === id) return;
     setBusyUser({ id, status });
     try {
       await api.patch(`/api/v1/admin/users/${id}/status`, { status });
-      load(false);
+      if (pendingUsers.length === 1 && usersPage > 0) {
+        setUsersPage((p) => Math.max(0, p - 1));
+      } else {
+        loadUsers(false);
+      }
     } finally {
       setBusyUser(null);
     }
@@ -68,7 +104,11 @@ export function AdminApprovalsPage() {
         decision,
         rejectionReason: decision === 'REJECTED' ? 'Rejected by admin review' : undefined,
       });
-      load(false);
+      if (pendingServices.length === 1 && servicesPage > 0) {
+        setServicesPage((p) => Math.max(0, p - 1));
+      } else {
+        loadServices(false);
+      }
     } finally {
       setBusyService(null);
     }
@@ -121,12 +161,13 @@ export function AdminApprovalsPage() {
       <section className="space-y-3">
         <h2 className="text-lg font-extrabold text-slate-900">
           {lang === 'ar' ? 'عروض وسيرفس بانتظار الاعتماد' : 'Pending Services'}
-          {!loadingServices ? ` (${pendingServices.length})` : ''}
+          {!loadingServices ? ` (${servicesTotalElements})` : ''}
         </h2>
         {loadingServices ? (
           <SkeletonList rows={3} withAction />
         ) : (
-          <div className="grid gap-3 rf-fade-in">
+          <div className="space-y-4 rf-fade-in">
+            <div className="grid gap-3">
             {pendingServices.map((s) => (
               <div key={s.id} className="bg-white rounded-2xl border border-slate-200 p-4 flex flex-wrap items-center justify-between gap-4">
                 <div>
@@ -162,11 +203,19 @@ export function AdminApprovalsPage() {
                 </div>
               </div>
             ))}
-            {pendingServices.length === 0 && (
-              <p className="text-sm text-slate-500 bg-white rounded-2xl border border-slate-200 p-6 text-center">
-                {lang === 'ar' ? 'لا توجد عروض معلقة' : 'No pending services'}
-              </p>
-            )}
+              {pendingServices.length === 0 && (
+                <p className="text-sm text-slate-500 bg-white rounded-2xl border border-slate-200 p-6 text-center">
+                  {lang === 'ar' ? 'لا توجد عروض معلقة' : 'No pending services'}
+                </p>
+              )}
+            </div>
+            <Pagination
+              page={servicesPage}
+              totalPages={servicesTotalPages}
+              totalElements={servicesTotalElements}
+              onPageChange={setServicesPage}
+              loading={loadingServices}
+            />
           </div>
         )}
       </section>
@@ -175,12 +224,13 @@ export function AdminApprovalsPage() {
       <section className="space-y-3">
         <h2 className="text-lg font-extrabold text-slate-900">
           {lang === 'ar' ? 'حسابات مسجلة بانتظار التفعيل' : 'Pending Accounts'}
-          {!loadingUsers ? ` (${pendingUsers.length})` : ''}
+          {!loadingUsers ? ` (${usersTotalElements})` : ''}
         </h2>
         {loadingUsers ? (
           <SkeletonList rows={3} withAction />
         ) : (
-          <div className="grid gap-3 rf-fade-in">
+          <div className="space-y-4 rf-fade-in">
+            <div className="grid gap-3">
             {pendingUsers.map((u) => {
               let socials: { platform: string; url: string; followers: number }[] = [];
               if (u.socialAccounts) {
@@ -302,11 +352,19 @@ export function AdminApprovalsPage() {
                 </div>
               );
             })}
-            {pendingUsers.length === 0 && (
-              <p className="text-sm text-slate-500 bg-white rounded-2xl border border-slate-200 p-6 text-center">
-                {lang === 'ar' ? 'لا توجد حسابات معلقة' : 'No pending accounts'}
-              </p>
-            )}
+              {pendingUsers.length === 0 && (
+                <p className="text-sm text-slate-500 bg-white rounded-2xl border border-slate-200 p-6 text-center">
+                  {lang === 'ar' ? 'لا توجد حسابات معلقة' : 'No pending accounts'}
+                </p>
+              )}
+            </div>
+            <Pagination
+              page={usersPage}
+              totalPages={usersTotalPages}
+              totalElements={usersTotalElements}
+              onPageChange={setUsersPage}
+              loading={loadingUsers}
+            />
           </div>
         )}
       </section>

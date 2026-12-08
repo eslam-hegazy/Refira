@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { Building2, CheckCircle2, Eye, Image as ImageIcon, Phone, Upload, User, X, XCircle } from 'lucide-react';
 import { AuthImage } from '../../../components/common/AuthImage';
+import { Pagination } from '../../../components/ui/Pagination';
 import { SkeletonList } from '../../../components/ui/Skeleton';
 import { LoadingButton, Spinner } from '../../../components/ui/Spinner';
 import { StatusBadge } from '../../../components/ui/StatusBadge';
@@ -15,10 +16,17 @@ export function AdminFinancePage() {
   const cur = tCurrency(lang);
   const [statusFilter, setStatusFilter] = useState<'PENDING' | 'APPROVED' | 'REJECTED' | ''>('PENDING');
   const [settlements, setSettlements] = useState<ClinicSettlement[]>([]);
+  const [settlementsPage, setSettlementsPage] = useState(0);
+  const [settlementsTotalPages, setSettlementsTotalPages] = useState(1);
+  const [settlementsTotalElements, setSettlementsTotalElements] = useState(0);
   const [payouts, setPayouts] = useState<PayoutRequest[]>([]);
+  const [payoutsPage, setPayoutsPage] = useState(0);
+  const [payoutsTotalPages, setPayoutsTotalPages] = useState(1);
+  const [payoutsTotalElements, setPayoutsTotalElements] = useState(0);
   const [loadingSettlements, setLoadingSettlements] = useState(true);
   const [loadingPayouts, setLoadingPayouts] = useState(true);
-  const reqSeqRef = useRef(0);
+  const settlementsSeqRef = useRef(0);
+  const payoutsSeqRef = useRef(0);
 
   // Detail & Review Modals
   const [activeSettlement, setActiveSettlement] = useState<ClinicSettlement | null>(null);
@@ -33,34 +41,63 @@ export function AdminFinancePage() {
   const [actionErr, setActionErr] = useState('');
   const [submittingAction, setSubmittingAction] = useState<'approve' | 'reject' | null>(null);
 
-  const load = useCallback(() => {
-    const seq = ++reqSeqRef.current;
-    const params = statusFilter ? { status: statusFilter } : {};
+  const loadSettlements = useCallback(() => {
+    const seq = ++settlementsSeqRef.current;
     setLoadingSettlements(true);
+    api
+      .get<ApiResponse<PageResponse<ClinicSettlement>>>('/api/v1/admin/settlements', {
+        params: {
+          ...(statusFilter ? { status: statusFilter } : {}),
+          page: settlementsPage,
+          size: 10,
+        },
+      })
+      .then((r) => {
+        if (settlementsSeqRef.current === seq) {
+          const data = r.data.data;
+          setSettlements(data.content);
+          setSettlementsTotalPages(data.totalPages);
+          setSettlementsTotalElements(data.totalElements);
+        }
+      })
+      .catch(() => {})
+      .finally(() => {
+        if (settlementsSeqRef.current === seq) setLoadingSettlements(false);
+      });
+  }, [statusFilter, settlementsPage]);
+
+  const loadPayouts = useCallback(() => {
+    const seq = ++payoutsSeqRef.current;
     setLoadingPayouts(true);
     api
-      .get<ApiResponse<PageResponse<ClinicSettlement>>>('/api/v1/admin/settlements', { params })
+      .get<ApiResponse<PageResponse<PayoutRequest>>>('/api/v1/admin/payouts', {
+        params: {
+          ...(statusFilter ? { status: statusFilter } : {}),
+          page: payoutsPage,
+          size: 10,
+        },
+      })
       .then((r) => {
-        if (reqSeqRef.current === seq) setSettlements(r.data.data.content);
+        if (payoutsSeqRef.current === seq) {
+          const data = r.data.data;
+          setPayouts(data.content);
+          setPayoutsTotalPages(data.totalPages);
+          setPayoutsTotalElements(data.totalElements);
+        }
       })
       .catch(() => {})
       .finally(() => {
-        if (reqSeqRef.current === seq) setLoadingSettlements(false);
+        if (payoutsSeqRef.current === seq) setLoadingPayouts(false);
       });
-    api
-      .get<ApiResponse<PageResponse<PayoutRequest>>>('/api/v1/admin/payouts', { params })
-      .then((r) => {
-        if (reqSeqRef.current === seq) setPayouts(r.data.data.content);
-      })
-      .catch(() => {})
-      .finally(() => {
-        if (reqSeqRef.current === seq) setLoadingPayouts(false);
-      });
-  }, [statusFilter]);
+  }, [statusFilter, payoutsPage]);
 
   useEffect(() => {
-    load();
-  }, [load]);
+    loadSettlements();
+  }, [loadSettlements]);
+
+  useEffect(() => {
+    loadPayouts();
+  }, [loadPayouts]);
 
   const openSettlement = (s: ClinicSettlement) => {
     setActiveSettlement(s);
@@ -90,7 +127,11 @@ export function AdminFinancePage() {
         adminNote: settlementNote.trim() || undefined,
       });
       setActiveSettlement(null);
-      load();
+      if (settlements.length === 1 && settlementsPage > 0) {
+        setSettlementsPage((p) => Math.max(0, p - 1));
+      } else {
+        loadSettlements();
+      }
     } catch (err) {
       setActionErr(extractErrorMessage(err));
     } finally {
@@ -135,7 +176,11 @@ export function AdminFinancePage() {
         adminNote: payoutNote.trim() || undefined,
       });
       setActivePayout(null);
-      load();
+      if (payouts.length === 1 && payoutsPage > 0) {
+        setPayoutsPage((p) => Math.max(0, p - 1));
+      } else {
+        loadPayouts();
+      }
     } catch (err) {
       setActionErr(extractErrorMessage(err));
     } finally {
@@ -161,7 +206,11 @@ export function AdminFinancePage() {
             <button
               key={st}
               type="button"
-              onClick={() => setStatusFilter(st)}
+              onClick={() => {
+                setStatusFilter(st);
+                setSettlementsPage(0);
+                setPayoutsPage(0);
+              }}
               className={`px-3 py-1.5 rounded-lg text-xs font-bold ${
                 statusFilter === st ? 'bg-[#0F4C5C] text-white' : 'text-slate-600 hover:bg-slate-100'
               }`}
@@ -176,13 +225,14 @@ export function AdminFinancePage() {
       <section className="space-y-3">
         <h2 className="text-lg font-extrabold text-slate-900">
           {lang === 'ar'
-            ? `تسويات وشحن العيادات${loadingSettlements ? '' : ` (${settlements.length})`}`
-            : `Clinic Settlements${loadingSettlements ? '' : ` (${settlements.length})`}`}
+            ? `تسويات وشحن العيادات${loadingSettlements ? '' : ` (${settlementsTotalElements})`}`
+            : `Clinic Settlements${loadingSettlements ? '' : ` (${settlementsTotalElements})`}`}
         </h2>
         {loadingSettlements ? (
           <SkeletonList rows={3} withAction />
         ) : (
-          <div className="grid gap-3 rf-fade-in">
+          <div className="space-y-4 rf-fade-in">
+            <div className="grid gap-3">
             {settlements.map((s) => (
               <div
                 key={s.id}
@@ -234,11 +284,19 @@ export function AdminFinancePage() {
                 </div>
               </div>
             ))}
-            {settlements.length === 0 && (
-              <p className="text-sm text-slate-500 bg-white rounded-2xl border border-slate-200 p-6 text-center">
-                {lang === 'ar' ? 'لا توجد تسويات في هذه الحالة' : 'No settlements found'}
-              </p>
-            )}
+              {settlements.length === 0 && (
+                <p className="text-sm text-slate-500 bg-white rounded-2xl border border-slate-200 p-6 text-center">
+                  {lang === 'ar' ? 'لا توجد تسويات في هذه الحالة' : 'No settlements found'}
+                </p>
+              )}
+            </div>
+            <Pagination
+              page={settlementsPage}
+              totalPages={settlementsTotalPages}
+              totalElements={settlementsTotalElements}
+              onPageChange={setSettlementsPage}
+              loading={loadingSettlements}
+            />
           </div>
         )}
       </section>
@@ -247,13 +305,14 @@ export function AdminFinancePage() {
       <section className="space-y-3">
         <h2 className="text-lg font-extrabold text-slate-900">
           {lang === 'ar'
-            ? `طلبات سحب البلوجرز${loadingPayouts ? '' : ` (${payouts.length})`}`
-            : `Blogger Payouts${loadingPayouts ? '' : ` (${payouts.length})`}`}
+            ? `طلبات سحب البلوجرز${loadingPayouts ? '' : ` (${payoutsTotalElements})`}`
+            : `Blogger Payouts${loadingPayouts ? '' : ` (${payoutsTotalElements})`}`}
         </h2>
         {loadingPayouts ? (
           <SkeletonList rows={3} withAction />
         ) : (
-          <div className="grid gap-3 rf-fade-in">
+          <div className="space-y-4 rf-fade-in">
+            <div className="grid gap-3">
             {payouts.map((p) => (
               <div
                 key={p.id}
@@ -303,11 +362,19 @@ export function AdminFinancePage() {
                 </div>
               </div>
             ))}
-            {payouts.length === 0 && (
-              <p className="text-sm text-slate-500 bg-white rounded-2xl border border-slate-200 p-6 text-center">
-                {lang === 'ar' ? 'لا توجد طلبات سحب في هذه الحالة' : 'No payouts found'}
-              </p>
-            )}
+              {payouts.length === 0 && (
+                <p className="text-sm text-slate-500 bg-white rounded-2xl border border-slate-200 p-6 text-center">
+                  {lang === 'ar' ? 'لا توجد طلبات سحب في هذه الحالة' : 'No payouts found'}
+                </p>
+              )}
+            </div>
+            <Pagination
+              page={payoutsPage}
+              totalPages={payoutsTotalPages}
+              totalElements={payoutsTotalElements}
+              onPageChange={setPayoutsPage}
+              loading={loadingPayouts}
+            />
           </div>
         )}
       </section>

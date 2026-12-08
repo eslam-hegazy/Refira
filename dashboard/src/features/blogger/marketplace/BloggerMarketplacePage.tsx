@@ -16,6 +16,7 @@ import {
 import { useLanguage } from '../../../app/providers/LanguageContext';
 import { SkeletonTileGrid } from '../../../components/ui/Skeleton';
 import { LoadingButton, Spinner } from '../../../components/ui/Spinner';
+import { Pagination } from '../../../components/ui/Pagination';
 import { parseDoctors, parseSlots, tCurrency, tDay, tSpecialty } from '../../../lib/i18n/labels';
 import { api, extractErrorMessage } from '../../../services/api/client';
 import type {
@@ -30,6 +31,9 @@ export function BloggerMarketplacePage() {
   const { lang } = useLanguage();
   const cur = tCurrency(lang);
   const [offers, setOffers] = useState<MarketplaceOffer[]>([]);
+  const [page, setPage] = useState(0);
+  const [totalPages, setTotalPages] = useState(1);
+  const [totalElements, setTotalElements] = useState(0);
   const [loading, setLoading] = useState(true);
   const [generatingId, setGeneratingId] = useState<number | null>(null);
   const [loadingClinicId, setLoadingClinicId] = useState<number | null>(null);
@@ -41,11 +45,17 @@ export function BloggerMarketplacePage() {
   useEffect(() => {
     setLoading(true);
     api
-      .get<ApiResponse<PageResponse<MarketplaceOffer>>>('/api/v1/blogger/marketplace')
-      .then((r) => setOffers(r.data.data.content))
+      .get<ApiResponse<PageResponse<MarketplaceOffer>>>('/api/v1/blogger/marketplace', {
+        params: { page, size: 9 },
+      })
+      .then((r) => {
+        setOffers(r.data.data.content);
+        setTotalPages(r.data.data.totalPages);
+        setTotalElements(r.data.data.totalElements);
+      })
       .catch((err) => setError(extractErrorMessage(err)))
       .finally(() => setLoading(false));
-  }, []);
+  }, [page]);
 
   const generateLink = async (serviceId: number) => {
     if (generatingId !== null) return;
@@ -226,6 +236,14 @@ export function BloggerMarketplacePage() {
         )}
       </div>
       )}
+
+      <Pagination
+        page={page}
+        totalPages={totalPages}
+        totalElements={totalElements}
+        onPageChange={setPage}
+        loading={loading}
+      />
 
       {/* Clinic Profile Modal */}
       {clinicProfile && (

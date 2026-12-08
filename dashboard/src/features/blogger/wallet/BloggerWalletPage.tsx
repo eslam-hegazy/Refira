@@ -4,6 +4,7 @@ import { StatCard } from '../../../components/ui/StatCard';
 import { StatusBadge } from '../../../components/ui/StatusBadge';
 import { SkeletonList, SkeletonStatGrid } from '../../../components/ui/Skeleton';
 import { LoadingButton } from '../../../components/ui/Spinner';
+import { Pagination, paginateSlice } from '../../../components/ui/Pagination';
 import { SupportBanner } from '../../../components/common/SupportBanner';
 import { useAuth } from '../../../app/providers/AuthContext';
 import { useLanguage } from '../../../app/providers/LanguageContext';
@@ -20,8 +21,12 @@ export function BloggerWalletPage() {
   const [wallet, setWallet] = useState<Wallet | null>(null);
   const [loadingWallet, setLoadingWallet] = useState(true);
   const [payouts, setPayouts] = useState<PayoutRequest[]>([]);
+  const [payoutsPage, setPayoutsPage] = useState(0);
   const [loadingPayouts, setLoadingPayouts] = useState(true);
   const [ledger, setLedger] = useState<LedgerTransaction[]>([]);
+  const [ledgerPage, setLedgerPage] = useState(0);
+  const [ledgerTotalPages, setLedgerTotalPages] = useState(1);
+  const [ledgerTotalElements, setLedgerTotalElements] = useState(0);
   const [loadingLedger, setLoadingLedger] = useState(true);
   const [ledgerDir, setLedgerDir] = useState<'' | 'CREDIT' | 'DEBIT'>('');
   const [amount, setAmount] = useState('');
@@ -31,7 +36,7 @@ export function BloggerWalletPage() {
   const [msg, setMsg] = useState('');
   const [waUrl, setWaUrl] = useState('');
 
-  const load = () => {
+  const loadWalletAndPayouts = () => {
     api
       .get<ApiResponse<Wallet>>('/api/v1/blogger/wallet')
       .then((r) => setWallet(r.data.data))
@@ -42,14 +47,28 @@ export function BloggerWalletPage() {
       .then((r) => setPayouts(r.data.data))
       .catch(() => {})
       .finally(() => setLoadingPayouts(false));
+  };
+
+  const loadLedger = (pageToLoad: number) => {
+    setLoadingLedger(true);
     api
-      .get<ApiResponse<PageResponse<LedgerTransaction>>>('/api/v1/blogger/wallet/ledger')
-      .then((r) => setLedger(r.data.data.content))
+      .get<ApiResponse<PageResponse<LedgerTransaction>>>('/api/v1/blogger/wallet/ledger', {
+        params: { page: pageToLoad, size: 10 },
+      })
+      .then((r) => {
+        setLedger(r.data.data.content);
+        setLedgerTotalPages(r.data.data.totalPages);
+        setLedgerTotalElements(r.data.data.totalElements);
+      })
       .catch(() => {})
       .finally(() => setLoadingLedger(false));
   };
 
-  useEffect(load, []);
+  useEffect(loadWalletAndPayouts, []);
+
+  useEffect(() => {
+    loadLedger(ledgerPage);
+  }, [ledgerPage]);
 
   const requestPayout = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -75,13 +94,21 @@ export function BloggerWalletPage() {
           `مرحباً دعم ريفيرا، أنا البلوجر ${user?.fullName || ''}، قدمت طلب سحب أرباح بمبلغ ${sentAmt} ج.م عبر ${sentMethod} إلى الحساب ${sentDest}، ومنتظر التحويل والمراجعة.`
         )
       );
-      load();
+      setPayoutsPage(0);
+      loadWalletAndPayouts();
+      if (ledgerPage === 0) {
+        loadLedger(0);
+      } else {
+        setLedgerPage(0);
+      }
     } catch (err) {
       setMsg(extractErrorMessage(err));
     } finally {
       setSubmitting(false);
     }
   };
+
+  const pagedPayouts = paginateSlice(payouts, payoutsPage, 10);
 
   return (
     <div className="space-y-6">
@@ -157,7 +184,7 @@ export function BloggerWalletPage() {
           <SkeletonList rows={2} withAction={false} />
         ) : (
         <div className="grid gap-3 rf-fade-in">
-          {payouts.map((p) => (
+          {pagedPayouts.slice.map((p) => (
             <div key={p.id} className="bg-white rounded-2xl border border-slate-200 p-4 flex flex-wrap items-center justify-between gap-3">
               <div>
                 <p className="font-extrabold text-slate-900">{p.amount} {cur} ({tPaymentMethod(p.paymentMethod, lang)})</p>
@@ -170,6 +197,14 @@ export function BloggerWalletPage() {
             </div>
           ))}
         </div>
+        )}
+        {!loadingPayouts && (
+          <Pagination
+            page={pagedPayouts.page}
+            totalPages={pagedPayouts.totalPages}
+            totalElements={pagedPayouts.totalElements}
+            onPageChange={setPayoutsPage}
+          />
         )}
       </section>
 
@@ -189,7 +224,10 @@ export function BloggerWalletPage() {
               <button
                 key={val}
                 type="button"
-                onClick={() => setLedgerDir(val)}
+                onClick={() => {
+                  setLedgerDir(val);
+                  setLedgerPage(0);
+                }}
                 className={`px-3 py-1 rounded-lg font-bold ${
                   ledgerDir === val ? 'bg-[#0F4C5C] text-white' : 'text-slate-600 hover:bg-slate-100'
                 }`}
@@ -223,6 +261,13 @@ export function BloggerWalletPage() {
           )}
         </div>
         )}
+        <Pagination
+          page={ledgerPage}
+          totalPages={ledgerTotalPages}
+          totalElements={ledgerTotalElements}
+          onPageChange={setLedgerPage}
+          loading={loadingLedger}
+        />
       </section>
 
       {waUrl && (

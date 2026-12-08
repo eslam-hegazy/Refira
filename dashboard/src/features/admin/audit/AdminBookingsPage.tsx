@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react';
 import { History, X } from 'lucide-react';
+import { Pagination } from '../../../components/ui/Pagination';
 import { Skeleton, SkeletonGroup, SkeletonList } from '../../../components/ui/Skeleton';
 import { StatusBadge } from '../../../components/ui/StatusBadge';
 import { useLanguage } from '../../../app/providers/LanguageContext';
@@ -11,6 +12,9 @@ export function AdminBookingsPage() {
   const { lang } = useLanguage();
   const cur = tCurrency(lang);
   const [bookings, setBookings] = useState<BookingView[]>([]);
+  const [page, setPage] = useState(0);
+  const [totalPages, setTotalPages] = useState(1);
+  const [totalElements, setTotalElements] = useState(0);
   const [loading, setLoading] = useState(true);
   const [statusFilter, setStatusFilter] = useState('');
   const [auditBooking, setAuditBooking] = useState<BookingView | null>(null);
@@ -22,10 +26,19 @@ export function AdminBookingsPage() {
     setLoading(true);
     api
       .get<ApiResponse<PageResponse<BookingView>>>('/api/v1/admin/bookings', {
-        params: statusFilter ? { status: statusFilter } : {},
+        params: {
+          ...(statusFilter ? { status: statusFilter } : {}),
+          page,
+          size: 15,
+        },
       })
       .then((r) => {
-        if (active) setBookings(r.data.data.content);
+        if (active) {
+          const data = r.data.data;
+          setBookings(data.content);
+          setTotalPages(data.totalPages);
+          setTotalElements(data.totalElements);
+        }
       })
       .catch(() => {})
       .finally(() => {
@@ -34,7 +47,7 @@ export function AdminBookingsPage() {
     return () => {
       active = false;
     };
-  }, [statusFilter]);
+  }, [statusFilter, page]);
 
   const openAudit = async (b: BookingView) => {
     setAuditBooking(b);
@@ -66,7 +79,10 @@ export function AdminBookingsPage() {
           <button
             key={st}
             type="button"
-            onClick={() => setStatusFilter(st)}
+            onClick={() => {
+              setStatusFilter(st);
+              setPage(0);
+            }}
             className={`px-3.5 py-2 rounded-xl text-xs font-bold border ${
               statusFilter === st ? 'bg-[#0F4C5C] text-white border-[#0F4C5C]' : 'bg-white text-slate-700 border-slate-200'
             }`}
@@ -79,8 +95,9 @@ export function AdminBookingsPage() {
       {loading ? (
         <SkeletonList rows={5} withAction />
       ) : (
-        <div className="grid gap-3 rf-fade-in">
-          {bookings.map((b) => (
+        <div className="space-y-4 rf-fade-in">
+          <div className="grid gap-3">
+            {bookings.map((b) => (
             <div key={b.id} className="bg-white rounded-2xl border border-slate-200 p-4 flex flex-wrap items-center justify-between gap-4">
               <div className="space-y-1">
                 <div className="flex items-center gap-2 flex-wrap">
@@ -105,11 +122,19 @@ export function AdminBookingsPage() {
               </button>
             </div>
           ))}
-          {bookings.length === 0 && (
-            <p className="text-sm text-slate-500 bg-white rounded-2xl border border-slate-200 p-8 text-center">
-              {lang === 'ar' ? 'لا توجد حجوزات' : 'No bookings found'}
-            </p>
-          )}
+            {bookings.length === 0 && (
+              <p className="text-sm text-slate-500 bg-white rounded-2xl border border-slate-200 p-8 text-center">
+                {lang === 'ar' ? 'لا توجد حجوزات' : 'No bookings found'}
+              </p>
+            )}
+          </div>
+          <Pagination
+            page={page}
+            totalPages={totalPages}
+            totalElements={totalElements}
+            onPageChange={setPage}
+            loading={loading}
+          />
         </div>
       )}
 

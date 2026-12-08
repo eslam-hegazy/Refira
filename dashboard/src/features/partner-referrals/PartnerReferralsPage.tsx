@@ -4,6 +4,7 @@ import { StatusBadge } from '../../components/ui/StatusBadge';
 import { StatCard } from '../../components/ui/StatCard';
 import { Skeleton, SkeletonForm, SkeletonGroup, SkeletonList, SkeletonStatGrid } from '../../components/ui/Skeleton';
 import { LoadingButton } from '../../components/ui/Spinner';
+import { Pagination, paginateSlice } from '../../components/ui/Pagination';
 import { SupportBanner } from '../../components/common/SupportBanner';
 import { useAuth } from '../../app/providers/AuthContext';
 import { useLanguage } from '../../app/providers/LanguageContext';
@@ -40,6 +41,7 @@ export function PartnerReferralsPage() {
   const cur = tCurrency(lang);
 
   const [data, setData] = useState<PartnerReferralSummary | null>(null);
+  const [partnersPage, setPartnersPage] = useState(0);
   const [loading, setLoading] = useState(true);
   const [loadError, setLoadError] = useState('');
   const [copied, setCopied] = useState<'link' | 'code' | null>(null);
@@ -129,6 +131,8 @@ export function PartnerReferralsPage() {
       </div>
     );
   }
+
+  const pagedPartners = paginateSlice(data.invitedPartners, partnersPage, 10);
 
   const shareText = lang === 'ar'
     ? `انضم معايا لمنصة ريفيرا (Refira) للعيادات وصنّاع المحتوى عبر رابط الدعوة الخاص بي: ${data.inviteUrl}`
@@ -260,22 +264,32 @@ export function PartnerReferralsPage() {
             {lang === 'ar' ? 'لم يسجل أي شريك عبر رابطك بعد — شارك رابط الدعوة مع زملائك الدكاترة أو البلوجرز الآن!' : 'No invited partners yet — share your invite link with fellow doctors or creators!'}
           </p>
         ) : (
-          <div className="divide-y divide-slate-100">
-            {data.invitedPartners.map((p) => (
-              <div key={p.id} className="p-4 flex flex-wrap items-center justify-between gap-3">
-                <div>
-                  <p className="font-extrabold text-slate-900 text-sm">{p.fullName}</p>
-                  <p className="text-xs text-slate-500">
-                    {tRole(p.role, lang)} • {new Date(p.createdAt).toLocaleDateString(lang === 'ar' ? 'ar-EG' : 'en-US')}
-                  </p>
+          <>
+            <div className="divide-y divide-slate-100">
+              {pagedPartners.slice.map((p) => (
+                <div key={p.id} className="p-4 flex flex-wrap items-center justify-between gap-3">
+                  <div>
+                    <p className="font-extrabold text-slate-900 text-sm">{p.fullName}</p>
+                    <p className="text-xs text-slate-500">
+                      {tRole(p.role, lang)} • {new Date(p.createdAt).toLocaleDateString(lang === 'ar' ? 'ar-EG' : 'en-US')}
+                    </p>
+                  </div>
+                  <div className="flex items-center gap-3">
+                    <span className="text-sm font-black text-emerald-700">+{p.totalEarnedFromPartner} {cur}</span>
+                    <StatusBadge status={p.status} />
+                  </div>
                 </div>
-                <div className="flex items-center gap-3">
-                  <span className="text-sm font-black text-emerald-700">+{p.totalEarnedFromPartner} {cur}</span>
-                  <StatusBadge status={p.status} />
-                </div>
-              </div>
-            ))}
-          </div>
+              ))}
+            </div>
+            <div className="px-4 pb-3">
+              <Pagination
+                page={pagedPartners.page}
+                totalPages={pagedPartners.totalPages}
+                totalElements={pagedPartners.totalElements}
+                onPageChange={setPartnersPage}
+              />
+            </div>
+          </>
         )}
       </div>
 

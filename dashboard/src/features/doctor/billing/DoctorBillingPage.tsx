@@ -3,6 +3,7 @@ import { Eye, Image as ImageIcon, MessageCircle, Upload, X } from 'lucide-react'
 import { AuthImage } from '../../../components/common/AuthImage';
 import { SupportBanner } from '../../../components/common/SupportBanner';
 import { StatusBadge } from '../../../components/ui/StatusBadge';
+import { Pagination, paginateSlice } from '../../../components/ui/Pagination';
 import { Skeleton, SkeletonGroup } from '../../../components/ui/Skeleton';
 import { LoadingButton, Spinner } from '../../../components/ui/Spinner';
 import { useAuth } from '../../../app/providers/AuthContext';
@@ -29,6 +30,7 @@ export function DoctorBillingPage() {
   const [info, setInfo] = useState<Instructions | null>(null);
   const [loadingInfo, setLoadingInfo] = useState(true);
   const [list, setList] = useState<ClinicSettlement[]>([]);
+  const [page, setPage] = useState(0);
   const [loadingList, setLoadingList] = useState(true);
   const [selected, setSelected] = useState<ClinicSettlement | null>(null);
 
@@ -126,6 +128,8 @@ export function DoctorBillingPage() {
       setSubmitting(false);
     }
   };
+
+  const paginated = paginateSlice(list, page, 10);
 
   return (
     <div className="space-y-6">
@@ -284,8 +288,9 @@ export function DoctorBillingPage() {
           ))}
         </SkeletonGroup>
       ) : (
-        <div className="grid gap-3 rf-fade-in">
-          {list.map((s) => (
+        <div className="space-y-3 rf-fade-in">
+          <div className="grid gap-3">
+            {paginated.slice.map((s) => (
             <div
               key={s.id}
               onClick={() => setSelected(s)}
@@ -317,6 +322,13 @@ export function DoctorBillingPage() {
               </div>
             </div>
           ))}
+          </div>
+          <Pagination
+            page={paginated.page}
+            totalPages={paginated.totalPages}
+            totalElements={paginated.totalElements}
+            onPageChange={setPage}
+          />
         </div>
       )}
 

@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react';
 import { CalendarClock, Clock, Pencil, Plus, Stethoscope, Trash2, X } from 'lucide-react';
 import { StatusBadge } from '../../../components/ui/StatusBadge';
+import { Pagination, paginateSlice } from '../../../components/ui/Pagination';
 import { SkeletonList } from '../../../components/ui/Skeleton';
 import { LoadingButton } from '../../../components/ui/Spinner';
 import { SupportBanner } from '../../../components/common/SupportBanner';
@@ -21,6 +22,7 @@ export function DoctorServicesPage() {
   const { lang } = useLanguage();
   const cur = tCurrency(lang);
   const [services, setServices] = useState<ClinicServiceItem[]>([]);
+  const [page, setPage] = useState(0);
   const [loading, setLoading] = useState(true);
   const [submitting, setSubmitting] = useState(false);
   const [togglingId, setTogglingId] = useState<number | null>(null);
@@ -158,6 +160,8 @@ export function DoctorServicesPage() {
       setTogglingId(null);
     }
   };
+
+  const paginated = paginateSlice(services, page, 9);
 
   return (
     <div className="space-y-6">
@@ -316,8 +320,9 @@ export function DoctorServicesPage() {
       {loading ? (
         <SkeletonList rows={3} withAction />
       ) : (
-        <div className="grid gap-3 rf-fade-in">
-          {services.map((s) => {
+        <div className="space-y-3 rf-fade-in">
+          <div className="grid gap-3">
+            {paginated.slice.map((s) => {
             const sSlots = parseSlots(s.availableSlots);
             const sDocs = parseDoctors(s.performingDoctors);
             return (
@@ -372,6 +377,13 @@ export function DoctorServicesPage() {
               </div>
             );
           })}
+          </div>
+          <Pagination
+            page={paginated.page}
+            totalPages={paginated.totalPages}
+            totalElements={paginated.totalElements}
+            onPageChange={setPage}
+          />
         </div>
       )}
 

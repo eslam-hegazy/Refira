@@ -8,17 +8,26 @@ import {
   Clock,
   Coins,
   Megaphone,
+  Search,
   ShieldAlert,
   Stethoscope,
   TrendingUp,
   Wallet,
 } from 'lucide-react';
 import { StatCard } from '../../../components/ui/StatCard';
-import { SkeletonChart, SkeletonStatGrid } from '../../../components/ui/Skeleton';
+import { StatusBadge } from '../../../components/ui/StatusBadge';
+import { Pagination } from '../../../components/ui/Pagination';
+import { SkeletonChart, SkeletonStatGrid, SkeletonTable } from '../../../components/ui/Skeleton';
 import { useLanguage } from '../../../app/providers/LanguageContext';
-import { tCurrency } from '../../../lib/i18n/labels';
+import { tCity, tCurrency, tSpecialty } from '../../../lib/i18n/labels';
 import { api } from '../../../services/api/client';
-import type { AdminFinanceSummary, ApiResponse } from '../../../services/api/types';
+import type {
+  AdminFinanceSummary,
+  ApiResponse,
+  BloggerPerformanceRow,
+  DoctorPerformanceRow,
+  PageResponse,
+} from '../../../services/api/types';
 
 interface AdminOverview {
   totalDoctors: number;
@@ -41,6 +50,54 @@ export function AdminOverviewPage() {
   const [range, setRange] = useState<RangeKey>('month');
   const [fromDate, setFromDate] = useState('');
   const [toDate, setToDate] = useState('');
+
+  // Paginated Doctors & Bloggers Performance Directory
+  const [directoryTab, setDirectoryTab] = useState<'DOCTORS' | 'BLOGGERS'>('DOCTORS');
+  const [searchText, setSearchText] = useState('');
+  const [doctorsPage, setDoctorsPage] = useState(0);
+  const [doctorsData, setDoctorsData] = useState<PageResponse<DoctorPerformanceRow> | null>(null);
+  const [loadingDoctors, setLoadingDoctors] = useState(true);
+  const [bloggersPage, setBloggersPage] = useState(0);
+  const [bloggersData, setBloggersData] = useState<PageResponse<BloggerPerformanceRow> | null>(null);
+  const [loadingBloggers, setLoadingBloggers] = useState(true);
+
+  useEffect(() => {
+    let active = true;
+    setLoadingDoctors(true);
+    api
+      .get<ApiResponse<PageResponse<DoctorPerformanceRow>>>('/api/v1/admin/analytics/doctors', {
+        params: { page: doctorsPage, size: 10, q: searchText.trim() || undefined },
+      })
+      .then((r) => {
+        if (active) setDoctorsData(r.data.data);
+      })
+      .catch(() => {})
+      .finally(() => {
+        if (active) setLoadingDoctors(false);
+      });
+    return () => {
+      active = false;
+    };
+  }, [doctorsPage, searchText]);
+
+  useEffect(() => {
+    let active = true;
+    setLoadingBloggers(true);
+    api
+      .get<ApiResponse<PageResponse<BloggerPerformanceRow>>>('/api/v1/admin/analytics/bloggers', {
+        params: { page: bloggersPage, size: 10, q: searchText.trim() || undefined },
+      })
+      .then((r) => {
+        if (active) setBloggersData(r.data.data);
+      })
+      .catch(() => {})
+      .finally(() => {
+        if (active) setLoadingBloggers(false);
+      });
+    return () => {
+      active = false;
+    };
+  }, [bloggersPage, searchText]);
 
   useEffect(() => {
     let active = true;
@@ -264,6 +321,235 @@ export function AdminOverviewPage() {
             <StatCard label={lang === 'ar' ? 'العيادات النشطة' : 'Active Clinics'} value={data?.activeClinics ?? '—'} icon={<Building2 className="w-5 h-5" />} accent="emerald" />
             <StatCard label={lang === 'ar' ? 'عيادات موقوفة' : 'Suspended Clinics'} value={data?.suspendedClinics ?? '—'} icon={<ShieldAlert className="w-5 h-5" />} accent="rose" />
             <StatCard label={lang === 'ar' ? 'إجمالي الحجوزات' : 'Total Bookings'} value={data?.totalBookings ?? '—'} icon={<CalendarCheck className="w-5 h-5" />} accent="teal" />
+          </div>
+        )}
+      </section>
+
+      {/* Doctors & Bloggers Performance Directory (Paginated) */}
+      <section className="bg-white rounded-2xl border border-slate-200 p-5 sm:p-6 space-y-4">
+        <div className="flex flex-wrap items-center justify-between gap-3">
+          <div>
+            <h2 className="text-lg font-extrabold text-[#0F4C5C]">
+              {lang === 'ar' ? 'دليل وأداء الدكاترة والبلوجرز' : 'Doctors & Bloggers Performance Directory'}
+            </h2>
+            <p className="text-xs text-slate-500">
+              {lang === 'ar'
+                ? 'متابعة التفاعلات والنقرات، الحجوزات، الزيارات المكتملة، والدخل والمديونيات لكل شريك'
+                : 'Track interactions/clicks, bookings, completed visits, earnings, and clinic balances'}
+            </p>
+          </div>
+
+          <div className="flex flex-wrap items-center gap-2">
+            <div className="flex gap-1 bg-slate-100 p-1 rounded-xl">
+              <button
+                type="button"
+                onClick={() => setDirectoryTab('DOCTORS')}
+                className={`inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-lg text-xs font-extrabold transition-colors ${
+                  directoryTab === 'DOCTORS' ? 'bg-[#0F4C5C] text-white' : 'text-slate-600 hover:text-slate-900'
+                }`}
+              >
+                <Stethoscope className="w-3.5 h-3.5" />
+                <span>
+                  {lang === 'ar' ? 'الدكاترة والعيادات' : 'Doctors & Clinics'}
+                  {doctorsData ? ` (${doctorsData.totalElements})` : ''}
+                </span>
+              </button>
+              <button
+                type="button"
+                onClick={() => setDirectoryTab('BLOGGERS')}
+                className={`inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-lg text-xs font-extrabold transition-colors ${
+                  directoryTab === 'BLOGGERS' ? 'bg-[#0F4C5C] text-white' : 'text-slate-600 hover:text-slate-900'
+                }`}
+              >
+                <Megaphone className="w-3.5 h-3.5" />
+                <span>
+                  {lang === 'ar' ? 'البلوجرز وصناع المحتوى' : 'Bloggers & Creators'}
+                  {bloggersData ? ` (${bloggersData.totalElements})` : ''}
+                </span>
+              </button>
+            </div>
+
+            <div className="relative">
+              <Search className="w-4 h-4 text-slate-400 absolute top-1/2 -translate-y-1/2 start-3" />
+              <input
+                value={searchText}
+                onChange={(e) => {
+                  setSearchText(e.target.value);
+                  setDoctorsPage(0);
+                  setBloggersPage(0);
+                }}
+                placeholder={lang === 'ar' ? 'بحث بالاسم أو الإيميل...' : 'Search name or email...'}
+                className="ps-9 pe-3 py-1.5 rounded-xl border border-slate-200 text-xs w-52 focus:border-[#0F4C5C] focus:outline-none"
+              />
+            </div>
+          </div>
+        </div>
+
+        {directoryTab === 'DOCTORS' ? (
+          loadingDoctors ? (
+            <SkeletonTable rows={5} cols={6} />
+          ) : (
+            <div className="space-y-3 rf-fade-in">
+              <div className="overflow-x-auto">
+                <table className="w-full text-xs text-start">
+                  <thead>
+                    <tr className="bg-slate-50 text-slate-600 border-b border-slate-200">
+                      <th className="py-3 px-3 font-extrabold text-start">{lang === 'ar' ? 'الدكتور / العيادة' : 'Doctor / Clinic'}</th>
+                      <th className="py-3 px-3 font-extrabold text-start">{lang === 'ar' ? 'التخصص والمدينة' : 'Specialty & City'}</th>
+                      <th className="py-3 px-3 font-extrabold text-start">{lang === 'ar' ? 'الحالة' : 'Status'}</th>
+                      <th className="py-3 px-3 font-extrabold text-start">{lang === 'ar' ? 'العروض والحجوزات' : 'Offers & Bookings'}</th>
+                      <th className="py-3 px-3 font-extrabold text-start">{lang === 'ar' ? 'إجمالي الإيراد / عمولة المنصة' : 'Revenue / Platform Fee'}</th>
+                      <th className="py-3 px-3 font-extrabold text-start">{lang === 'ar' ? 'المسدد / المديونية' : 'Settled / Debt'}</th>
+                    </tr>
+                  </thead>
+                  <tbody className="divide-y divide-slate-100">
+                    {(doctorsData?.content ?? []).map((doc) => (
+                      <tr key={doc.userId} className="hover:bg-slate-50/70">
+                        <td className="py-3 px-3">
+                          <p className="font-extrabold text-slate-900">{doc.clinicName || doc.doctorName}</p>
+                          <p className="text-[11px] text-slate-500">
+                            {doc.doctorName} • <span className="font-mono">{doc.email}</span>
+                          </p>
+                          {doc.whatsappPhone && (
+                            <p className="text-[11px] text-slate-400 font-mono">{doc.whatsappPhone}</p>
+                          )}
+                        </td>
+                        <td className="py-3 px-3 text-slate-700">
+                          <p className="font-bold">{doc.specialty ? tSpecialty(doc.specialty, lang) : '—'}</p>
+                          <p className="text-[11px] text-slate-500">{doc.city ? tCity(doc.city, lang) : '—'}</p>
+                        </td>
+                        <td className="py-3 px-3">
+                          <StatusBadge status={doc.clinicStatus || doc.userStatus} />
+                        </td>
+                        <td className="py-3 px-3">
+                          <p className="font-bold text-slate-900">
+                            {lang === 'ar'
+                              ? `${doc.totalBookings} حجز (${doc.completedVisits} مكتمل)`
+                              : `${doc.totalBookings} bookings (${doc.completedVisits} completed)`}
+                          </p>
+                          <p className="text-[11px] text-slate-500">
+                            {lang === 'ar' ? `عروض نشطة: ${doc.activeOffersCount}` : `Active offers: ${doc.activeOffersCount}`}
+                          </p>
+                        </td>
+                        <td className="py-3 px-3">
+                          <p className="font-extrabold text-emerald-700">
+                            {Number(doc.grossRevenue || 0).toLocaleString()} {cur}
+                          </p>
+                          <p className="text-[11px] text-[#0F4C5C]">
+                            {lang === 'ar' ? 'ربح المنصة:' : 'Platform:'} {Number(doc.platformFeesGenerated || 0).toLocaleString()} {cur}
+                          </p>
+                        </td>
+                        <td className="py-3 px-3">
+                          <p className="font-bold text-slate-800">
+                            {lang === 'ar' ? 'مسدد:' : 'Paid:'} {Number(doc.totalSettled || 0).toLocaleString()} {cur}
+                          </p>
+                          <p className={`text-[11px] font-bold ${Number(doc.currentDebt || 0) > 0 ? 'text-rose-600' : 'text-slate-500'}`}>
+                            {lang === 'ar' ? 'مديونية:' : 'Debt:'} {Number(doc.currentDebt || 0).toLocaleString()} / {Number(doc.creditLimit || 0).toLocaleString()} {cur}
+                          </p>
+                        </td>
+                      </tr>
+                    ))}
+                    {(doctorsData?.content?.length ?? 0) === 0 && (
+                      <tr>
+                        <td colSpan={6} className="py-8 text-center text-slate-500">
+                          {lang === 'ar' ? 'لا يوجد دكاترة مطابقون للبحث' : 'No doctors found'}
+                        </td>
+                      </tr>
+                    )}
+                  </tbody>
+                </table>
+              </div>
+
+              <Pagination
+                page={doctorsPage}
+                totalPages={doctorsData?.totalPages ?? 1}
+                totalElements={doctorsData?.totalElements ?? 0}
+                onPageChange={setDoctorsPage}
+                loading={loadingDoctors}
+              />
+            </div>
+          )
+        ) : loadingBloggers ? (
+          <SkeletonTable rows={5} cols={6} />
+        ) : (
+          <div className="space-y-3 rf-fade-in">
+            <div className="overflow-x-auto">
+              <table className="w-full text-xs text-start">
+                <thead>
+                  <tr className="bg-slate-50 text-slate-600 border-b border-slate-200">
+                    <th className="py-3 px-3 font-extrabold text-start">{lang === 'ar' ? 'البلوجر / صانع المحتوى' : 'Blogger / Creator'}</th>
+                    <th className="py-3 px-3 font-extrabold text-start">{lang === 'ar' ? 'الحالة والمتابعين' : 'Status & Followers'}</th>
+                    <th className="py-3 px-3 font-extrabold text-start">{lang === 'ar' ? 'التفاعلات (النقرات والروابط)' : 'Interactions (Clicks & Links)'}</th>
+                    <th className="py-3 px-3 font-extrabold text-start">{lang === 'ar' ? 'الحجوزات والزيارات' : 'Bookings & Visits'}</th>
+                    <th className="py-3 px-3 font-extrabold text-start">{lang === 'ar' ? 'إجمالي الدخل' : 'Total Income'}</th>
+                    <th className="py-3 px-3 font-extrabold text-start">{lang === 'ar' ? 'الرصيد والمسحوبات' : 'Wallet & Withdrawn'}</th>
+                  </tr>
+                </thead>
+                <tbody className="divide-y divide-slate-100">
+                  {(bloggersData?.content ?? []).map((b) => (
+                    <tr key={b.userId} className="hover:bg-slate-50/70">
+                      <td className="py-3 px-3">
+                        <p className="font-extrabold text-slate-900">{b.fullName}</p>
+                        <p className="text-[11px] text-slate-500 font-mono">{b.email}</p>
+                        {b.whatsappPhone && <p className="text-[11px] text-slate-400 font-mono">{b.whatsappPhone}</p>}
+                      </td>
+                      <td className="py-3 px-3 space-y-1">
+                        <StatusBadge status={b.userStatus} />
+                        <p className="text-[11px] text-slate-600 font-bold">
+                          {lang === 'ar' ? `${b.totalFollowers.toLocaleString()} متابع` : `${b.totalFollowers.toLocaleString()} followers`}
+                        </p>
+                      </td>
+                      <td className="py-3 px-3">
+                        <p className="font-extrabold text-[#0F4C5C]">
+                          {lang === 'ar' ? `${b.totalClicks.toLocaleString()} نقرة` : `${b.totalClicks.toLocaleString()} clicks`}
+                        </p>
+                        <p className="text-[11px] text-slate-500">
+                          {lang === 'ar' ? `${b.activeLinksCount} رابط تسويق` : `${b.activeLinksCount} affiliate links`}
+                        </p>
+                      </td>
+                      <td className="py-3 px-3">
+                        <p className="font-bold text-slate-900">
+                          {lang === 'ar'
+                            ? `${b.totalBookings} حجز (${b.completedVisits} مكتمل)`
+                            : `${b.totalBookings} bookings (${b.completedVisits} completed)`}
+                        </p>
+                      </td>
+                      <td className="py-3 px-3">
+                        <p className="font-extrabold text-emerald-700">
+                          {Number(b.totalEarned || 0).toLocaleString()} {cur}
+                        </p>
+                      </td>
+                      <td className="py-3 px-3">
+                        <p className="font-bold text-slate-800">
+                          {lang === 'ar' ? 'متاح:' : 'Avail:'} {Number(b.availableBalance || 0).toLocaleString()} {cur}
+                          {Number(b.pendingBalance || 0) > 0
+                            ? ` • ${lang === 'ar' ? 'معلق:' : 'Pending:'} ${Number(b.pendingBalance).toLocaleString()}`
+                            : ''}
+                        </p>
+                        <p className="text-[11px] text-slate-500">
+                          {lang === 'ar' ? 'تم سحبه:' : 'Withdrawn:'} {Number(b.totalWithdrawn || 0).toLocaleString()} {cur}
+                        </p>
+                      </td>
+                    </tr>
+                  ))}
+                  {(bloggersData?.content?.length ?? 0) === 0 && (
+                    <tr>
+                      <td colSpan={6} className="py-8 text-center text-slate-500">
+                        {lang === 'ar' ? 'لا يوجد بلوجرز مطابقون للبحث' : 'No bloggers found'}
+                      </td>
+                    </tr>
+                  )}
+                </tbody>
+              </table>
+            </div>
+
+            <Pagination
+              page={bloggersPage}
+              totalPages={bloggersData?.totalPages ?? 1}
+              totalElements={bloggersData?.totalElements ?? 0}
+              onPageChange={setBloggersPage}
+              loading={loadingBloggers}
+            />
           </div>
         )}
       </section>

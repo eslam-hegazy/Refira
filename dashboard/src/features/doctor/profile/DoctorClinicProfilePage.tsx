@@ -1,11 +1,11 @@
 import { useEffect, useState } from 'react';
-import { Building2, CheckCircle2, ExternalLink, ImagePlus, MapPin, Phone, Plus, Trash2 } from 'lucide-react';
+import { Building2, CheckCircle2, ExternalLink, ImagePlus, MapPin, Phone, Plus, Trash2, Users } from 'lucide-react';
 import { StatusBadge } from '../../../components/ui/StatusBadge';
 import { Skeleton, SkeletonGroup } from '../../../components/ui/Skeleton';
 import { LoadingButton, Spinner } from '../../../components/ui/Spinner';
 import { SupportBanner } from '../../../components/common/SupportBanner';
 import { useLanguage } from '../../../app/providers/LanguageContext';
-import { tCurrency, tSpecialty } from '../../../lib/i18n/labels';
+import { parseDoctors, tCurrency, tSpecialty } from '../../../lib/i18n/labels';
 import { compressImageForUpload } from '../../../lib/utils/imageCompress';
 import { api, extractErrorMessage } from '../../../services/api/client';
 import type { ApiResponse, Clinic } from '../../../services/api/types';
@@ -22,6 +22,8 @@ export function DoctorClinicProfilePage() {
   const [phone, setPhone] = useState('');
   const [extraPhones, setExtraPhones] = useState<string[]>([]);
   const [acceptingBookings, setAcceptingBookings] = useState(true);
+  const [isMultiDoctor, setIsMultiDoctor] = useState(false);
+  const [clinicDoctors, setClinicDoctors] = useState<{ name: string; title: string }[]>([]);
   const [uploadingPhoto, setUploadingPhoto] = useState(false);
   const [saving, setSaving] = useState(false);
   const [msg, setMsg] = useState<{ type: 'ok' | 'err'; text: string } | null>(null);
@@ -49,6 +51,9 @@ export function DoctorClinicProfilePage() {
             : []
         );
         setAcceptingBookings(c.acceptingBookings);
+        const parsedDocs = parseDoctors(c.clinicDoctorsJson);
+        setIsMultiDoctor(Boolean(c.multiDoctor) || parsedDocs.length > 0);
+        setClinicDoctors(parsedDocs.length > 0 ? parsedDocs.map((d) => ({ name: d.name, title: d.title ?? '' })) : [{ name: '', title: '' }]);
       })
       .catch((err) => {
         if (!cancelled) setMsg({ type: 'err', text: extractErrorMessage(err) });
@@ -87,6 +92,11 @@ export function DoctorClinicProfilePage() {
     setExtraPhones((prev) => prev.map((p, i) => (i === idx ? val : p)));
   const removePhoneRow = (idx: number) => setExtraPhones((prev) => prev.filter((_, i) => i !== idx));
 
+  const addDoctorRow = () => setClinicDoctors((prev) => [...prev, { name: '', title: '' }]);
+  const updateDoctorRow = (idx: number, patch: { name?: string; title?: string }) =>
+    setClinicDoctors((prev) => prev.map((d, i) => (i === idx ? { ...d, ...patch } : d)));
+  const removeDoctorRow = (idx: number) => setClinicDoctors((prev) => prev.filter((_, i) => i !== idx));
+
   const handleSave = async (e: React.FormEvent) => {
     e.preventDefault();
     if (saving || uploadingPhoto) return;
@@ -101,6 +111,9 @@ export function DoctorClinicProfilePage() {
     setSaving(true);
     try {
       const cleanedExtra = extraPhones.map((p) => p.trim()).filter(Boolean).join(',');
+      const cleanedDoctors = clinicDoctors
+        .map((d) => ({ name: d.name.trim(), title: d.title.trim() }))
+        .filter((d) => d.name.length > 0);
       const res = await api.patch<ApiResponse<Clinic>>('/api/v1/doctor/clinic', {
         name,
         address,
@@ -109,6 +122,8 @@ export function DoctorClinicProfilePage() {
         phone,
         additionalPhones: cleanedExtra,
         acceptingBookings,
+        isMultiDoctor: isMultiDoctor && cleanedDoctors.length > 0,
+        clinicDoctorsJson: isMultiDoctor && cleanedDoctors.length > 0 ? JSON.stringify(cleanedDoctors) : '',
       });
       setClinic(res.data.data);
       setMsg({ type: 'ok', text: lang === 'ar' ? 'تم حفظ بيانات العيادة بنجاح' : 'Clinic profile updated!' });
@@ -337,6 +352,74 @@ export function DoctorClinicProfilePage() {
                   </div>
                 ))}
               </div>
+            </div>
+
+            {/* Multi-Doctor Clinic Roster (managed inside Doctor Dashboard after approval) */}
+            <div className="p-4 rounded-2xl bg-[#EAF4F6]/50 border border-[#0F4C5C]/15 space-y-3">
+              <label className="flex items-center gap-2.5 cursor-pointer">
+                <input
+                  type="checkbox"
+                  checked={isMultiDoctor}
+                  onChange={(e) => {
+                    const checked = e.target.checked;
+                    setIsMultiDoctor(checked);
+                    if (checked && clinicDoctors.length === 0) {
+                      setClinicDoctors([{ name: '', title: '' }]);
+                    }
+                  }}
+                  className="w-4 h-4 accent-[#0F4C5C]"
+                />
+                <Users className="w-4 h-4 text-[#0F4C5C]" />
+                <span className="text-xs font-extrabold text-[#0F4C5C]">
+                  {lang === 'ar'
+                    ? 'إضافة أطباء العيادة / المركز (العيادة تضم أكثر من دكتور)'
+                    : 'Clinic / Center Doctors Roster (Multi-Doctor Support)'}
+                </span>
+              </label>
+
+              {isMultiDoctor && (
+                <div className="space-y-2 pt-1">
+                  <p className="text-[11px] text-slate-600">
+                    {lang === 'ar'
+                      ? 'أضف أسماء وتخصصات الأطباء العاملين في العيادة لتظهر للمرضى وفي عروضك:'
+                      : 'Add the doctors working at your clinic so patients can see them on your profile and offers:'}
+                  </p>
+                  {clinicDoctors.map((doc, idx) => (
+                    <div key={idx} className="flex flex-col sm:flex-row gap-2">
+                      <input
+                        value={doc.name}
+                        onChange={(e) => updateDoctorRow(idx, { name: e.target.value })}
+                        placeholder={lang === 'ar' ? 'اسم الطبيب (مثال: د. سلمى طارق)' : 'Doctor name'}
+                        className="flex-1 px-3 py-2 rounded-xl border border-slate-300 bg-white text-xs"
+                      />
+                      <input
+                        value={doc.title}
+                        onChange={(e) => updateDoctorRow(idx, { title: e.target.value })}
+                        placeholder={lang === 'ar' ? 'التخصص / الدرجة' : 'Specialty / Title'}
+                        className="flex-1 px-3 py-2 rounded-xl border border-slate-300 bg-white text-xs"
+                      />
+                      {clinicDoctors.length > 1 && (
+                        <button
+                          type="button"
+                          onClick={() => removeDoctorRow(idx)}
+                          className="p-2 rounded-xl text-rose-600 hover:bg-rose-50 self-end sm:self-center"
+                          aria-label={lang === 'ar' ? 'حذف الطبيب' : 'Remove doctor'}
+                        >
+                          <Trash2 className="w-4 h-4" />
+                        </button>
+                      )}
+                    </div>
+                  ))}
+                  <button
+                    type="button"
+                    onClick={addDoctorRow}
+                    className="inline-flex items-center gap-1 text-xs font-extrabold text-[#0F4C5C] hover:underline"
+                  >
+                    <Plus className="w-3.5 h-3.5" />
+                    <span>{lang === 'ar' ? 'إضافة طبيب آخر بالعيادة' : 'Add Another Doctor'}</span>
+                  </button>
+                </div>
+              )}
             </div>
 
             <label className="flex items-center gap-3 p-3.5 rounded-xl bg-slate-50 border border-slate-200 cursor-pointer">

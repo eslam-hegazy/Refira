@@ -23,6 +23,47 @@ export interface PageResponse<T> {
   size: number;
 }
 
+export interface DoctorPerformanceRow {
+  userId: number;
+  clinicId?: number | null;
+  doctorName: string;
+  email: string;
+  whatsappPhone?: string | null;
+  clinicName?: string | null;
+  specialty?: string | null;
+  city?: string | null;
+  clinicStatus?: string | null;
+  userStatus: string;
+  activeOffersCount: number;
+  totalBookings: number;
+  completedVisits: number;
+  grossRevenue: number;
+  platformFeesGenerated: number;
+  totalSettled: number;
+  currentDebt: number;
+  creditLimit: number;
+  strikesCount: number;
+}
+
+export interface BloggerPerformanceRow {
+  userId: number;
+  fullName: string;
+  email: string;
+  whatsappPhone?: string | null;
+  userStatus: string;
+  totalFollowers: number;
+  expectedMonthlyBookings?: string | null;
+  inviteCode?: string | null;
+  activeLinksCount: number;
+  totalClicks: number;
+  totalBookings: number;
+  completedVisits: number;
+  totalEarned: number;
+  availableBalance: number;
+  pendingBalance: number;
+  totalWithdrawn: number;
+}
+
 export interface UserProfile {
   id: number;
   email: string;
@@ -86,6 +127,8 @@ export interface Clinic {
   strikesCount: number;
   status: 'PENDING_APPROVAL' | 'ACTIVE' | 'RESTRICTED' | 'SUSPENDED' | 'ARCHIVED';
   acceptingBookings: boolean;
+  multiDoctor?: boolean;
+  clinicDoctorsJson?: string;
 }
 
 export interface ClinicServiceItem {

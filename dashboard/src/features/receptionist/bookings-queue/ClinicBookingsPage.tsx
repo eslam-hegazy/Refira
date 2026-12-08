@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from 'react';
 import { Html5Qrcode } from 'html5-qrcode';
 import { Banknote, Camera, CheckCircle2, Keyboard, MessageCircle, Phone, QrCode, X } from 'lucide-react';
 import { StatusBadge } from '../../../components/ui/StatusBadge';
+import { Pagination } from '../../../components/ui/Pagination';
 import { SkeletonList } from '../../../components/ui/Skeleton';
 import { LoadingButton, Spinner } from '../../../components/ui/Spinner';
 import { useLanguage } from '../../../app/providers/LanguageContext';
@@ -22,6 +23,9 @@ export function ClinicBookingsPage() {
   const [bookings, setBookings] = useState<BookingView[]>([]);
   const [loading, setLoading] = useState(true);
   const [statusFilter, setStatusFilter] = useState<string>('');
+  const [page, setPage] = useState(0);
+  const [totalPages, setTotalPages] = useState(1);
+  const [totalElements, setTotalElements] = useState(0);
   const [checkInOpen, setCheckInOpen] = useState(false);
   const [checkInMode, setCheckInMode] = useState<'MANUAL' | 'QR'>('MANUAL');
   const [bookingCode, setBookingCode] = useState('');
@@ -36,14 +40,19 @@ export function ClinicBookingsPage() {
     setLoading(true);
     api
       .get<ApiResponse<PageResponse<BookingView>>>('/api/v1/bookings/clinic', {
-        params: statusFilter ? { status: statusFilter } : {},
+        params: { ...(statusFilter ? { status: statusFilter } : {}), page, size: 15 },
       })
-      .then((r) => setBookings(r.data.data.content))
+      .then((r) => {
+        const data = r.data.data;
+        setBookings(data.content);
+        setTotalPages(data.totalPages);
+        setTotalElements(data.totalElements);
+      })
       .catch(() => {})
       .finally(() => setLoading(false));
   };
 
-  useEffect(load, [statusFilter]);
+  useEffect(load, [statusFilter, page]);
 
   const stopScanner = async () => {
     if (scannerRef.current) {
@@ -162,7 +171,10 @@ export function ClinicBookingsPage() {
           <button
             key={st}
             type="button"
-            onClick={() => setStatusFilter(st)}
+            onClick={() => {
+              setStatusFilter(st);
+              setPage(0);
+            }}
             className={`px-3.5 py-2 rounded-xl text-xs font-bold border ${
               statusFilter === st ? 'bg-[#0F4C5C] text-white border-[#0F4C5C]' : 'bg-white text-slate-700 border-slate-200'
             }`}
@@ -291,6 +303,14 @@ export function ClinicBookingsPage() {
         )}
       </div>
       )}
+
+      <Pagination
+        page={page}
+        totalPages={totalPages}
+        totalElements={totalElements}
+        onPageChange={setPage}
+        loading={loading}
+      />
 
       {/* Dual Check-in Modal (QR Scanner + Manual Code) */}
       {checkInOpen && (

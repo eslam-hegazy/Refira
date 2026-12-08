@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useState } from 'react';
 import { Check, Copy, Eye, ExternalLink, MessageCircle, UserCheck, X } from 'lucide-react';
+import { Pagination, paginateSlice } from '../../../components/ui/Pagination';
 import { SkeletonList } from '../../../components/ui/Skeleton';
 import { LoadingButton } from '../../../components/ui/Spinner';
 import { useLanguage } from '../../../app/providers/LanguageContext';
@@ -13,6 +14,7 @@ export function AdminLeadsPage() {
   const [leads, setLeads] = useState<LandingLead[]>([]);
   const [loading, setLoading] = useState(true);
   const [filter, setFilter] = useState<string>('');
+  const [page, setPage] = useState(0);
   const [selectedLead, setSelectedLead] = useState<LandingLead | null>(null);
   const [detailsLead, setDetailsLead] = useState<LandingLead | null>(null);
   const [email, setEmail] = useState('');
@@ -69,6 +71,8 @@ export function AdminLeadsPage() {
     void runConvert();
   };
 
+  const paged = paginateSlice(leads, page, 10);
+
   return (
     <div className="space-y-6">
       <div className="flex flex-wrap items-center justify-between gap-3">
@@ -85,7 +89,10 @@ export function AdminLeadsPage() {
             <button
               key={f}
               type="button"
-              onClick={() => setFilter(f)}
+              onClick={() => {
+                setFilter(f);
+                setPage(0);
+              }}
               className={`px-3.5 py-2 rounded-xl text-xs font-bold border transition-colors ${
                 filter === f ? 'bg-[#0F4C5C] text-white border-[#0F4C5C]' : 'bg-white text-slate-700 border-slate-200'
               }`}
@@ -137,8 +144,9 @@ export function AdminLeadsPage() {
       {loading ? (
         <SkeletonList rows={4} withAction />
       ) : (
-        <div className="grid gap-3 rf-fade-in">
-          {leads.map((lead) => (
+        <div className="space-y-4 rf-fade-in">
+          <div className="grid gap-3">
+            {paged.slice.map((lead) => (
             <div key={lead.id} className="bg-white rounded-2xl border border-slate-200 p-4 sm:p-5 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
               <div className="space-y-1">
                 <div className="flex items-center gap-2 flex-wrap">
@@ -199,11 +207,19 @@ export function AdminLeadsPage() {
               </div>
             </div>
           ))}
-          {leads.length === 0 && (
-            <div className="bg-white rounded-2xl border border-slate-200 p-10 text-center text-sm text-slate-500">
-              {lang === 'ar' ? 'لا توجد تسجيلات حالياً' : 'No leads found'}
-            </div>
-          )}
+            {leads.length === 0 && (
+              <div className="bg-white rounded-2xl border border-slate-200 p-10 text-center text-sm text-slate-500">
+                {lang === 'ar' ? 'لا توجد تسجيلات حالياً' : 'No leads found'}
+              </div>
+            )}
+          </div>
+          <Pagination
+            page={paged.page}
+            totalPages={paged.totalPages}
+            totalElements={paged.totalElements}
+            onPageChange={setPage}
+            loading={loading}
+          />
         </div>
       )}
 
