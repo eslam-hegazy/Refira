@@ -178,7 +178,18 @@ export function AdminApprovalsPage() {
                           <span>{lang === 'ar' ? 'مستند إثبات العيادة المرفق:' : 'Attached Clinic Verification Document:'}</span>
                         </p>
                         {u.verificationDocUrl.endsWith('.pdf') ? (
-                          <p className="font-mono text-slate-600" dir="ltr">{u.verificationDocUrl}</p>
+                          <button
+                            type="button"
+                            onClick={async () => {
+                              const res = await api.get<Blob>(u.verificationDocUrl!, { responseType: 'blob' });
+                              const blobUrl = URL.createObjectURL(res.data);
+                              window.open(blobUrl, '_blank', 'noopener,noreferrer');
+                            }}
+                            className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-[#0F4C5C] text-white text-xs font-bold hover:bg-[#0A3743]"
+                          >
+                            <ExternalLink className="w-3.5 h-3.5" />
+                            <span>{lang === 'ar' ? 'فتح ومعاينة ملف PDF' : 'Open PDF Document'}</span>
+                          </button>
                         ) : (
                           <div className="max-w-xs">
                             <AuthImage src={u.verificationDocUrl} alt="Clinic verification document" className="w-full max-h-52 object-contain rounded-xl border border-slate-200 bg-white" />

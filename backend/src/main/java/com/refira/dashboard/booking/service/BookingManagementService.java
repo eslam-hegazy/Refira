@@ -350,10 +350,12 @@ public class BookingManagementService {
 
     private Long resolvePartnerReferrerId(Booking booking, Clinic clinic) {
         // Priority 1: Partner who invited the booking's blogger
+        // Guard: skip if the inviter is the same clinic's owner (prevents circular self-charge -> self-payout loop)
         if (booking.getBloggerUserId() != null) {
             User blogger = userRepository.findById(booking.getBloggerUserId()).orElse(null);
             if (blogger != null && blogger.getReferredByUserId() != null
-                    && !blogger.getReferredByUserId().equals(blogger.getId())) {
+                    && !blogger.getReferredByUserId().equals(blogger.getId())
+                    && !blogger.getReferredByUserId().equals(clinic.getOwnerUserId())) {
                 User inviter = userRepository.findById(blogger.getReferredByUserId()).orElse(null);
                 if (inviter != null && inviter.getStatus() == UserStatus.ACTIVE) {
                     return inviter.getId();

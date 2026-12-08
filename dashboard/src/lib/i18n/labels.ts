@@ -58,6 +58,9 @@ const TX_TYPE_LABELS: Record<string, { ar: string; en: string }> = {
   BLOGGER_COMMISSION_RELEASED: { ar: 'تحرير عمولة بعد تحصيل العيادة', en: 'Commission Released After Settlement' },
   CLINIC_SETTLEMENT_APPROVED: { ar: 'اعتماد تسوية عيادة', en: 'Clinic Settlement Approved' },
   BLOGGER_PAYOUT_APPROVED: { ar: 'تحويل سحب بلوجر', en: 'Blogger Payout Sent' },
+  PARTNER_REFERRAL_PENDING: { ar: 'عمولة دعوة شريك (معلّقة)', en: 'Partner Referral Commission (Pending)' },
+  PARTNER_REFERRAL_AVAILABLE: { ar: 'عمولة دعوة شريك (متاحة)', en: 'Partner Referral Commission (Available)' },
+  PARTNER_REFERRAL_RELEASED: { ar: 'إفراج عن عمولة دعوة شريك', en: 'Partner Referral Released' },
 };
 
 export function tStatus(status: string, lang: Lang): string {
