@@ -1,5 +1,8 @@
 package com.refira.dashboard.service.service;
 
+import com.refira.dashboard.clinic.entity.Clinic;
+import com.refira.dashboard.clinic.entity.ClinicStatus;
+import com.refira.dashboard.clinic.repository.ClinicRepository;
 import com.refira.dashboard.common.exception.BusinessException;
 import com.refira.dashboard.common.util.MessageResolver;
 import com.refira.dashboard.config.settings.PlatformSettingService;
@@ -42,15 +45,18 @@ public class ClinicOfferService {
     ) {}
 
     private final ClinicServiceRepository repository;
+    private final ClinicRepository clinicRepository;
     private final PlatformSettingService settingService;
     private final MessageResolver messages;
     private final PublicCatalogService publicCatalogService;
 
     public ClinicOfferService(ClinicServiceRepository repository,
+                              ClinicRepository clinicRepository,
                               PlatformSettingService settingService,
                               MessageResolver messages,
                               PublicCatalogService publicCatalogService) {
         this.repository = repository;
+        this.clinicRepository = clinicRepository;
         this.settingService = settingService;
         this.messages = messages;
         this.publicCatalogService = publicCatalogService;
@@ -63,6 +69,11 @@ public class ClinicOfferService {
 
     @Transactional
     public ClinicService create(AuthenticatedUser doctor, UpsertServiceRequest req) {
+        Clinic clinic = clinicRepository.findById(doctor.requireClinicId())
+                .orElseThrow(() -> new BusinessException(HttpStatus.NOT_FOUND, "Clinic not found"));
+        if (clinic.getStatus() != ClinicStatus.ACTIVE) {
+            throw new BusinessException(HttpStatus.FORBIDDEN, "Your clinic must be verified and active before creating services");
+        }
         validateCommissionFloor(req.bloggerCommissionPercent());
         ClinicService s = new ClinicService();
         s.setClinicId(doctor.requireClinicId());

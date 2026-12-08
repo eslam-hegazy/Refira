@@ -278,8 +278,16 @@ export function RegisterPage() {
                         <input required value={city} onChange={(e) => setCity(e.target.value)} className="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 focus:border-[#0F4C5C] focus:outline-none" />
                       </div>
                       <div>
-                        <label className="block text-xs font-bold text-slate-700 mb-1">{lang === 'ar' ? 'رقم الترخيص الطبي / النقابة' : 'Medical License Number'}</label>
-                        <input value={licenseNumber} onChange={(e) => setLicenseNumber(e.target.value)} placeholder={lang === 'ar' ? 'رقم الترخيص (اختياري)' : 'MED-XXXX (optional)'} className="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 focus:border-[#0F4C5C] focus:outline-none" />
+                        <label className="block text-xs font-bold text-slate-700 mb-1">
+                          {lang === 'ar' ? 'رقم الترخيص الطبي / النقابة *' : 'Medical License / Syndicate Number *'}
+                        </label>
+                        <input
+                          required
+                          value={licenseNumber}
+                          onChange={(e) => setLicenseNumber(e.target.value)}
+                          placeholder={lang === 'ar' ? 'مثال: EG-MED-12345' : 'e.g. EG-MED-12345'}
+                          className="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 focus:border-[#0F4C5C] focus:outline-none"
+                        />
                       </div>
                     </div>
 

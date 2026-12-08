@@ -262,7 +262,7 @@ export function AdminClinicsPage() {
                   className="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl bg-[#EAF4F6] text-[#0F4C5C] text-xs font-bold"
                 >
                   <Settings2 className="w-4 h-4" />
-                  <span>{lang === 'ar' ? 'توثيق / حد ائتماني' : 'Verify / Limit'}</span>
+                  <span>{lang === 'ar' ? 'تعديل الحد / الترخيص' : 'Limit / License'}</span>
                 </button>
                 <button
                   type="button"
@@ -382,10 +382,12 @@ export function AdminClinicsPage() {
                 </label>
                 <input type="number" min="0" value={creditLimit} onChange={(e) => setCreditLimit(e.target.value)} className="w-full px-3 py-2 rounded-xl border border-slate-300" />
               </div>
-              <label className="flex items-center gap-2 text-xs font-bold text-emerald-800 bg-emerald-50 p-3 rounded-xl">
-                <input type="checkbox" checked={verifyClinic} onChange={(e) => setVerifyClinic(e.target.checked)} className="w-4 h-4 accent-emerald-600" />
-                <span>{lang === 'ar' ? 'توثيق العيادة وتفعيلها الآن' : 'Mark clinic verified & activate'}</span>
-              </label>
+              {editClinic.status === 'PENDING_APPROVAL' && (
+                <label className="flex items-center gap-2 text-xs font-bold text-emerald-800 bg-emerald-50 p-3 rounded-xl cursor-pointer">
+                  <input type="checkbox" checked={verifyClinic} onChange={(e) => setVerifyClinic(e.target.checked)} className="w-4 h-4 accent-emerald-600" />
+                  <span>{lang === 'ar' ? 'توثيق العيادة وتفعيلها الآن' : 'Mark clinic verified & activate'}</span>
+                </label>
+              )}
               {err && <p className="text-xs font-bold text-rose-600">{err}</p>}
               <LoadingButton
                 type="submit"
