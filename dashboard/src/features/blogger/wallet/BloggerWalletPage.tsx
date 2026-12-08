@@ -2,6 +2,8 @@ import { useEffect, useState } from 'react';
 import { ArrowDownLeft, ArrowUpRight, Clock, Lock, MessageCircle, Wallet as WalletIcon } from 'lucide-react';
 import { StatCard } from '../../../components/ui/StatCard';
 import { StatusBadge } from '../../../components/ui/StatusBadge';
+import { SkeletonList, SkeletonStatGrid } from '../../../components/ui/Skeleton';
+import { LoadingButton } from '../../../components/ui/Spinner';
 import { SupportBanner } from '../../../components/common/SupportBanner';
 import { useAuth } from '../../../app/providers/AuthContext';
 import { useLanguage } from '../../../app/providers/LanguageContext';
@@ -16,27 +18,45 @@ export function BloggerWalletPage() {
   const { supportWhatsappPhone } = usePublicPlatformConfig();
   const cur = tCurrency(lang);
   const [wallet, setWallet] = useState<Wallet | null>(null);
+  const [loadingWallet, setLoadingWallet] = useState(true);
   const [payouts, setPayouts] = useState<PayoutRequest[]>([]);
+  const [loadingPayouts, setLoadingPayouts] = useState(true);
   const [ledger, setLedger] = useState<LedgerTransaction[]>([]);
+  const [loadingLedger, setLoadingLedger] = useState(true);
   const [ledgerDir, setLedgerDir] = useState<'' | 'CREDIT' | 'DEBIT'>('');
   const [amount, setAmount] = useState('');
   const [paymentMethod, setPaymentMethod] = useState<'INSTAPAY' | 'E_WALLET'>('INSTAPAY');
   const [destinationAccount, setDestinationAccount] = useState('');
+  const [submitting, setSubmitting] = useState(false);
   const [msg, setMsg] = useState('');
   const [waUrl, setWaUrl] = useState('');
 
   const load = () => {
-    api.get<ApiResponse<Wallet>>('/api/v1/blogger/wallet').then((r) => setWallet(r.data.data));
-    api.get<ApiResponse<PayoutRequest[]>>('/api/v1/blogger/payouts').then((r) => setPayouts(r.data.data));
-    api.get<ApiResponse<PageResponse<LedgerTransaction>>>('/api/v1/blogger/wallet/ledger').then((r) => setLedger(r.data.data.content));
+    api
+      .get<ApiResponse<Wallet>>('/api/v1/blogger/wallet')
+      .then((r) => setWallet(r.data.data))
+      .catch(() => {})
+      .finally(() => setLoadingWallet(false));
+    api
+      .get<ApiResponse<PayoutRequest[]>>('/api/v1/blogger/payouts')
+      .then((r) => setPayouts(r.data.data))
+      .catch(() => {})
+      .finally(() => setLoadingPayouts(false));
+    api
+      .get<ApiResponse<PageResponse<LedgerTransaction>>>('/api/v1/blogger/wallet/ledger')
+      .then((r) => setLedger(r.data.data.content))
+      .catch(() => {})
+      .finally(() => setLoadingLedger(false));
   };
 
   useEffect(load, []);
 
   const requestPayout = async (e: React.FormEvent) => {
     e.preventDefault();
+    if (submitting) return;
     setMsg('');
     setWaUrl('');
+    setSubmitting(true);
     try {
       const sentAmt = amount;
       const sentDest = destinationAccount;
@@ -58,6 +78,8 @@ export function BloggerWalletPage() {
       load();
     } catch (err) {
       setMsg(extractErrorMessage(err));
+    } finally {
+      setSubmitting(false);
     }
   };
 
@@ -67,7 +89,10 @@ export function BloggerWalletPage() {
         {lang === 'ar' ? 'المحفظة وطلبات السحب' : 'Wallet & Withdrawals'}
       </h1>
 
-      <div className="grid sm:grid-cols-2 lg:grid-cols-5 gap-4">
+      {loadingWallet && !wallet ? (
+        <SkeletonStatGrid count={5} className="grid sm:grid-cols-2 lg:grid-cols-5 gap-4" />
+      ) : (
+      <div className="grid sm:grid-cols-2 lg:grid-cols-5 gap-4 rf-fade-in">
         <StatCard
           label={lang === 'ar' ? 'إجمالي الفلوس الداخلة (الأرباح)' : 'Total Money In (Earned)'}
           value={wallet ? `${wallet.totalEarned} ${cur}` : '—'}
@@ -99,6 +124,7 @@ export function BloggerWalletPage() {
           accent="teal"
         />
       </div>
+      )}
 
       <form onSubmit={requestPayout} className="bg-white rounded-2xl border border-slate-200 p-5 space-y-4">
         <h2 className="font-extrabold text-[#0F4C5C]">
@@ -113,16 +139,24 @@ export function BloggerWalletPage() {
           <input required value={destinationAccount} onChange={(e) => setDestinationAccount(e.target.value)} placeholder={lang === 'ar' ? 'عنوان InstaPay أو رقم المحفظة' : 'InstaPay IPA or Wallet Number'} className="px-3.5 py-2.5 rounded-xl border border-slate-300" />
         </div>
         {msg && <p className="text-xs font-bold text-[#0F4C5C]">{msg}</p>}
-        <button type="submit" className="px-6 py-2.5 rounded-xl bg-[#F59E0B] hover:bg-[#D97706] text-slate-950 font-extrabold">
+        <LoadingButton
+          type="submit"
+          loading={submitting}
+          loadingText={lang === 'ar' ? 'جاري الإرسال...' : 'Submitting...'}
+          className="px-6 py-2.5 rounded-xl bg-[#F59E0B] hover:bg-[#D97706] text-slate-950 font-extrabold"
+        >
           {lang === 'ar' ? 'تأكيد طلب السحب' : 'Submit Withdrawal Request'}
-        </button>
+        </LoadingButton>
       </form>
 
       <section className="space-y-3">
         <h2 className="text-base font-extrabold text-slate-900">
           {lang === 'ar' ? 'طلبات السحب' : 'Withdrawal Requests'}
         </h2>
-        <div className="grid gap-3">
+        {loadingPayouts ? (
+          <SkeletonList rows={2} withAction={false} />
+        ) : (
+        <div className="grid gap-3 rf-fade-in">
           {payouts.map((p) => (
             <div key={p.id} className="bg-white rounded-2xl border border-slate-200 p-4 flex flex-wrap items-center justify-between gap-3">
               <div>
@@ -136,6 +170,7 @@ export function BloggerWalletPage() {
             </div>
           ))}
         </div>
+        )}
       </section>
 
       <section className="space-y-3">
@@ -164,7 +199,10 @@ export function BloggerWalletPage() {
             ))}
           </div>
         </div>
-        <div className="grid gap-2">
+        {loadingLedger ? (
+          <SkeletonList rows={4} withAction={false} className="grid gap-2" />
+        ) : (
+        <div className="grid gap-2 rf-fade-in">
           {ledger
             .filter((tx) => !ledgerDir || tx.direction === ledgerDir)
             .map((tx) => (
@@ -184,6 +222,7 @@ export function BloggerWalletPage() {
             </p>
           )}
         </div>
+        )}
       </section>
 
       {waUrl && (

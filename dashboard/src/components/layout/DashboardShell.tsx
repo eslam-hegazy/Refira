@@ -2,6 +2,7 @@ import { useState, type ReactNode } from 'react';
 import { NavLink, useNavigate } from 'react-router-dom';
 import { Globe, KeyRound, LogOut, Menu, X } from 'lucide-react';
 import { RefiraLogo } from '../common/RefiraLogo';
+import { LoadingButton, Spinner } from '../ui/Spinner';
 import { useAuth } from '../../app/providers/AuthContext';
 import { useLanguage } from '../../app/providers/LanguageContext';
 import { tRole } from '../../lib/i18n/labels';
@@ -33,14 +34,22 @@ export function DashboardShell({ navItems, children }: DashboardShellProps) {
   const [newPassword, setNewPassword] = useState('');
   const [pwMsg, setPwMsg] = useState<{ type: 'ok' | 'err'; text: string } | null>(null);
   const [pwSaving, setPwSaving] = useState(false);
+  const [loggingOut, setLoggingOut] = useState(false);
 
   const handleLogout = async () => {
-    await logout();
-    navigate('/login', { replace: true });
+    if (loggingOut) return;
+    setLoggingOut(true);
+    try {
+      await logout();
+      navigate('/login', { replace: true });
+    } finally {
+      setLoggingOut(false);
+    }
   };
 
   const handleChangePassword = async (e: React.FormEvent) => {
     e.preventDefault();
+    if (pwSaving) return;
     setPwSaving(true);
     setPwMsg(null);
     try {
@@ -115,11 +124,13 @@ export function DashboardShell({ navItems, children }: DashboardShellProps) {
         </button>
         <button
           type="button"
-          onClick={handleLogout}
-          className="w-full flex items-center gap-2.5 px-3 py-2 rounded-xl text-xs font-semibold text-rose-200 hover:bg-rose-500/20"
+          disabled={loggingOut}
+          aria-busy={loggingOut || undefined}
+          onClick={() => void handleLogout()}
+          className="w-full flex items-center gap-2.5 px-3 py-2 rounded-xl text-xs font-semibold text-rose-200 hover:bg-rose-500/20 disabled:opacity-70 disabled:cursor-not-allowed"
         >
-          <LogOut className="w-4 h-4" />
-          <span>{lang === 'ar' ? 'تسجيل الخروج' : 'Sign Out'}</span>
+          {loggingOut ? <Spinner className="w-4 h-4" /> : <LogOut className="w-4 h-4" />}
+          <span>{loggingOut ? (lang === 'ar' ? 'جاري الخروج...' : 'Signing out...') : lang === 'ar' ? 'تسجيل الخروج' : 'Sign Out'}</span>
         </button>
       </div>
     </div>
@@ -221,13 +232,14 @@ export function DashboardShell({ navItems, children }: DashboardShellProps) {
                   {pwMsg.text}
                 </p>
               )}
-              <button
+              <LoadingButton
                 type="submit"
-                disabled={pwSaving}
-                className="w-full py-3 rounded-xl bg-[#0F4C5C] hover:bg-[#0A3743] text-white font-bold transition-colors disabled:opacity-60"
+                loading={pwSaving}
+                loadingText={lang === 'ar' ? 'جاري الحفظ...' : 'Saving...'}
+                className="w-full py-3 rounded-xl bg-[#0F4C5C] hover:bg-[#0A3743] text-white font-bold transition-colors"
               >
-                {pwSaving ? '...' : lang === 'ar' ? 'حفظ كلمة المرور' : 'Update Password'}
-              </button>
+                {lang === 'ar' ? 'حفظ كلمة المرور' : 'Update Password'}
+              </LoadingButton>
             </form>
           </div>
         </div>

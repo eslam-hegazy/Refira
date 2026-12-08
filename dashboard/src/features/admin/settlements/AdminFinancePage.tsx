@@ -1,6 +1,8 @@
-import { useEffect, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import { Building2, CheckCircle2, Eye, Image as ImageIcon, Phone, Upload, User, X, XCircle } from 'lucide-react';
 import { AuthImage } from '../../../components/common/AuthImage';
+import { SkeletonList } from '../../../components/ui/Skeleton';
+import { LoadingButton, Spinner } from '../../../components/ui/Spinner';
 import { StatusBadge } from '../../../components/ui/StatusBadge';
 import { useLanguage } from '../../../app/providers/LanguageContext';
 import { tCurrency, tPaymentMethod, tSettlementType, tStatus } from '../../../lib/i18n/labels';
@@ -14,6 +16,9 @@ export function AdminFinancePage() {
   const [statusFilter, setStatusFilter] = useState<'PENDING' | 'APPROVED' | 'REJECTED' | ''>('PENDING');
   const [settlements, setSettlements] = useState<ClinicSettlement[]>([]);
   const [payouts, setPayouts] = useState<PayoutRequest[]>([]);
+  const [loadingSettlements, setLoadingSettlements] = useState(true);
+  const [loadingPayouts, setLoadingPayouts] = useState(true);
+  const reqSeqRef = useRef(0);
 
   // Detail & Review Modals
   const [activeSettlement, setActiveSettlement] = useState<ClinicSettlement | null>(null);
@@ -26,17 +31,36 @@ export function AdminFinancePage() {
   const [uploadingReceipt, setUploadingReceipt] = useState(false);
 
   const [actionErr, setActionErr] = useState('');
-  const [submitting, setSubmitting] = useState(false);
+  const [submittingAction, setSubmittingAction] = useState<'approve' | 'reject' | null>(null);
 
-  const load = () => {
+  const load = useCallback(() => {
+    const seq = ++reqSeqRef.current;
     const params = statusFilter ? { status: statusFilter } : {};
-    api.get<ApiResponse<PageResponse<ClinicSettlement>>>('/api/v1/admin/settlements', { params })
-      .then((r) => setSettlements(r.data.data.content));
-    api.get<ApiResponse<PageResponse<PayoutRequest>>>('/api/v1/admin/payouts', { params })
-      .then((r) => setPayouts(r.data.data.content));
-  };
+    setLoadingSettlements(true);
+    setLoadingPayouts(true);
+    api
+      .get<ApiResponse<PageResponse<ClinicSettlement>>>('/api/v1/admin/settlements', { params })
+      .then((r) => {
+        if (reqSeqRef.current === seq) setSettlements(r.data.data.content);
+      })
+      .catch(() => {})
+      .finally(() => {
+        if (reqSeqRef.current === seq) setLoadingSettlements(false);
+      });
+    api
+      .get<ApiResponse<PageResponse<PayoutRequest>>>('/api/v1/admin/payouts', { params })
+      .then((r) => {
+        if (reqSeqRef.current === seq) setPayouts(r.data.data.content);
+      })
+      .catch(() => {})
+      .finally(() => {
+        if (reqSeqRef.current === seq) setLoadingPayouts(false);
+      });
+  }, [statusFilter]);
 
-  useEffect(load, [statusFilter]);
+  useEffect(() => {
+    load();
+  }, [load]);
 
   const openSettlement = (s: ClinicSettlement) => {
     setActiveSettlement(s);
@@ -53,12 +77,12 @@ export function AdminFinancePage() {
   };
 
   const submitSettlementReview = async (approved: boolean) => {
-    if (!activeSettlement) return;
+    if (!activeSettlement || submittingAction) return;
     if (!approved && !settlementNote.trim()) {
       setActionErr(lang === 'ar' ? 'يرجى كتابة سبب الرفض أولاً' : 'Please provide a rejection reason');
       return;
     }
-    setSubmitting(true);
+    setSubmittingAction(approved ? 'approve' : 'reject');
     setActionErr('');
     try {
       await api.post(`/api/v1/admin/settlements/${activeSettlement.id}/review`, {
@@ -70,12 +94,12 @@ export function AdminFinancePage() {
     } catch (err) {
       setActionErr(extractErrorMessage(err));
     } finally {
-      setSubmitting(false);
+      setSubmittingAction(null);
     }
   };
 
   const uploadPayoutReceipt = async (file: File | undefined) => {
-    if (!file) return;
+    if (!file || uploadingReceipt) return;
     setUploadingReceipt(true);
     setActionErr('');
     try {
@@ -92,7 +116,7 @@ export function AdminFinancePage() {
   };
 
   const submitPayoutReview = async (approved: boolean) => {
-    if (!activePayout) return;
+    if (!activePayout || submittingAction) return;
     if (approved && !payoutRef.trim()) {
       setActionErr(lang === 'ar' ? 'رقم مرجع التحويل مطلوب عند تأكيد الدفع' : 'Transfer reference is required to approve');
       return;
@@ -101,7 +125,7 @@ export function AdminFinancePage() {
       setActionErr(lang === 'ar' ? 'يرجى كتابة سبب الرفض أولاً' : 'Please provide a rejection reason');
       return;
     }
-    setSubmitting(true);
+    setSubmittingAction(approved ? 'approve' : 'reject');
     setActionErr('');
     try {
       await api.post(`/api/v1/admin/payouts/${activePayout.id}/review`, {
@@ -115,7 +139,7 @@ export function AdminFinancePage() {
     } catch (err) {
       setActionErr(extractErrorMessage(err));
     } finally {
-      setSubmitting(false);
+      setSubmittingAction(null);
     }
   };
 
@@ -151,129 +175,141 @@ export function AdminFinancePage() {
       {/* Clinic Settlements */}
       <section className="space-y-3">
         <h2 className="text-lg font-extrabold text-slate-900">
-          {lang === 'ar' ? `تسويات وشحن العيادات (${settlements.length})` : `Clinic Settlements (${settlements.length})`}
+          {lang === 'ar'
+            ? `تسويات وشحن العيادات${loadingSettlements ? '' : ` (${settlements.length})`}`
+            : `Clinic Settlements${loadingSettlements ? '' : ` (${settlements.length})`}`}
         </h2>
-        <div className="grid gap-3">
-          {settlements.map((s) => (
-            <div
-              key={s.id}
-              onClick={() => openSettlement(s)}
-              className="bg-white rounded-2xl border border-slate-200 hover:border-[#0F4C5C]/50 p-4 sm:p-5 flex flex-wrap items-center justify-between gap-4 cursor-pointer transition-colors"
-            >
-              <div className="space-y-1">
-                <div className="flex items-center gap-2 flex-wrap">
-                  <Building2 className="w-4 h-4 text-[#0F4C5C]" />
-                  <p className="font-extrabold text-slate-900">
-                    {s.clinicName ?? (lang === 'ar' ? `عيادة #${s.clinicId}` : `Clinic #${s.clinicId}`)}
-                    {s.doctorName ? <span className="text-xs font-semibold text-slate-500"> ({s.doctorName})</span> : null}
+        {loadingSettlements ? (
+          <SkeletonList rows={3} withAction />
+        ) : (
+          <div className="grid gap-3 rf-fade-in">
+            {settlements.map((s) => (
+              <div
+                key={s.id}
+                onClick={() => openSettlement(s)}
+                className="bg-white rounded-2xl border border-slate-200 hover:border-[#0F4C5C]/50 p-4 sm:p-5 flex flex-wrap items-center justify-between gap-4 cursor-pointer transition-colors"
+              >
+                <div className="space-y-1">
+                  <div className="flex items-center gap-2 flex-wrap">
+                    <Building2 className="w-4 h-4 text-[#0F4C5C]" />
+                    <p className="font-extrabold text-slate-900">
+                      {s.clinicName ?? (lang === 'ar' ? `عيادة #${s.clinicId}` : `Clinic #${s.clinicId}`)}
+                      {s.doctorName ? <span className="text-xs font-semibold text-slate-500"> ({s.doctorName})</span> : null}
+                    </p>
+                    <span className="font-extrabold text-[#0F4C5C] text-sm">{s.amount} {cur}</span>
+                    <span className="text-xs px-2 py-0.5 rounded-md bg-slate-100 text-slate-700 font-bold">
+                      {tPaymentMethod(s.paymentMethod, lang)}
+                    </span>
+                  </div>
+                  <p className="text-xs text-slate-600">
+                    {lang === 'ar' ? 'مرجع:' : 'Ref:'} <span className="font-mono font-bold">{s.transferReference}</span>
+                    {s.senderAccount ? ` • ${lang === 'ar' ? 'المُحوِّل:' : 'From:'} ${s.senderAccount}` : ''}
+                    {' • '}{tSettlementType(s.settlementType, lang)}
                   </p>
-                  <span className="font-extrabold text-[#0F4C5C] text-sm">{s.amount} {cur}</span>
-                  <span className="text-xs px-2 py-0.5 rounded-md bg-slate-100 text-slate-700 font-bold">
-                    {tPaymentMethod(s.paymentMethod, lang)}
-                  </span>
+                  <p className="text-[11px] text-slate-400">
+                    {new Date(s.createdAt).toLocaleString(lang === 'ar' ? 'ar-EG' : 'en-US')}
+                    {s.clinicCity ? ` • ${s.clinicCity}` : ''}
+                  </p>
                 </div>
-                <p className="text-xs text-slate-600">
-                  {lang === 'ar' ? 'مرجع:' : 'Ref:'} <span className="font-mono font-bold">{s.transferReference}</span>
-                  {s.senderAccount ? ` • ${lang === 'ar' ? 'المُحوِّل:' : 'From:'} ${s.senderAccount}` : ''}
-                  {' • '}{tSettlementType(s.settlementType, lang)}
-                </p>
-                <p className="text-[11px] text-slate-400">
-                  {new Date(s.createdAt).toLocaleString(lang === 'ar' ? 'ar-EG' : 'en-US')}
-                  {s.clinicCity ? ` • ${s.clinicCity}` : ''}
-                </p>
-              </div>
 
-              <div className="flex items-center gap-2 flex-wrap">
-                {s.receiptUrl && (
-                  <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-[#EAF4F6] text-[#0F4C5C] text-xs font-bold">
-                    <ImageIcon className="w-3.5 h-3.5" />
-                    <span>{lang === 'ar' ? 'صورة الإيصال' : 'Receipt'}</span>
-                  </span>
-                )}
-                <StatusBadge status={s.status} />
-                <button
-                  type="button"
-                  onClick={(e) => {
-                    e.stopPropagation();
-                    openSettlement(s);
-                  }}
-                  className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-[#0F4C5C] text-white text-xs font-bold"
-                >
-                  <Eye className="w-4 h-4" />
-                  <span>{lang === 'ar' ? 'التفاصيل والإيصال' : 'View Details'}</span>
-                </button>
+                <div className="flex items-center gap-2 flex-wrap">
+                  {s.receiptUrl && (
+                    <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-[#EAF4F6] text-[#0F4C5C] text-xs font-bold">
+                      <ImageIcon className="w-3.5 h-3.5" />
+                      <span>{lang === 'ar' ? 'صورة الإيصال' : 'Receipt'}</span>
+                    </span>
+                  )}
+                  <StatusBadge status={s.status} />
+                  <button
+                    type="button"
+                    onClick={(e) => {
+                      e.stopPropagation();
+                      openSettlement(s);
+                    }}
+                    className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-[#0F4C5C] text-white text-xs font-bold"
+                  >
+                    <Eye className="w-4 h-4" />
+                    <span>{lang === 'ar' ? 'التفاصيل والإيصال' : 'View Details'}</span>
+                  </button>
+                </div>
               </div>
-            </div>
-          ))}
-          {settlements.length === 0 && (
-            <p className="text-sm text-slate-500 bg-white rounded-2xl border border-slate-200 p-6 text-center">
-              {lang === 'ar' ? 'لا توجد تسويات في هذه الحالة' : 'No settlements found'}
-            </p>
-          )}
-        </div>
+            ))}
+            {settlements.length === 0 && (
+              <p className="text-sm text-slate-500 bg-white rounded-2xl border border-slate-200 p-6 text-center">
+                {lang === 'ar' ? 'لا توجد تسويات في هذه الحالة' : 'No settlements found'}
+              </p>
+            )}
+          </div>
+        )}
       </section>
 
       {/* Blogger Payouts */}
       <section className="space-y-3">
         <h2 className="text-lg font-extrabold text-slate-900">
-          {lang === 'ar' ? `طلبات سحب البلوجرز (${payouts.length})` : `Blogger Payouts (${payouts.length})`}
+          {lang === 'ar'
+            ? `طلبات سحب البلوجرز${loadingPayouts ? '' : ` (${payouts.length})`}`
+            : `Blogger Payouts${loadingPayouts ? '' : ` (${payouts.length})`}`}
         </h2>
-        <div className="grid gap-3">
-          {payouts.map((p) => (
-            <div
-              key={p.id}
-              onClick={() => openPayout(p)}
-              className="bg-white rounded-2xl border border-slate-200 hover:border-[#0F4C5C]/50 p-4 sm:p-5 flex flex-wrap items-center justify-between gap-4 cursor-pointer transition-colors"
-            >
-              <div className="space-y-1">
-                <div className="flex items-center gap-2 flex-wrap">
-                  <User className="w-4 h-4 text-[#D97706]" />
-                  <p className="font-extrabold text-slate-900">
-                    {p.bloggerName ?? (lang === 'ar' ? `بلوجر #${p.bloggerUserId}` : `Blogger #${p.bloggerUserId}`)}
+        {loadingPayouts ? (
+          <SkeletonList rows={3} withAction />
+        ) : (
+          <div className="grid gap-3 rf-fade-in">
+            {payouts.map((p) => (
+              <div
+                key={p.id}
+                onClick={() => openPayout(p)}
+                className="bg-white rounded-2xl border border-slate-200 hover:border-[#0F4C5C]/50 p-4 sm:p-5 flex flex-wrap items-center justify-between gap-4 cursor-pointer transition-colors"
+              >
+                <div className="space-y-1">
+                  <div className="flex items-center gap-2 flex-wrap">
+                    <User className="w-4 h-4 text-[#D97706]" />
+                    <p className="font-extrabold text-slate-900">
+                      {p.bloggerName ?? (lang === 'ar' ? `بلوجر #${p.bloggerUserId}` : `Blogger #${p.bloggerUserId}`)}
+                    </p>
+                    <span className="font-extrabold text-[#D97706] text-sm">{p.amount} {cur}</span>
+                    <span className="text-xs px-2 py-0.5 rounded-md bg-slate-100 text-slate-700 font-bold">
+                      {tPaymentMethod(p.paymentMethod, lang)}
+                    </span>
+                  </div>
+                  <p className="text-xs text-slate-600">
+                    {lang === 'ar' ? 'حساب الاستلام:' : 'To:'} <span className="font-mono font-bold" dir="ltr">{p.destinationAccount}</span>
+                    {p.transferReference ? ` • ${lang === 'ar' ? 'مرجع:' : 'Ref:'} ${p.transferReference}` : ''}
                   </p>
-                  <span className="font-extrabold text-[#D97706] text-sm">{p.amount} {cur}</span>
-                  <span className="text-xs px-2 py-0.5 rounded-md bg-slate-100 text-slate-700 font-bold">
-                    {tPaymentMethod(p.paymentMethod, lang)}
-                  </span>
+                  <p className="text-[11px] text-slate-400">
+                    {new Date(p.createdAt).toLocaleString(lang === 'ar' ? 'ar-EG' : 'en-US')}
+                    {p.bloggerPhone ? ` • ${p.bloggerPhone}` : ''}
+                  </p>
                 </div>
-                <p className="text-xs text-slate-600">
-                  {lang === 'ar' ? 'حساب الاستلام:' : 'To:'} <span className="font-mono font-bold" dir="ltr">{p.destinationAccount}</span>
-                  {p.transferReference ? ` • ${lang === 'ar' ? 'مرجع:' : 'Ref:'} ${p.transferReference}` : ''}
-                </p>
-                <p className="text-[11px] text-slate-400">
-                  {new Date(p.createdAt).toLocaleString(lang === 'ar' ? 'ar-EG' : 'en-US')}
-                  {p.bloggerPhone ? ` • ${p.bloggerPhone}` : ''}
-                </p>
-              </div>
 
-              <div className="flex items-center gap-2 flex-wrap">
-                {p.receiptUrl && (
-                  <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-[#EAF4F6] text-[#0F4C5C] text-xs font-bold">
-                    <ImageIcon className="w-3.5 h-3.5" />
-                    <span>{lang === 'ar' ? 'إيصال الدفع' : 'Receipt'}</span>
-                  </span>
-                )}
-                <StatusBadge status={p.status} />
-                <button
-                  type="button"
-                  onClick={(e) => {
-                    e.stopPropagation();
-                    openPayout(p);
-                  }}
-                  className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-[#0F4C5C] text-white text-xs font-bold"
-                >
-                  <Eye className="w-4 h-4" />
-                  <span>{lang === 'ar' ? 'التفاصيل' : 'View Details'}</span>
-                </button>
+                <div className="flex items-center gap-2 flex-wrap">
+                  {p.receiptUrl && (
+                    <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-[#EAF4F6] text-[#0F4C5C] text-xs font-bold">
+                      <ImageIcon className="w-3.5 h-3.5" />
+                      <span>{lang === 'ar' ? 'إيصال الدفع' : 'Receipt'}</span>
+                    </span>
+                  )}
+                  <StatusBadge status={p.status} />
+                  <button
+                    type="button"
+                    onClick={(e) => {
+                      e.stopPropagation();
+                      openPayout(p);
+                    }}
+                    className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-[#0F4C5C] text-white text-xs font-bold"
+                  >
+                    <Eye className="w-4 h-4" />
+                    <span>{lang === 'ar' ? 'التفاصيل' : 'View Details'}</span>
+                  </button>
+                </div>
               </div>
-            </div>
-          ))}
-          {payouts.length === 0 && (
-            <p className="text-sm text-slate-500 bg-white rounded-2xl border border-slate-200 p-6 text-center">
-              {lang === 'ar' ? 'لا توجد طلبات سحب في هذه الحالة' : 'No payouts found'}
-            </p>
-          )}
-        </div>
+            ))}
+            {payouts.length === 0 && (
+              <p className="text-sm text-slate-500 bg-white rounded-2xl border border-slate-200 p-6 text-center">
+                {lang === 'ar' ? 'لا توجد طلبات سحب في هذه الحالة' : 'No payouts found'}
+              </p>
+            )}
+          </div>
+        )}
       </section>
 
       {/* Clinic Settlement Details & Review Modal */}
@@ -376,24 +412,26 @@ export function AdminFinancePage() {
                 </div>
                 {actionErr && <p className="text-xs font-bold text-rose-600">{actionErr}</p>}
                 <div className="flex flex-wrap gap-2">
-                  <button
-                    type="button"
-                    disabled={submitting}
+                  <LoadingButton
+                    loading={submittingAction === 'approve'}
+                    disabled={submittingAction !== null}
+                    loadingText={lang === 'ar' ? 'جاري التأكيد...' : 'Approving...'}
                     onClick={() => void submitSettlementReview(true)}
-                    className="flex-1 inline-flex items-center justify-center gap-1.5 py-2.5 px-4 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-extrabold disabled:opacity-60"
+                    className="flex-1 py-2.5 px-4 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-extrabold"
                   >
                     <CheckCircle2 className="w-4 h-4" />
                     <span>{lang === 'ar' ? 'تأكيد وتحرير عمولات البلوجرز' : 'Approve & Release Commissions'}</span>
-                  </button>
-                  <button
-                    type="button"
-                    disabled={submitting}
+                  </LoadingButton>
+                  <LoadingButton
+                    loading={submittingAction === 'reject'}
+                    disabled={submittingAction !== null}
+                    loadingText={lang === 'ar' ? 'جاري الرفض...' : 'Rejecting...'}
                     onClick={() => void submitSettlementReview(false)}
-                    className="inline-flex items-center justify-center gap-1.5 py-2.5 px-4 rounded-xl bg-rose-50 hover:bg-rose-100 text-rose-700 border border-rose-200 text-xs font-extrabold disabled:opacity-60"
+                    className="py-2.5 px-4 rounded-xl bg-rose-50 hover:bg-rose-100 text-rose-700 border border-rose-200 text-xs font-extrabold"
                   >
                     <XCircle className="w-4 h-4" />
                     <span>{lang === 'ar' ? 'رفض التحويل' : 'Reject'}</span>
-                  </button>
+                  </LoadingButton>
                 </div>
               </div>
             )}
@@ -490,11 +528,18 @@ export function AdminFinancePage() {
                 </div>
 
                 <div>
-                  <label className="inline-flex items-center gap-2 px-3.5 py-2 rounded-xl border border-dashed border-slate-300 text-xs font-bold text-slate-700 hover:bg-slate-50 cursor-pointer">
-                    <Upload className="w-4 h-4 text-[#0F4C5C]" />
+                  <label
+                    aria-busy={uploadingReceipt || undefined}
+                    className={`inline-flex items-center gap-2 px-3.5 py-2 rounded-xl border border-dashed border-slate-300 text-xs font-bold text-slate-700 ${
+                      uploadingReceipt ? 'opacity-70 cursor-not-allowed pointer-events-none' : 'hover:bg-slate-50 cursor-pointer'
+                    }`}
+                  >
+                    {uploadingReceipt ? <Spinner className="w-4 h-4 text-[#0F4C5C]" /> : <Upload className="w-4 h-4 text-[#0F4C5C]" />}
                     <span>
                       {uploadingReceipt
-                        ? '...'
+                        ? lang === 'ar'
+                          ? 'جاري رفع الإيصال...'
+                          : 'Uploading receipt...'
                         : payoutReceiptUrl
                           ? lang === 'ar'
                             ? 'تم إرفاق صورة إيصال الدفع ✓'
@@ -507,7 +552,12 @@ export function AdminFinancePage() {
                       type="file"
                       accept="image/*"
                       className="hidden"
-                      onChange={(e) => void uploadPayoutReceipt(e.target.files?.[0])}
+                      disabled={uploadingReceipt}
+                      onChange={(e) => {
+                        const file = e.target.files?.[0];
+                        e.target.value = '';
+                        void uploadPayoutReceipt(file);
+                      }}
                     />
                   </label>
                 </div>
@@ -526,24 +576,26 @@ export function AdminFinancePage() {
                 {actionErr && <p className="text-xs font-bold text-rose-600">{actionErr}</p>}
 
                 <div className="flex flex-wrap gap-2">
-                  <button
-                    type="button"
-                    disabled={submitting || uploadingReceipt}
+                  <LoadingButton
+                    loading={submittingAction === 'approve'}
+                    disabled={submittingAction !== null || uploadingReceipt}
+                    loadingText={lang === 'ar' ? 'جاري التأكيد...' : 'Confirming...'}
                     onClick={() => void submitPayoutReview(true)}
-                    className="flex-1 inline-flex items-center justify-center gap-1.5 py-2.5 px-4 rounded-xl bg-[#0F4C5C] hover:bg-[#0A3743] text-white text-xs font-extrabold disabled:opacity-60"
+                    className="flex-1 py-2.5 px-4 rounded-xl bg-[#0F4C5C] hover:bg-[#0A3743] text-white text-xs font-extrabold"
                   >
                     <CheckCircle2 className="w-4 h-4" />
                     <span>{lang === 'ar' ? 'تأكيد إتمام التحويل' : 'Mark Paid'}</span>
-                  </button>
-                  <button
-                    type="button"
-                    disabled={submitting}
+                  </LoadingButton>
+                  <LoadingButton
+                    loading={submittingAction === 'reject'}
+                    disabled={submittingAction !== null}
+                    loadingText={lang === 'ar' ? 'جاري الرفض...' : 'Rejecting...'}
                     onClick={() => void submitPayoutReview(false)}
-                    className="inline-flex items-center justify-center gap-1.5 py-2.5 px-4 rounded-xl bg-rose-50 hover:bg-rose-100 text-rose-700 border border-rose-200 text-xs font-extrabold disabled:opacity-60"
+                    className="py-2.5 px-4 rounded-xl bg-rose-50 hover:bg-rose-100 text-rose-700 border border-rose-200 text-xs font-extrabold"
                   >
                     <XCircle className="w-4 h-4" />
                     <span>{lang === 'ar' ? 'رفض وإرجاع الرصيد' : 'Reject & Unlock'}</span>
-                  </button>
+                  </LoadingButton>
                 </div>
               </div>
             )}

@@ -13,6 +13,8 @@ import {
   Tag,
 } from 'lucide-react';
 import { WebsiteLayout } from '../../components/layout/WebsiteLayout';
+import { Skeleton, SkeletonGroup, SkeletonText } from '../../components/ui/Skeleton';
+import { LoadingButton } from '../../components/ui/Spinner';
 import { getAttribution, saveAttribution } from '../../features/affiliate-tracking/attribution';
 import { useLanguage } from '../../app/providers/LanguageContext';
 import { discountPercent, parseDoctors, parseSlots, tCity, tCurrency, tDay, tSpecialty } from '../../lib/utils/labels';
@@ -69,7 +71,7 @@ export function OfferDetailsPage() {
 
   const handleBook = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (!offer) return;
+    if (!offer || submitting) return;
     setError('');
     setSubmitting(true);
     try {
@@ -96,9 +98,84 @@ export function OfferDetailsPage() {
   if (loading) {
     return (
       <WebsiteLayout>
-        <div className="max-w-6xl mx-auto px-4 py-12">
-          <div className="h-96 rounded-3xl bg-slate-200/70 animate-pulse" />
-        </div>
+        <SkeletonGroup
+          className="max-w-6xl mx-auto px-4 sm:px-6 py-8 grid lg:grid-cols-3 gap-6 items-start"
+          label={lang === 'ar' ? 'جاري تحميل تفاصيل العرض...' : 'Loading offer details...'}
+        >
+          {/* Left/Main Offer & Clinic Info Skeleton */}
+          <div className="lg:col-span-2 space-y-6">
+            <div className="bg-white rounded-3xl border border-slate-200 overflow-hidden shadow-xs">
+              <div className="relative h-56 sm:h-64">
+                <Skeleton className="h-full w-full rounded-none" />
+                <div className="absolute top-4 start-4 flex gap-2">
+                  <Skeleton className="h-6 w-24 rounded-full" />
+                  <Skeleton className="h-6 w-20 rounded-full" />
+                </div>
+              </div>
+              <div className="p-6 space-y-5">
+                <div className="space-y-3">
+                  <Skeleton className="h-8 w-3/4" />
+                  <SkeletonText lines={2} />
+                </div>
+
+                {/* Price & Wait Time Skeleton */}
+                <div className="flex flex-wrap items-center justify-between gap-4 p-4 rounded-2xl bg-slate-50 border border-slate-200/80">
+                  <div className="space-y-2">
+                    <Skeleton className="h-3 w-36" />
+                    <Skeleton className="h-8 w-32" />
+                  </div>
+                  <Skeleton className="h-10 w-44 rounded-xl" />
+                </div>
+
+                {/* Performing Doctors Skeleton */}
+                <div className="space-y-2.5">
+                  <Skeleton className="h-4 w-48" />
+                  <div className="grid sm:grid-cols-2 gap-2.5">
+                    <div className="p-3 rounded-xl bg-slate-50 border border-slate-200/80 space-y-2">
+                      <Skeleton className="h-4 w-36" />
+                      <Skeleton className="h-3 w-28" />
+                    </div>
+                    <div className="p-3 rounded-xl bg-slate-50 border border-slate-200/80 space-y-2">
+                      <Skeleton className="h-4 w-32" />
+                      <Skeleton className="h-3 w-24" />
+                    </div>
+                  </div>
+                </div>
+
+                {/* Clinic Card Skeleton */}
+                <div className="p-4 rounded-2xl bg-slate-50 border border-slate-200/80 space-y-3">
+                  <div className="flex items-center justify-between gap-2">
+                    <Skeleton className="h-5 w-44" />
+                    <Skeleton className="h-4 w-32" />
+                  </div>
+                  <div className="flex flex-wrap gap-3">
+                    <Skeleton className="h-4 w-40" />
+                    <Skeleton className="h-4 w-24" />
+                    <Skeleton className="h-4 w-28" />
+                  </div>
+                </div>
+              </div>
+            </div>
+          </div>
+
+          {/* Right Sticky Fast Booking Form Skeleton */}
+          <div className="bg-white rounded-3xl border-2 border-slate-200 p-6 shadow-lg space-y-5">
+            <div className="space-y-2">
+              <Skeleton className="h-6 w-40" />
+              <Skeleton className="h-3 w-56" />
+            </div>
+            <div className="space-y-4">
+              {[1, 2, 3, 4].map((i) => (
+                <div key={i} className="space-y-1.5">
+                  <Skeleton className="h-3 w-28" />
+                  <Skeleton className="h-11 w-full rounded-xl" />
+                </div>
+              ))}
+              <Skeleton className="h-12 w-full rounded-xl" />
+              <Skeleton className="h-12 w-full rounded-xl" />
+            </div>
+          </div>
+        </SkeletonGroup>
       </WebsiteLayout>
     );
   }
@@ -125,7 +202,7 @@ export function OfferDetailsPage() {
 
   return (
     <WebsiteLayout>
-      <div className="max-w-6xl mx-auto px-4 sm:px-6 py-8 grid lg:grid-cols-3 gap-6 items-start">
+      <div className="max-w-6xl mx-auto px-4 sm:px-6 py-8 grid lg:grid-cols-3 gap-6 items-start rf-fade-in">
         {/* Left/Main Offer & Clinic Info */}
         <div className="lg:col-span-2 space-y-6">
           <div className="bg-white rounded-3xl border border-slate-200 overflow-hidden shadow-xs">
@@ -355,19 +432,14 @@ export function OfferDetailsPage() {
 
             {error && <p className="text-xs font-bold text-rose-600 bg-rose-50 p-3 rounded-xl border border-rose-200">{error}</p>}
 
-            <button
+            <LoadingButton
               type="submit"
-              disabled={submitting}
-              className="w-full py-3.5 rounded-xl bg-[#F59E0B] hover:bg-[#D97706] text-slate-950 font-black text-sm shadow-sm disabled:opacity-60 min-h-[48px]"
+              loading={submitting}
+              loadingText={lang === 'ar' ? 'جاري تأكيد الحجز...' : 'Confirming...'}
+              className="w-full py-3.5 rounded-xl bg-[#F59E0B] hover:bg-[#D97706] text-slate-950 font-black text-sm shadow-sm min-h-[48px]"
             >
-              {submitting
-                ? lang === 'ar'
-                  ? 'جاري تأكيد الحجز...'
-                  : 'Confirming...'
-                : lang === 'ar'
-                  ? 'تأكيد الحجز والحصول على QR'
-                  : 'Confirm Booking & Get QR'}
-            </button>
+              {lang === 'ar' ? 'تأكيد الحجز والحصول على QR' : 'Confirm Booking & Get QR'}
+            </LoadingButton>
           </form>
         </div>
       </div>

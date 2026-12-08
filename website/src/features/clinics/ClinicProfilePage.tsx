@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react';
 import { Link, useParams } from 'react-router-dom';
 import { Building2, CheckCircle2, ExternalLink, MapPin, Phone } from 'lucide-react';
 import { WebsiteLayout } from '../../components/layout/WebsiteLayout';
+import { Skeleton, SkeletonGroup, SkeletonTileGrid } from '../../components/ui/Skeleton';
 import { OfferCard } from '../offers/OfferCard';
 import { useLanguage } from '../../app/providers/LanguageContext';
 import { tCity, tSpecialty } from '../../lib/utils/labels';
@@ -16,6 +17,7 @@ export function ClinicProfilePage() {
 
   useEffect(() => {
     if (!clinicToken) return;
+    setLoading(true);
     api
       .get<ApiResponse<PublicClinic>>(`/api/v1/public/clinics/${encodeURIComponent(clinicToken)}`)
       .then((r) => setClinic(r.data.data))
@@ -26,9 +28,34 @@ export function ClinicProfilePage() {
   if (loading) {
     return (
       <WebsiteLayout>
-        <div className="max-w-6xl mx-auto px-4 py-12">
-          <div className="h-64 rounded-3xl bg-slate-200/70 animate-pulse" />
-        </div>
+        <SkeletonGroup
+          className="max-w-6xl mx-auto px-4 sm:px-6 py-8 space-y-8"
+          label={lang === 'ar' ? 'جاري تحميل ملف العيادة...' : 'Loading clinic profile...'}
+        >
+          <div className="bg-white rounded-3xl border border-slate-200 p-6 flex flex-col sm:flex-row gap-6 items-start">
+            <Skeleton className="w-full sm:w-44 h-40 rounded-2xl shrink-0" />
+            <div className="space-y-3 flex-1 w-full">
+              <div className="flex flex-wrap items-center gap-2">
+                <Skeleton className="h-7 w-56" />
+                <Skeleton className="h-6 w-24 rounded-full" />
+              </div>
+              <Skeleton className="h-3.5 w-64 max-w-full" />
+              <div className="flex flex-wrap items-center gap-3">
+                <Skeleton className="h-4 w-52" />
+                <Skeleton className="h-7 w-36 rounded-lg" />
+              </div>
+              <div className="flex flex-wrap gap-2 pt-1">
+                <Skeleton className="h-8 w-32 rounded-xl" />
+                <Skeleton className="h-8 w-32 rounded-xl" />
+              </div>
+            </div>
+          </div>
+
+          <section className="space-y-4">
+            <Skeleton className="h-6 w-52" />
+            <SkeletonTileGrid count={3} className="grid sm:grid-cols-2 lg:grid-cols-3 gap-5" />
+          </section>
+        </SkeletonGroup>
       </WebsiteLayout>
     );
   }
@@ -53,7 +80,7 @@ export function ClinicProfilePage() {
 
   return (
     <WebsiteLayout>
-      <div className="max-w-6xl mx-auto px-4 sm:px-6 py-8 space-y-8">
+      <div className="max-w-6xl mx-auto px-4 sm:px-6 py-8 space-y-8 rf-fade-in">
         <div className="bg-white rounded-3xl border border-slate-200 p-6 flex flex-col sm:flex-row gap-6 items-start">
           {clinic.imageUrl ? (
             <img src={clinic.imageUrl} alt={clinic.name} className="w-full sm:w-44 h-40 rounded-2xl object-cover border border-slate-200 shrink-0" />

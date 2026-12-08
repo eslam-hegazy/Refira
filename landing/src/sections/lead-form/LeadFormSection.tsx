@@ -5,7 +5,6 @@ import { motion } from 'framer-motion';
 import {
   AlertCircle,
   CheckCircle2,
-  Loader2,
   MessageCircle,
   Plus,
   Sparkles,
@@ -36,6 +35,15 @@ const ALL_PLATFORMS = ['INSTAGRAM', 'TIKTOK', 'YOUTUBE', 'FACEBOOK'] as const;
 
 const inputClasses =
   'w-full min-h-[48px] px-4 py-3 rounded-xl bg-white border border-slate-300 text-slate-900 placeholder:text-slate-400 focus:outline-none focus:border-[#0F4C5C] focus:ring-3 focus:ring-[#0F4C5C]/15 transition-all';
+
+function SubmitSpinner() {
+  return (
+    <svg className="w-5 h-5 animate-spin shrink-0" viewBox="0 0 24 24" fill="none" aria-hidden="true">
+      <circle cx="12" cy="12" r="10" stroke="currentColor" strokeWidth="3" className="opacity-25" />
+      <path d="M22 12a10 10 0 0 0-10-10" stroke="currentColor" strokeWidth="3" strokeLinecap="round" />
+    </svg>
+  );
+}
 
 export function LeadFormSection({
   activeTab,
@@ -511,11 +519,12 @@ export function LeadFormSection({
                     <button
                       type="submit"
                       disabled={isSubmitting}
-                      className="w-full inline-flex items-center justify-center gap-2 min-h-[54px] px-6 py-3.5 rounded-2xl bg-[#F59E0B] hover:bg-[#D97706] disabled:opacity-70 text-slate-950 hover:text-white font-extrabold text-base shadow-md shadow-[#F59E0B]/25 transition-all cursor-pointer"
+                      aria-busy={isSubmitting || undefined}
+                      className="w-full inline-flex items-center justify-center gap-2 min-h-[54px] px-6 py-3.5 rounded-2xl bg-[#F59E0B] hover:bg-[#D97706] disabled:opacity-70 disabled:cursor-not-allowed text-slate-950 hover:text-white font-extrabold text-base shadow-md shadow-[#F59E0B]/25 transition-all cursor-pointer"
                     >
                       {isSubmitting ? (
                         <>
-                          <Loader2 className="w-5 h-5 animate-spin" />
+                          <SubmitSpinner />
                           <span>{f.submittingDoctor}</span>
                         </>
                       ) : (
@@ -725,11 +734,12 @@ export function LeadFormSection({
                     <button
                       type="submit"
                       disabled={isSubmitting}
-                      className="w-full inline-flex items-center justify-center gap-2 min-h-[54px] px-6 py-3.5 rounded-2xl bg-[#F59E0B] hover:bg-[#D97706] disabled:opacity-70 text-slate-950 hover:text-white font-extrabold text-base shadow-md shadow-[#F59E0B]/25 transition-all cursor-pointer"
+                      aria-busy={isSubmitting || undefined}
+                      className="w-full inline-flex items-center justify-center gap-2 min-h-[54px] px-6 py-3.5 rounded-2xl bg-[#F59E0B] hover:bg-[#D97706] disabled:opacity-70 disabled:cursor-not-allowed text-slate-950 hover:text-white font-extrabold text-base shadow-md shadow-[#F59E0B]/25 transition-all cursor-pointer"
                     >
                       {isSubmitting ? (
                         <>
-                          <Loader2 className="w-5 h-5 animate-spin" />
+                          <SubmitSpinner />
                           <span>{f.submittingBlogger}</span>
                         </>
                       ) : (

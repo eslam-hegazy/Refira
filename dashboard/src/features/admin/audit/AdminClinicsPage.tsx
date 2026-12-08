@@ -1,7 +1,10 @@
 import { useEffect, useState } from 'react';
 import { AlertTriangle, History, Settings2, ShieldAlert, X } from 'lucide-react';
+import { Skeleton, SkeletonGroup, SkeletonList } from '../../../components/ui/Skeleton';
+import { LoadingButton } from '../../../components/ui/Spinner';
 import { StatusBadge } from '../../../components/ui/StatusBadge';
 import { useLanguage } from '../../../app/providers/LanguageContext';
+import { useAction } from '../../../lib/hooks/useAction';
 import { tCurrency, tSpecialty, tStatus } from '../../../lib/i18n/labels';
 import { api, extractErrorMessage } from '../../../services/api/client';
 import type { ApiResponse, Clinic, ClinicRiskAlert, ClinicViolation, PageResponse } from '../../../services/api/types';
@@ -10,7 +13,9 @@ export function AdminClinicsPage() {
   const { lang } = useLanguage();
   const cur = tCurrency(lang);
   const [clinics, setClinics] = useState<Clinic[]>([]);
+  const [loading, setLoading] = useState(true);
   const [alerts, setAlerts] = useState<ClinicRiskAlert[]>([]);
+  const [togglingId, setTogglingId] = useState<number | null>(null);
 
   // Strike modal
   const [strikeClinic, setStrikeClinic] = useState<Clinic | null>(null);
@@ -27,18 +32,25 @@ export function AdminClinicsPage() {
   // Violations history modal
   const [historyClinic, setHistoryClinic] = useState<Clinic | null>(null);
   const [violations, setViolations] = useState<ClinicViolation[]>([]);
+  const [loadingHistory, setLoadingHistory] = useState(false);
 
   const [err, setErr] = useState('');
 
-  const load = () => {
-    api.get<ApiResponse<PageResponse<Clinic>>>('/api/v1/admin/clinics').then((r) => setClinics(r.data.data.content));
+  const load = (showSkeleton = false) => {
+    if (showSkeleton) setLoading(true);
+    api
+      .get<ApiResponse<PageResponse<Clinic>>>('/api/v1/admin/clinics')
+      .then((r) => setClinics(r.data.data.content))
+      .catch(() => {})
+      .finally(() => setLoading(false));
     api.get<ApiResponse<ClinicRiskAlert[]>>('/api/v1/admin/clinics/risk-alerts').then((r) => setAlerts(r.data.data)).catch(() => {});
   };
 
-  useEffect(load, []);
+  useEffect(() => {
+    load(true);
+  }, []);
 
-  const submitStrike = async (e: React.FormEvent) => {
-    e.preventDefault();
+  const [runSubmitStrike, submittingStrike] = useAction(async () => {
     if (!strikeClinic) return;
     setErr('');
     try {
@@ -51,14 +63,18 @@ export function AdminClinicsPage() {
       setStrikeReason('');
       setStrikeBookingId('');
       setForceComplete(false);
-      load();
+      load(false);
     } catch (ex) {
       setErr(extractErrorMessage(ex));
     }
+  });
+
+  const submitStrike = (e: React.FormEvent) => {
+    e.preventDefault();
+    void runSubmitStrike();
   };
 
-  const submitEditClinic = async (e: React.FormEvent) => {
-    e.preventDefault();
+  const [runSubmitEdit, submittingEdit] = useAction(async () => {
     if (!editClinic) return;
     setErr('');
     try {
@@ -68,22 +84,41 @@ export function AdminClinicsPage() {
         verify: verifyClinic || undefined,
       });
       setEditClinic(null);
-      load();
+      load(false);
     } catch (ex) {
       setErr(extractErrorMessage(ex));
     }
+  });
+
+  const submitEditClinic = (e: React.FormEvent) => {
+    e.preventDefault();
+    void runSubmitEdit();
   };
 
   const openHistory = async (c: Clinic) => {
     setHistoryClinic(c);
-    const res = await api.get<ApiResponse<ClinicViolation[]>>(`/api/v1/admin/clinics/${c.id}/violations`);
-    setViolations(res.data.data);
+    setViolations([]);
+    setLoadingHistory(true);
+    try {
+      const res = await api.get<ApiResponse<ClinicViolation[]>>(`/api/v1/admin/clinics/${c.id}/violations`);
+      setViolations(res.data.data ?? []);
+    } catch {
+      setViolations([]);
+    } finally {
+      setLoadingHistory(false);
+    }
   };
 
   const toggleStatus = async (clinic: Clinic) => {
-    const next = clinic.status === 'SUSPENDED' ? 'ACTIVE' : 'SUSPENDED';
-    await api.patch(`/api/v1/admin/clinics/${clinic.id}`, { status: next });
-    load();
+    if (togglingId === clinic.id) return;
+    setTogglingId(clinic.id);
+    try {
+      const next = clinic.status === 'SUSPENDED' ? 'ACTIVE' : 'SUSPENDED';
+      await api.patch(`/api/v1/admin/clinics/${clinic.id}`, { status: next });
+      load(false);
+    } finally {
+      setTogglingId(null);
+    }
   };
 
   return (
@@ -117,72 +152,83 @@ export function AdminClinicsPage() {
         </div>
       )}
 
-      <div className="grid gap-3">
-        {clinics.map((c) => (
-          <div key={c.id} className="bg-white rounded-2xl border border-slate-200 p-5 flex flex-wrap items-center justify-between gap-4">
-            <div className="space-y-1">
-              <div className="flex items-center gap-2 flex-wrap">
-                <h3 className="font-extrabold text-slate-900">{c.name}</h3>
-                <StatusBadge status={c.status} />
-                {c.strikesCount > 0 && (
-                  <span className="text-xs font-extrabold text-rose-700 bg-rose-50 px-2 py-0.5 rounded-full">
-                    {lang === 'ar' ? `مخالفات: ${c.strikesCount}` : `Strikes: ${c.strikesCount}`}
-                  </span>
-                )}
+      {loading ? (
+        <SkeletonList rows={4} withAction />
+      ) : (
+        <div className="grid gap-3 rf-fade-in">
+          {clinics.map((c) => (
+            <div key={c.id} className="bg-white rounded-2xl border border-slate-200 p-5 flex flex-wrap items-center justify-between gap-4">
+              <div className="space-y-1">
+                <div className="flex items-center gap-2 flex-wrap">
+                  <h3 className="font-extrabold text-slate-900">{c.name}</h3>
+                  <StatusBadge status={c.status} />
+                  {c.strikesCount > 0 && (
+                    <span className="text-xs font-extrabold text-rose-700 bg-rose-50 px-2 py-0.5 rounded-full">
+                      {lang === 'ar' ? `مخالفات: ${c.strikesCount}` : `Strikes: ${c.strikesCount}`}
+                    </span>
+                  )}
+                </div>
+                <p className="text-xs text-slate-600">
+                  {tSpecialty(c.specialty, lang)} • {c.city} • {lang === 'ar' ? 'المديونية:' : 'Debt:'} <strong>{c.currentDebt}</strong> / {c.creditLimit} {cur}
+                  {c.licenseNumber ? ` • ${lang === 'ar' ? 'ترخيص:' : 'License:'} ${c.licenseNumber}` : ''}
+                </p>
               </div>
-              <p className="text-xs text-slate-600">
-                {tSpecialty(c.specialty, lang)} • {c.city} • {lang === 'ar' ? 'المديونية:' : 'Debt:'} <strong>{c.currentDebt}</strong> / {c.creditLimit} {cur}
-                {c.licenseNumber ? ` • ${lang === 'ar' ? 'ترخيص:' : 'License:'} ${c.licenseNumber}` : ''}
-              </p>
+              <div className="flex flex-wrap gap-2">
+                <button
+                  type="button"
+                  onClick={() => {
+                    setEditClinic(c);
+                    setLicenseNumber(c.licenseNumber ?? '');
+                    setCreditLimit(String(c.creditLimit));
+                    setVerifyClinic(false);
+                    setErr('');
+                  }}
+                  className="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl bg-[#EAF4F6] text-[#0F4C5C] text-xs font-bold"
+                >
+                  <Settings2 className="w-4 h-4" />
+                  <span>{lang === 'ar' ? 'توثيق / حد ائتماني' : 'Verify / Limit'}</span>
+                </button>
+                <button
+                  type="button"
+                  onClick={() => {
+                    setStrikeClinic(c);
+                    setStrikeReason('');
+                    setStrikeBookingId('');
+                    setForceComplete(false);
+                    setErr('');
+                  }}
+                  className="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl bg-amber-50 border border-amber-300 text-amber-900 text-xs font-bold"
+                >
+                  <ShieldAlert className="w-4 h-4" />
+                  <span>{lang === 'ar' ? 'تسجيل مخالفة' : 'Issue Strike'}</span>
+                </button>
+                <button
+                  type="button"
+                  onClick={() => void openHistory(c)}
+                  className="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl bg-slate-100 text-slate-700 text-xs font-bold"
+                >
+                  <History className="w-4 h-4" />
+                  <span>{lang === 'ar' ? 'السجل' : 'History'}</span>
+                </button>
+                <LoadingButton
+                  type="button"
+                  loading={togglingId === c.id}
+                  loadingText={lang === 'ar' ? 'جاري التحديث...' : 'Updating...'}
+                  onClick={() => void toggleStatus(c)}
+                  className="px-3.5 py-2 rounded-xl bg-slate-100 text-slate-800 text-xs font-bold"
+                >
+                  {c.status === 'SUSPENDED' ? (lang === 'ar' ? 'إعادة تفعيل' : 'Reactivate') : (lang === 'ar' ? 'إيقاف' : 'Suspend')}
+                </LoadingButton>
+              </div>
             </div>
-            <div className="flex flex-wrap gap-2">
-              <button
-                type="button"
-                onClick={() => {
-                  setEditClinic(c);
-                  setLicenseNumber(c.licenseNumber ?? '');
-                  setCreditLimit(String(c.creditLimit));
-                  setVerifyClinic(false);
-                  setErr('');
-                }}
-                className="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl bg-[#EAF4F6] text-[#0F4C5C] text-xs font-bold"
-              >
-                <Settings2 className="w-4 h-4" />
-                <span>{lang === 'ar' ? 'توثيق / حد ائتماني' : 'Verify / Limit'}</span>
-              </button>
-              <button
-                type="button"
-                onClick={() => {
-                  setStrikeClinic(c);
-                  setStrikeReason('');
-                  setStrikeBookingId('');
-                  setForceComplete(false);
-                  setErr('');
-                }}
-                className="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl bg-amber-50 border border-amber-300 text-amber-900 text-xs font-bold"
-              >
-                <ShieldAlert className="w-4 h-4" />
-                <span>{lang === 'ar' ? 'تسجيل مخالفة' : 'Issue Strike'}</span>
-              </button>
-              <button
-                type="button"
-                onClick={() => void openHistory(c)}
-                className="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl bg-slate-100 text-slate-700 text-xs font-bold"
-              >
-                <History className="w-4 h-4" />
-                <span>{lang === 'ar' ? 'السجل' : 'History'}</span>
-              </button>
-              <button
-                type="button"
-                onClick={() => toggleStatus(c)}
-                className="px-3.5 py-2 rounded-xl bg-slate-100 text-slate-800 text-xs font-bold"
-              >
-                {c.status === 'SUSPENDED' ? (lang === 'ar' ? 'إعادة تفعيل' : 'Reactivate') : (lang === 'ar' ? 'إيقاف' : 'Suspend')}
-              </button>
+          ))}
+          {clinics.length === 0 && (
+            <div className="bg-white rounded-2xl border border-slate-200 p-10 text-center text-sm text-slate-500">
+              {lang === 'ar' ? 'لا توجد عيادات مسجلة حالياً' : 'No clinics found'}
             </div>
-          </div>
-        ))}
-      </div>
+          )}
+        </div>
+      )}
 
       {/* Issue Strike Modal */}
       {strikeClinic && (
@@ -216,9 +262,14 @@ export function AdminClinicsPage() {
                 </label>
               )}
               {err && <p className="text-xs font-bold text-rose-600">{err}</p>}
-              <button type="submit" className="w-full py-2.5 rounded-xl bg-rose-600 text-white font-extrabold">
+              <LoadingButton
+                type="submit"
+                loading={submittingStrike}
+                loadingText={lang === 'ar' ? 'جاري التسجيل...' : 'Submitting...'}
+                className="w-full py-2.5 rounded-xl bg-rose-600 text-white font-extrabold"
+              >
                 {lang === 'ar' ? 'تأكيد تسجيل المخالفة' : 'Confirm Strike'}
-              </button>
+              </LoadingButton>
             </form>
           </div>
         </div>
@@ -252,9 +303,14 @@ export function AdminClinicsPage() {
                 <span>{lang === 'ar' ? 'توثيق العيادة وتفعيلها الآن' : 'Mark clinic verified & activate'}</span>
               </label>
               {err && <p className="text-xs font-bold text-rose-600">{err}</p>}
-              <button type="submit" className="w-full py-2.5 rounded-xl bg-[#0F4C5C] text-white font-extrabold">
+              <LoadingButton
+                type="submit"
+                loading={submittingEdit}
+                loadingText={lang === 'ar' ? 'جاري الحفظ...' : 'Saving...'}
+                className="w-full py-2.5 rounded-xl bg-[#0F4C5C] text-white font-extrabold"
+              >
                 {lang === 'ar' ? 'حفظ' : 'Save'}
-              </button>
+              </LoadingButton>
             </form>
           </div>
         </div>
@@ -272,25 +328,39 @@ export function AdminClinicsPage() {
                 <X className="w-5 h-5" />
               </button>
             </div>
-            <div className="space-y-2">
-              {violations.map((v) => (
-                <div key={v.id} className="p-3 rounded-xl border border-slate-200 text-xs space-y-1">
-                  <div className="flex items-center justify-between">
-                    <span className="font-extrabold text-rose-700">
-                      {lang === 'ar' ? `مخالفة #${v.strikeNumber} — ${tStatus(v.actionTaken, lang)}` : `Strike #${v.strikeNumber} — ${tStatus(v.actionTaken, lang)}`}
-                    </span>
-                    <span className="text-slate-400">{new Date(v.createdAt).toLocaleString(lang === 'ar' ? 'ar-EG' : 'en-US')}</span>
+            {loadingHistory ? (
+              <SkeletonGroup className="space-y-2">
+                {Array.from({ length: 3 }).map((_, i) => (
+                  <div key={i} className="p-3 rounded-xl border border-slate-200 space-y-2">
+                    <div className="flex items-center justify-between gap-2">
+                      <Skeleton className="h-3.5 w-40" />
+                      <Skeleton className="h-3 w-24" />
+                    </div>
+                    <Skeleton className="h-3 w-4/5" />
                   </div>
-                  <p className="text-slate-700">{v.reason}</p>
-                  {v.bookingId && <p className="text-slate-500">Booking ID: #{v.bookingId}</p>}
-                </div>
-              ))}
-              {violations.length === 0 && (
-                <p className="text-sm text-slate-500 text-center py-6">
-                  {lang === 'ar' ? 'لا توجد مخالفات مسجلة على هذه العيادة' : 'No violations recorded'}
-                </p>
-              )}
-            </div>
+                ))}
+              </SkeletonGroup>
+            ) : (
+              <div className="space-y-2 rf-fade-in">
+                {violations.map((v) => (
+                  <div key={v.id} className="p-3 rounded-xl border border-slate-200 text-xs space-y-1">
+                    <div className="flex items-center justify-between">
+                      <span className="font-extrabold text-rose-700">
+                        {lang === 'ar' ? `مخالفة #${v.strikeNumber} — ${tStatus(v.actionTaken, lang)}` : `Strike #${v.strikeNumber} — ${tStatus(v.actionTaken, lang)}`}
+                      </span>
+                      <span className="text-slate-400">{new Date(v.createdAt).toLocaleString(lang === 'ar' ? 'ar-EG' : 'en-US')}</span>
+                    </div>
+                    <p className="text-slate-700">{v.reason}</p>
+                    {v.bookingId && <p className="text-slate-500">Booking ID: #{v.bookingId}</p>}
+                  </div>
+                ))}
+                {violations.length === 0 && (
+                  <p className="text-sm text-slate-500 text-center py-6">
+                    {lang === 'ar' ? 'لا توجد مخالفات مسجلة على هذه العيادة' : 'No violations recorded'}
+                  </p>
+                )}
+              </div>
+            )}
           </div>
         </div>
       )}

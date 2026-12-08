@@ -1,6 +1,9 @@
-import { useEffect, useState } from 'react';
+import { useCallback, useEffect, useState } from 'react';
 import { Check, Copy, Eye, ExternalLink, MessageCircle, UserCheck, X } from 'lucide-react';
+import { SkeletonList } from '../../../components/ui/Skeleton';
+import { LoadingButton } from '../../../components/ui/Spinner';
 import { useLanguage } from '../../../app/providers/LanguageContext';
+import { useAction } from '../../../lib/hooks/useAction';
 import { tCity, tPlatform, tRole, tSpecialty, tStatus, type Lang } from '../../../lib/i18n/labels';
 import { api, extractErrorMessage } from '../../../services/api/client';
 import type { ApiResponse, LandingLead } from '../../../services/api/types';
@@ -8,6 +11,7 @@ import type { ApiResponse, LandingLead } from '../../../services/api/types';
 export function AdminLeadsPage() {
   const { lang } = useLanguage();
   const [leads, setLeads] = useState<LandingLead[]>([]);
+  const [loading, setLoading] = useState(true);
   const [filter, setFilter] = useState<string>('');
   const [selectedLead, setSelectedLead] = useState<LandingLead | null>(null);
   const [detailsLead, setDetailsLead] = useState<LandingLead | null>(null);
@@ -18,16 +22,23 @@ export function AdminLeadsPage() {
   const [convertedCreds, setConvertedCreds] = useState<{ email: string; temporaryPassword: string; phone: string } | null>(null);
   const [copied, setCopied] = useState(false);
 
-  const load = () => {
-    api
-      .get<ApiResponse<LandingLead[]>>('/api/v1/admin/leads', { params: filter ? { type: filter } : {} })
-      .then((r) => setLeads(r.data.data ?? []));
-  };
+  const load = useCallback(
+    (showSkeleton = true) => {
+      if (showSkeleton) setLoading(true);
+      api
+        .get<ApiResponse<LandingLead[]>>('/api/v1/admin/leads', { params: filter ? { type: filter } : {} })
+        .then((r) => setLeads(r.data.data ?? []))
+        .catch(() => {})
+        .finally(() => setLoading(false));
+    },
+    [filter]
+  );
 
-  useEffect(load, [filter]);
+  useEffect(() => {
+    load(true);
+  }, [load]);
 
-  const handleConvert = async (e: React.FormEvent) => {
-    e.preventDefault();
+  const [runConvert, converting] = useAction(async () => {
     if (!selectedLead) return;
     setError('');
     try {
@@ -47,10 +58,15 @@ export function AdminLeadsPage() {
       setSelectedLead(null);
       setEmail('');
       setLicenseNumber('');
-      load();
+      load(false);
     } catch (err) {
       setError(extractErrorMessage(err));
     }
+  });
+
+  const handleConvert = (e: React.FormEvent) => {
+    e.preventDefault();
+    void runConvert();
   };
 
   return (
@@ -118,74 +134,78 @@ export function AdminLeadsPage() {
         </div>
       )}
 
-      <div className="grid gap-3">
-        {leads.map((lead) => (
-          <div key={lead.id} className="bg-white rounded-2xl border border-slate-200 p-4 sm:p-5 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
-            <div className="space-y-1">
-              <div className="flex items-center gap-2 flex-wrap">
-                <span className={`px-2.5 py-0.5 rounded-full text-xs font-extrabold ${lead.leadType === 'DOCTOR' ? 'bg-[#EAF4F6] text-[#0F4C5C]' : 'bg-[#FEF3C7] text-[#B45309]'}`}>
-                  {tRole(lead.leadType, lang)}
-                </span>
-                <h3 className="font-extrabold text-slate-900">{lead.fullName}</h3>
-                {lead.entityName && <span className="text-xs text-slate-500">({lead.entityName})</span>}
-              </div>
-              <p className="text-xs text-slate-600">
-                {lang === 'ar' ? 'واتساب:' : 'WhatsApp:'} <span className="font-mono font-bold">{lead.whatsappPhone}</span>
-                {lead.city ? ` • ${tCity(lead.city, lang)}` : ''}
-                {lead.specialtyOrNiche ? ` • ${tSpecialty(lead.specialtyOrNiche, lang)}` : ''}
-              </p>
-              {lead.socialAccounts?.length > 0 && (
-                <div className="flex flex-wrap gap-2 pt-1">
-                  {lead.socialAccounts.map((sa, idx) => (
-                    <a
-                      key={idx}
-                      href={sa.profileUrl}
-                      target="_blank"
-                      rel="noreferrer"
-                      className="text-[11px] font-bold px-2.5 py-1 rounded-lg bg-slate-100 text-[#0F4C5C] hover:bg-[#EAF4F6]"
-                    >
-                      {tPlatform(sa.platform, lang)} ({sa.followersCount.toLocaleString()})
-                    </a>
-                  ))}
+      {loading ? (
+        <SkeletonList rows={4} withAction />
+      ) : (
+        <div className="grid gap-3 rf-fade-in">
+          {leads.map((lead) => (
+            <div key={lead.id} className="bg-white rounded-2xl border border-slate-200 p-4 sm:p-5 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+              <div className="space-y-1">
+                <div className="flex items-center gap-2 flex-wrap">
+                  <span className={`px-2.5 py-0.5 rounded-full text-xs font-extrabold ${lead.leadType === 'DOCTOR' ? 'bg-[#EAF4F6] text-[#0F4C5C]' : 'bg-[#FEF3C7] text-[#B45309]'}`}>
+                    {tRole(lead.leadType, lang)}
+                  </span>
+                  <h3 className="font-extrabold text-slate-900">{lead.fullName}</h3>
+                  {lead.entityName && <span className="text-xs text-slate-500">({lead.entityName})</span>}
                 </div>
-              )}
-            </div>
+                <p className="text-xs text-slate-600">
+                  {lang === 'ar' ? 'واتساب:' : 'WhatsApp:'} <span className="font-mono font-bold">{lead.whatsappPhone}</span>
+                  {lead.city ? ` • ${tCity(lead.city, lang)}` : ''}
+                  {lead.specialtyOrNiche ? ` • ${tSpecialty(lead.specialtyOrNiche, lang)}` : ''}
+                </p>
+                {lead.socialAccounts?.length > 0 && (
+                  <div className="flex flex-wrap gap-2 pt-1">
+                    {lead.socialAccounts.map((sa, idx) => (
+                      <a
+                        key={idx}
+                        href={sa.profileUrl}
+                        target="_blank"
+                        rel="noreferrer"
+                        className="text-[11px] font-bold px-2.5 py-1 rounded-lg bg-slate-100 text-[#0F4C5C] hover:bg-[#EAF4F6]"
+                      >
+                        {tPlatform(sa.platform, lang)} ({sa.followersCount.toLocaleString()})
+                      </a>
+                    ))}
+                  </div>
+                )}
+              </div>
 
-            <div className="flex flex-wrap items-center gap-2">
-              <button
-                type="button"
-                onClick={() => setDetailsLead(lead)}
-                className="inline-flex items-center gap-1.5 px-4 py-2.5 rounded-xl bg-white border border-slate-300 hover:border-[#0F4C5C] text-[#0F4C5C] text-xs font-extrabold"
-              >
-                <Eye className="w-4 h-4" />
-                {lang === 'ar' ? 'عرض التفاصيل' : 'View Details'}
-              </button>
-              {lead.converted ? (
-                <span className="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl bg-emerald-50 text-emerald-700 text-xs font-bold">
-                  <UserCheck className="w-4 h-4" />
-                  {lang === 'ar' ? 'تم التحويل لحساب' : 'Converted'}
-                </span>
-              ) : (
+              <div className="flex flex-wrap items-center gap-2">
                 <button
                   type="button"
-                  onClick={() => {
-                    setSelectedLead(lead);
-                    setError('');
-                  }}
-                  className="px-4 py-2.5 rounded-xl bg-[#F59E0B] hover:bg-[#D97706] text-slate-950 text-xs font-extrabold"
+                  onClick={() => setDetailsLead(lead)}
+                  className="inline-flex items-center gap-1.5 px-4 py-2.5 rounded-xl bg-white border border-slate-300 hover:border-[#0F4C5C] text-[#0F4C5C] text-xs font-extrabold"
                 >
-                  {lang === 'ar' ? 'تفعيل وتحويل لحساب' : 'Approve & Convert'}
+                  <Eye className="w-4 h-4" />
+                  {lang === 'ar' ? 'عرض التفاصيل' : 'View Details'}
                 </button>
-              )}
+                {lead.converted ? (
+                  <span className="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl bg-emerald-50 text-emerald-700 text-xs font-bold">
+                    <UserCheck className="w-4 h-4" />
+                    {lang === 'ar' ? 'تم التحويل لحساب' : 'Converted'}
+                  </span>
+                ) : (
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setSelectedLead(lead);
+                      setError('');
+                    }}
+                    className="px-4 py-2.5 rounded-xl bg-[#F59E0B] hover:bg-[#D97706] text-slate-950 text-xs font-extrabold"
+                  >
+                    {lang === 'ar' ? 'تفعيل وتحويل لحساب' : 'Approve & Convert'}
+                  </button>
+                )}
+              </div>
             </div>
-          </div>
-        ))}
-        {leads.length === 0 && (
-          <div className="bg-white rounded-2xl border border-slate-200 p-10 text-center text-sm text-slate-500">
-            {lang === 'ar' ? 'لا توجد تسجيلات حالياً' : 'No leads found'}
-          </div>
-        )}
-      </div>
+          ))}
+          {leads.length === 0 && (
+            <div className="bg-white rounded-2xl border border-slate-200 p-10 text-center text-sm text-slate-500">
+              {lang === 'ar' ? 'لا توجد تسجيلات حالياً' : 'No leads found'}
+            </div>
+          )}
+        </div>
+      )}
 
       {/* Details Modal */}
       {detailsLead && (
@@ -237,9 +257,14 @@ export function AdminLeadsPage() {
                 </>
               )}
               {error && <p className="text-xs font-bold text-rose-600">{error}</p>}
-              <button type="submit" className="w-full py-3 rounded-xl bg-[#0F4C5C] text-white font-bold">
+              <LoadingButton
+                type="submit"
+                loading={converting}
+                loadingText={lang === 'ar' ? 'جاري إنشاء الحساب...' : 'Creating Account...'}
+                className="w-full py-3 rounded-xl bg-[#0F4C5C] text-white font-bold"
+              >
                 {lang === 'ar' ? 'إنشاء الحساب وتوليد كلمة مرور مؤقتة' : 'Create Account'}
-              </button>
+              </LoadingButton>
             </form>
           </div>
         </div>

@@ -2,6 +2,8 @@ import { useEffect, useState } from 'react';
 import { Check, Copy, Gift, MessageCircle, Share2, Users, Wallet as WalletIcon } from 'lucide-react';
 import { StatusBadge } from '../../components/ui/StatusBadge';
 import { StatCard } from '../../components/ui/StatCard';
+import { Skeleton, SkeletonForm, SkeletonGroup, SkeletonList, SkeletonStatGrid } from '../../components/ui/Skeleton';
+import { LoadingButton } from '../../components/ui/Spinner';
 import { SupportBanner } from '../../components/common/SupportBanner';
 import { useAuth } from '../../app/providers/AuthContext';
 import { useLanguage } from '../../app/providers/LanguageContext';
@@ -38,6 +40,8 @@ export function PartnerReferralsPage() {
   const cur = tCurrency(lang);
 
   const [data, setData] = useState<PartnerReferralSummary | null>(null);
+  const [loading, setLoading] = useState(true);
+  const [loadError, setLoadError] = useState('');
   const [copied, setCopied] = useState<'link' | 'code' | null>(null);
   const [amount, setAmount] = useState('');
   const [method, setMethod] = useState<'INSTAPAY' | 'E_WALLET'>('INSTAPAY');
@@ -46,7 +50,12 @@ export function PartnerReferralsPage() {
   const [msg, setMsg] = useState<{ type: 'ok' | 'err'; text: string; waUrl?: string } | null>(null);
 
   const load = () => {
-    api.get<ApiResponse<PartnerReferralSummary>>('/api/v1/partner-referrals/summary').then((r) => setData(r.data.data));
+    setLoadError('');
+    api
+      .get<ApiResponse<PartnerReferralSummary>>('/api/v1/partner-referrals/summary')
+      .then((r) => setData(r.data.data))
+      .catch((err) => setLoadError(extractErrorMessage(err)))
+      .finally(() => setLoading(false));
   };
 
   useEffect(load, []);
@@ -59,7 +68,7 @@ export function PartnerReferralsPage() {
 
   const requestPayout = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (!data) return;
+    if (!data || submitting) return;
     setSubmitting(true);
     setMsg(null);
     try {
@@ -85,8 +94,40 @@ export function PartnerReferralsPage() {
     }
   };
 
+  if (loading && !data) {
+    return (
+      <SkeletonGroup className="space-y-6" label={lang === 'ar' ? 'جاري التحميل...' : 'Loading...'}>
+        <div className="space-y-2">
+          <Skeleton className="h-7 w-72 max-w-full" />
+          <Skeleton className="h-4 w-96 max-w-full" />
+        </div>
+        <div className="bg-white rounded-3xl border border-slate-200 p-5 sm:p-6 space-y-4">
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <div className="space-y-2 flex-1 min-w-0">
+              <Skeleton className="h-3 w-36" />
+              <Skeleton className="h-5 w-72 max-w-full" />
+            </div>
+            <Skeleton className="h-7 w-28 rounded-full" />
+          </div>
+          <div className="flex flex-wrap gap-2">
+            <Skeleton className="h-10 w-36 rounded-xl" />
+            <Skeleton className="h-10 w-32 rounded-xl" />
+            <Skeleton className="h-10 w-40 rounded-xl" />
+          </div>
+        </div>
+        <SkeletonStatGrid count={4} className="grid grid-cols-2 lg:grid-cols-4 gap-4" />
+        <SkeletonForm fields={3} />
+        <SkeletonList rows={3} withAction={false} />
+      </SkeletonGroup>
+    );
+  }
+
   if (!data) {
-    return <div className="p-8 text-center text-sm text-slate-500">{lang === 'ar' ? 'جاري التحميل...' : 'Loading...'}</div>;
+    return (
+      <div className="p-6 rounded-2xl bg-rose-50 border border-rose-200 text-center text-sm font-bold text-rose-700">
+        {loadError || (lang === 'ar' ? 'تعذر تحميل بيانات برنامج الدعوات' : 'Failed to load referral summary')}
+      </div>
+    );
   }
 
   const shareText = lang === 'ar'
@@ -94,7 +135,7 @@ export function PartnerReferralsPage() {
     : `Join me on Refira (clinics & creators CPA platform) using my invite link: ${data.inviteUrl}`;
 
   return (
-    <div className="space-y-6">
+    <div className="space-y-6 rf-fade-in">
       <div>
         <h1 className="text-2xl font-black text-[#0F4C5C] flex items-center gap-2">
           <Gift className="w-6 h-6 text-[#F59E0B]" />
@@ -199,9 +240,14 @@ export function PartnerReferralsPage() {
           </div>
         )}
 
-        <button type="submit" disabled={submitting} className="px-6 py-2.5 rounded-xl bg-[#F59E0B] hover:bg-[#D97706] text-slate-950 font-extrabold text-sm min-h-[44px] disabled:opacity-60">
-          {submitting ? '...' : lang === 'ar' ? 'إرسال طلب سحب الأرباح' : 'Request Withdrawal'}
-        </button>
+        <LoadingButton
+          type="submit"
+          loading={submitting}
+          loadingText={lang === 'ar' ? 'جاري الإرسال...' : 'Submitting...'}
+          className="px-6 py-2.5 rounded-xl bg-[#F59E0B] hover:bg-[#D97706] text-slate-950 font-extrabold text-sm min-h-[44px]"
+        >
+          {lang === 'ar' ? 'إرسال طلب سحب الأرباح' : 'Request Withdrawal'}
+        </LoadingButton>
       </form>
 
       {/* Invited Partners List */}

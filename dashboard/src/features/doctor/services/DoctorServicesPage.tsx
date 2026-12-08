@@ -1,6 +1,8 @@
 import { useEffect, useState } from 'react';
 import { CalendarClock, Clock, Pencil, Plus, Stethoscope, Trash2, X } from 'lucide-react';
 import { StatusBadge } from '../../../components/ui/StatusBadge';
+import { SkeletonList } from '../../../components/ui/Skeleton';
+import { LoadingButton } from '../../../components/ui/Spinner';
 import { SupportBanner } from '../../../components/common/SupportBanner';
 import { useLanguage } from '../../../app/providers/LanguageContext';
 import {
@@ -19,6 +21,9 @@ export function DoctorServicesPage() {
   const { lang } = useLanguage();
   const cur = tCurrency(lang);
   const [services, setServices] = useState<ClinicServiceItem[]>([]);
+  const [loading, setLoading] = useState(true);
+  const [submitting, setSubmitting] = useState(false);
+  const [togglingId, setTogglingId] = useState<number | null>(null);
   const [minCommission, setMinCommission] = useState<number>(10);
   const [editingId, setEditingId] = useState<number | null>(null);
   const [title, setTitle] = useState('');
@@ -34,8 +39,13 @@ export function DoctorServicesPage() {
   const [error, setError] = useState('');
   const [msg, setMsg] = useState('');
 
-  const load = () => {
-    api.get<ApiResponse<ClinicServiceItem[]>>('/api/v1/doctor/services').then((r) => setServices(r.data.data));
+  const load = (showSkeleton = false) => {
+    if (showSkeleton) setLoading(true);
+    api
+      .get<ApiResponse<ClinicServiceItem[]>>('/api/v1/doctor/services')
+      .then((r) => setServices(r.data.data))
+      .catch(() => {})
+      .finally(() => setLoading(false));
     api
       .get<ApiResponse<{ minBloggerCommissionPercent: number }>>('/api/v1/doctor/services/commission-floor')
       .then((r) => {
@@ -45,7 +55,9 @@ export function DoctorServicesPage() {
       .catch(() => {});
   };
 
-  useEffect(load, []);
+  useEffect(() => {
+    load(true);
+  }, []);
 
   const resetForm = () => {
     setEditingId(null);
@@ -93,6 +105,7 @@ export function DoctorServicesPage() {
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
+    if (submitting) return;
     setError('');
     setMsg('');
     const validSlots = slots.filter((s) => s.day && s.from && s.to);
@@ -109,6 +122,7 @@ export function DoctorServicesPage() {
       performingDoctors: validDoctors.length > 0 ? JSON.stringify(validDoctors) : undefined,
       description,
     };
+    setSubmitting(true);
     try {
       if (editingId != null) {
         await api.put(`/api/v1/doctor/services/${editingId}`, payload);
@@ -125,13 +139,24 @@ export function DoctorServicesPage() {
       load();
     } catch (err) {
       setError(extractErrorMessage(err));
+    } finally {
+      setSubmitting(false);
     }
   };
 
   const toggleStatus = async (s: ClinicServiceItem) => {
+    if (togglingId === s.id) return;
     const next = s.status === 'ACTIVE' ? 'PAUSED' : 'ACTIVE';
-    await api.patch(`/api/v1/doctor/services/${s.id}/status`, { status: next });
-    load();
+    setTogglingId(s.id);
+    setError('');
+    try {
+      await api.patch(`/api/v1/doctor/services/${s.id}/status`, { status: next });
+      load();
+    } catch (err) {
+      setError(extractErrorMessage(err));
+    } finally {
+      setTogglingId(null);
+    }
   };
 
   return (
@@ -264,7 +289,20 @@ export function DoctorServicesPage() {
         <textarea value={description} onChange={(e) => setDescription(e.target.value)} rows={2} placeholder={lang === 'ar' ? 'وصف العرض والتفاصيل...' : 'Service description...'} className="w-full px-3.5 py-2.5 rounded-xl border border-slate-300" />
         {error && <p className="text-xs font-bold text-rose-600">{error}</p>}
         {msg && <p className="text-xs font-bold text-emerald-700">{msg}</p>}
-        <button type="submit" className="px-6 py-2.5 rounded-xl bg-[#F59E0B] hover:bg-[#D97706] text-slate-950 font-extrabold">
+        <LoadingButton
+          type="submit"
+          loading={submitting}
+          loadingText={
+            editingId != null
+              ? lang === 'ar'
+                ? 'جاري الحفظ...'
+                : 'Saving...'
+              : lang === 'ar'
+                ? 'جاري الإرسال...'
+                : 'Submitting...'
+          }
+          className="px-6 py-2.5 rounded-xl bg-[#F59E0B] hover:bg-[#D97706] text-slate-950 font-extrabold"
+        >
           {editingId != null
             ? lang === 'ar'
               ? 'حفظ التعديلات'
@@ -272,61 +310,70 @@ export function DoctorServicesPage() {
             : lang === 'ar'
               ? 'إرسال العرض للموافقة'
               : 'Submit Service'}
-        </button>
+        </LoadingButton>
       </form>
 
-      <div className="grid gap-3">
-        {services.map((s) => {
-          const sSlots = parseSlots(s.availableSlots);
-          const sDocs = parseDoctors(s.performingDoctors);
-          return (
-            <div key={s.id} className="bg-white rounded-2xl border border-slate-200 p-4 flex flex-wrap items-start justify-between gap-4">
-              <div className="space-y-2">
-                <div className="flex items-center gap-2 flex-wrap">
-                  <h3 className="font-extrabold text-slate-900">{s.title}</h3>
-                  <StatusBadge status={s.approvalStatus} />
-                  <StatusBadge status={s.status} />
+      {loading ? (
+        <SkeletonList rows={3} withAction />
+      ) : (
+        <div className="grid gap-3 rf-fade-in">
+          {services.map((s) => {
+            const sSlots = parseSlots(s.availableSlots);
+            const sDocs = parseDoctors(s.performingDoctors);
+            return (
+              <div key={s.id} className="bg-white rounded-2xl border border-slate-200 p-4 flex flex-wrap items-start justify-between gap-4">
+                <div className="space-y-2">
+                  <div className="flex items-center gap-2 flex-wrap">
+                    <h3 className="font-extrabold text-slate-900">{s.title}</h3>
+                    <StatusBadge status={s.approvalStatus} />
+                    <StatusBadge status={s.status} />
+                  </div>
+                  <p className="text-xs text-slate-600">
+                    {s.offerPrice} {cur} • {lang === 'ar' ? 'عمولة البلوجر:' : 'Blogger:'} <strong>{s.bloggerCommissionPercent}%</strong>
+                    {s.maxDailyBookings ? ` • ${lang === 'ar' ? 'الحد اليومي:' : 'Max/day:'} ${s.maxDailyBookings}` : ''}
+                    {s.waitingTimeMinutes != null ? ` • ${lang === 'ar' ? 'مدة الانتظار:' : 'Wait:'} ${s.waitingTimeMinutes} ${lang === 'ar' ? 'دقيقة' : 'min'}` : ''}
+                  </p>
+                  {sDocs.length > 0 && (
+                    <div className="flex flex-wrap gap-1.5">
+                      {sDocs.map((d, i) => (
+                        <span key={i} className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-lg bg-[#EAF4F6] text-[#0F4C5C] text-[11px] font-bold">
+                          <Stethoscope className="w-3 h-3" />
+                          {d.name}{d.title ? ` (${d.title})` : ''}
+                        </span>
+                      ))}
+                    </div>
+                  )}
+                  {sSlots.length > 0 && (
+                    <div className="flex flex-wrap gap-1.5">
+                      {sSlots.map((sl, i) => (
+                        <span key={i} className="inline-flex items-center gap-1 px-2 py-0.5 rounded-lg bg-slate-100 text-slate-700 text-[11px] font-semibold">
+                          <Clock className="w-3 h-3 text-slate-500" />
+                          {tDay(sl.day, lang)}: <span dir="ltr">{sl.from} - {sl.to}</span>
+                        </span>
+                      ))}
+                    </div>
+                  )}
+                  {s.rejectionReason && <p className="text-xs text-rose-600 mt-1">{s.rejectionReason}</p>}
                 </div>
-                <p className="text-xs text-slate-600">
-                  {s.offerPrice} {cur} • {lang === 'ar' ? 'عمولة البلوجر:' : 'Blogger:'} <strong>{s.bloggerCommissionPercent}%</strong>
-                  {s.maxDailyBookings ? ` • ${lang === 'ar' ? 'الحد اليومي:' : 'Max/day:'} ${s.maxDailyBookings}` : ''}
-                  {s.waitingTimeMinutes != null ? ` • ${lang === 'ar' ? 'مدة الانتظار:' : 'Wait:'} ${s.waitingTimeMinutes} ${lang === 'ar' ? 'دقيقة' : 'min'}` : ''}
-                </p>
-                {sDocs.length > 0 && (
-                  <div className="flex flex-wrap gap-1.5">
-                    {sDocs.map((d, i) => (
-                      <span key={i} className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-lg bg-[#EAF4F6] text-[#0F4C5C] text-[11px] font-bold">
-                        <Stethoscope className="w-3 h-3" />
-                        {d.name}{d.title ? ` (${d.title})` : ''}
-                      </span>
-                    ))}
-                  </div>
-                )}
-                {sSlots.length > 0 && (
-                  <div className="flex flex-wrap gap-1.5">
-                    {sSlots.map((sl, i) => (
-                      <span key={i} className="inline-flex items-center gap-1 px-2 py-0.5 rounded-lg bg-slate-100 text-slate-700 text-[11px] font-semibold">
-                        <Clock className="w-3 h-3 text-slate-500" />
-                        {tDay(sl.day, lang)}: <span dir="ltr">{sl.from} - {sl.to}</span>
-                      </span>
-                    ))}
-                  </div>
-                )}
-                {s.rejectionReason && <p className="text-xs text-rose-600 mt-1">{s.rejectionReason}</p>}
+                <div className="flex gap-2">
+                  <button type="button" onClick={() => startEdit(s)} className="inline-flex items-center gap-1 px-3.5 py-2 rounded-xl bg-[#EAF4F6] text-[#0F4C5C] text-xs font-bold">
+                    <Pencil className="w-3.5 h-3.5" />
+                    <span>{lang === 'ar' ? 'تعديل' : 'Edit'}</span>
+                  </button>
+                  <LoadingButton
+                    loading={togglingId === s.id}
+                    loadingText={lang === 'ar' ? 'جاري التحديث...' : 'Updating...'}
+                    onClick={() => toggleStatus(s)}
+                    className="px-4 py-2 rounded-xl bg-slate-100 hover:bg-slate-200 text-xs font-bold text-slate-800"
+                  >
+                    {s.status === 'ACTIVE' ? (lang === 'ar' ? 'إيقاف مؤقت' : 'Pause') : (lang === 'ar' ? 'تفعيل' : 'Activate')}
+                  </LoadingButton>
+                </div>
               </div>
-              <div className="flex gap-2">
-                <button type="button" onClick={() => startEdit(s)} className="inline-flex items-center gap-1 px-3.5 py-2 rounded-xl bg-[#EAF4F6] text-[#0F4C5C] text-xs font-bold">
-                  <Pencil className="w-3.5 h-3.5" />
-                  <span>{lang === 'ar' ? 'تعديل' : 'Edit'}</span>
-                </button>
-                <button type="button" onClick={() => toggleStatus(s)} className="px-4 py-2 rounded-xl bg-slate-100 hover:bg-slate-200 text-xs font-bold text-slate-800">
-                  {s.status === 'ACTIVE' ? (lang === 'ar' ? 'إيقاف مؤقت' : 'Pause') : (lang === 'ar' ? 'تفعيل' : 'Activate')}
-                </button>
-              </div>
-            </div>
-          );
-        })}
-      </div>
+            );
+          })}
+        </div>
+      )}
 
       <SupportBanner
         compact

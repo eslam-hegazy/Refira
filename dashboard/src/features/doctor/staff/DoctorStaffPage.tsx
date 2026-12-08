@@ -1,6 +1,8 @@
 import { useEffect, useState } from 'react';
 import { UserPlus } from 'lucide-react';
 import { StatusBadge } from '../../../components/ui/StatusBadge';
+import { Skeleton, SkeletonGroup } from '../../../components/ui/Skeleton';
+import { LoadingButton } from '../../../components/ui/Spinner';
 import { useLanguage } from '../../../app/providers/LanguageContext';
 import { api, extractErrorMessage } from '../../../services/api/client';
 import type { ApiResponse, StaffMember } from '../../../services/api/types';
@@ -8,21 +10,33 @@ import type { ApiResponse, StaffMember } from '../../../services/api/types';
 export function DoctorStaffPage() {
   const { lang } = useLanguage();
   const [staff, setStaff] = useState<StaffMember[]>([]);
+  const [loading, setLoading] = useState(true);
+  const [submitting, setSubmitting] = useState(false);
+  const [togglingId, setTogglingId] = useState<number | null>(null);
   const [fullName, setFullName] = useState('');
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
   const [whatsappPhone, setWhatsappPhone] = useState('');
   const [error, setError] = useState('');
 
-  const load = () => {
-    api.get<ApiResponse<StaffMember[]>>('/api/v1/doctor/staff').then((r) => setStaff(r.data.data));
+  const load = (showSkeleton = false) => {
+    if (showSkeleton) setLoading(true);
+    api
+      .get<ApiResponse<StaffMember[]>>('/api/v1/doctor/staff')
+      .then((r) => setStaff(r.data.data))
+      .catch(() => {})
+      .finally(() => setLoading(false));
   };
 
-  useEffect(load, []);
+  useEffect(() => {
+    load(true);
+  }, []);
 
   const handleAdd = async (e: React.FormEvent) => {
     e.preventDefault();
+    if (submitting) return;
     setError('');
+    setSubmitting(true);
     try {
       await api.post('/api/v1/doctor/staff', { fullName, email, password, whatsappPhone });
       setFullName('');
@@ -32,12 +46,23 @@ export function DoctorStaffPage() {
       load();
     } catch (err) {
       setError(extractErrorMessage(err));
+    } finally {
+      setSubmitting(false);
     }
   };
 
   const toggle = async (m: StaffMember) => {
-    await api.patch(`/api/v1/doctor/staff/${m.userId}/status`, { active: !m.active });
-    load();
+    if (togglingId === m.userId) return;
+    setTogglingId(m.userId);
+    setError('');
+    try {
+      await api.patch(`/api/v1/doctor/staff/${m.userId}/status`, { active: !m.active });
+      load();
+    } catch (err) {
+      setError(extractErrorMessage(err));
+    } finally {
+      setTogglingId(null);
+    }
   };
 
   return (
@@ -65,27 +90,54 @@ export function DoctorStaffPage() {
           <input type="tel" value={whatsappPhone} onChange={(e) => setWhatsappPhone(e.target.value)} placeholder="01xxxxxxxxx" className="px-3.5 py-2.5 rounded-xl border border-slate-300" />
         </div>
         {error && <p className="text-xs font-bold text-rose-600">{error}</p>}
-        <button type="submit" className="px-5 py-2.5 rounded-xl bg-[#0F4C5C] text-white font-bold text-sm">
+        <LoadingButton
+          type="submit"
+          loading={submitting}
+          loadingText={lang === 'ar' ? 'جاري الإنشاء...' : 'Creating...'}
+          className="px-5 py-2.5 rounded-xl bg-[#0F4C5C] text-white font-bold text-sm"
+        >
           {lang === 'ar' ? 'إنشاء حساب استقبال' : 'Create Receptionist'}
-        </button>
+        </LoadingButton>
       </form>
 
-      <div className="grid gap-3">
-        {staff.map((m) => (
-          <div key={m.userId} className="bg-white rounded-2xl border border-slate-200 p-4 flex flex-wrap items-center justify-between gap-3">
-            <div>
-              <div className="flex items-center gap-2">
-                <p className="font-extrabold text-slate-900">{m.fullName}</p>
-                <StatusBadge status={m.active ? 'ACTIVE' : 'INACTIVE'} />
+      {loading ? (
+        <SkeletonGroup className="grid gap-3" label={lang === 'ar' ? 'جاري تحميل فريق الاستقبال...' : 'Loading staff...'}>
+          {Array.from({ length: 3 }).map((_, i) => (
+            <div key={i} className="bg-white rounded-2xl border border-slate-200 p-4 flex flex-wrap items-center justify-between gap-3">
+              <div className="space-y-2 flex-1 min-w-0">
+                <div className="flex items-center gap-2">
+                  <Skeleton className="h-4 w-36" />
+                  <Skeleton className="h-5 w-16 rounded-full" />
+                </div>
+                <Skeleton className="h-3 w-52" />
               </div>
-              <p className="text-xs text-slate-500">{m.email} {m.whatsappPhone ? `• ${m.whatsappPhone}` : ''}</p>
+              <Skeleton className="h-9 w-24 rounded-xl shrink-0" />
             </div>
-            <button type="button" onClick={() => toggle(m)} className="px-4 py-2 rounded-xl bg-slate-100 text-xs font-bold text-slate-800">
-              {m.active ? (lang === 'ar' ? 'تعطيل فوري' : 'Deactivate') : (lang === 'ar' ? 'تفعيل' : 'Activate')}
-            </button>
-          </div>
-        ))}
-      </div>
+          ))}
+        </SkeletonGroup>
+      ) : (
+        <div className="grid gap-3 rf-fade-in">
+          {staff.map((m) => (
+            <div key={m.userId} className="bg-white rounded-2xl border border-slate-200 p-4 flex flex-wrap items-center justify-between gap-3">
+              <div>
+                <div className="flex items-center gap-2">
+                  <p className="font-extrabold text-slate-900">{m.fullName}</p>
+                  <StatusBadge status={m.active ? 'ACTIVE' : 'INACTIVE'} />
+                </div>
+                <p className="text-xs text-slate-500">{m.email} {m.whatsappPhone ? `• ${m.whatsappPhone}` : ''}</p>
+              </div>
+              <LoadingButton
+                loading={togglingId === m.userId}
+                loadingText={lang === 'ar' ? 'جاري التحديث...' : 'Updating...'}
+                onClick={() => toggle(m)}
+                className="px-4 py-2 rounded-xl bg-slate-100 text-xs font-bold text-slate-800"
+              >
+                {m.active ? (lang === 'ar' ? 'تعطيل فوري' : 'Deactivate') : (lang === 'ar' ? 'تفعيل' : 'Activate')}
+              </LoadingButton>
+            </div>
+          ))}
+        </div>
+      )}
     </div>
   );
 }

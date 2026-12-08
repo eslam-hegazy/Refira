@@ -3,6 +3,8 @@ import { Eye, Image as ImageIcon, MessageCircle, Upload, X } from 'lucide-react'
 import { AuthImage } from '../../../components/common/AuthImage';
 import { SupportBanner } from '../../../components/common/SupportBanner';
 import { StatusBadge } from '../../../components/ui/StatusBadge';
+import { Skeleton, SkeletonGroup } from '../../../components/ui/Skeleton';
+import { LoadingButton, Spinner } from '../../../components/ui/Spinner';
 import { useAuth } from '../../../app/providers/AuthContext';
 import { useLanguage } from '../../../app/providers/LanguageContext';
 import { tCurrency, tPaymentMethod, tSettlementType } from '../../../lib/i18n/labels';
@@ -25,7 +27,9 @@ export function DoctorBillingPage() {
   const { supportWhatsappPhone } = usePublicPlatformConfig();
   const cur = tCurrency(lang);
   const [info, setInfo] = useState<Instructions | null>(null);
+  const [loadingInfo, setLoadingInfo] = useState(true);
   const [list, setList] = useState<ClinicSettlement[]>([]);
+  const [loadingList, setLoadingList] = useState(true);
   const [selected, setSelected] = useState<ClinicSettlement | null>(null);
 
   const [amount, setAmount] = useState('');
@@ -35,14 +39,29 @@ export function DoctorBillingPage() {
   const [transferReference, setTransferReference] = useState('');
   const [receiptUrl, setReceiptUrl] = useState('');
   const [uploading, setUploading] = useState(false);
+  const [submitting, setSubmitting] = useState(false);
   const [msg, setMsg] = useState<{ type: 'ok' | 'err'; text: string; waUrl?: string } | null>(null);
 
-  const load = () => {
-    api.get<ApiResponse<Instructions>>('/api/v1/doctor/settlements/instructions').then((r) => setInfo(r.data.data));
-    api.get<ApiResponse<ClinicSettlement[]>>('/api/v1/doctor/settlements').then((r) => setList(r.data.data));
+  const load = (showSkeleton = false) => {
+    if (showSkeleton) {
+      setLoadingInfo(true);
+      setLoadingList(true);
+    }
+    api
+      .get<ApiResponse<Instructions>>('/api/v1/doctor/settlements/instructions')
+      .then((r) => setInfo(r.data.data))
+      .catch(() => {})
+      .finally(() => setLoadingInfo(false));
+    api
+      .get<ApiResponse<ClinicSettlement[]>>('/api/v1/doctor/settlements')
+      .then((r) => setList(r.data.data))
+      .catch(() => {})
+      .finally(() => setLoadingList(false));
   };
 
-  useEffect(load, []);
+  useEffect(() => {
+    load(true);
+  }, []);
 
   const handleReceiptUpload = async (file: File | undefined) => {
     if (!file) return;
@@ -64,6 +83,7 @@ export function DoctorBillingPage() {
 
   const submit = async (e: React.FormEvent) => {
     e.preventDefault();
+    if (submitting || uploading) return;
     setMsg(null);
     if (!receiptUrl) {
       setMsg({
@@ -74,6 +94,7 @@ export function DoctorBillingPage() {
       });
       return;
     }
+    setSubmitting(true);
     try {
       await api.post('/api/v1/doctor/settlements', {
         amount: Number(amount),
@@ -101,6 +122,8 @@ export function DoctorBillingPage() {
       load();
     } catch (err) {
       setMsg({ type: 'err', text: extractErrorMessage(err) });
+    } finally {
+      setSubmitting(false);
     }
   };
 
@@ -110,8 +133,21 @@ export function DoctorBillingPage() {
         {lang === 'ar' ? 'الشحن وتسوية العمولات (إنستاباي / المحافظ الإلكترونية)' : 'Billing & Settlements (InstaPay / E-Wallets)'}
       </h1>
 
-      {info && (
-        <div className="grid sm:grid-cols-2 gap-4">
+      {loadingInfo ? (
+        <SkeletonGroup className="grid sm:grid-cols-2 gap-4" label={lang === 'ar' ? 'جاري تحميل بيانات الحساب...' : 'Loading billing info...'}>
+          <div className="bg-white rounded-2xl border border-slate-200 p-5 space-y-2.5">
+            <Skeleton className="h-3 w-48" />
+            <Skeleton className="h-4 w-56" />
+            <Skeleton className="h-4 w-52" />
+          </div>
+          <div className="bg-white rounded-2xl border border-slate-200 p-5 space-y-2.5">
+            <Skeleton className="h-3 w-28" />
+            <Skeleton className="h-7 w-36" />
+            <Skeleton className="h-3 w-56" />
+          </div>
+        </SkeletonGroup>
+      ) : info ? (
+        <div className="grid sm:grid-cols-2 gap-4 rf-fade-in">
           <div className="bg-[#0F4C5C] text-white rounded-2xl p-5 space-y-2">
             <p className="text-xs text-white/75">{lang === 'ar' ? 'حسابات التحويل الرسمية لمنصة ريفيرا' : 'Official Refira Transfer Accounts'}</p>
             <p className="text-sm font-bold">{lang === 'ar' ? 'إنستاباي:' : 'InstaPay:'} <span className="font-mono text-[#FCD34D]" dir="ltr">{info.instaPayAccount}</span></p>
@@ -125,7 +161,7 @@ export function DoctorBillingPage() {
             </p>
           </div>
         </div>
-      )}
+      ) : null}
 
       <form onSubmit={submit} className="bg-white rounded-2xl border border-slate-200 p-5 space-y-4">
         <h2 className="font-extrabold text-[#0F4C5C]">
@@ -166,8 +202,8 @@ export function DoctorBillingPage() {
         </div>
 
         <div className="space-y-3">
-          <label className="inline-flex items-center gap-2 px-4 py-2.5 rounded-xl border border-dashed border-[#0F4C5C]/40 bg-[#EAF4F6]/40 hover:bg-[#EAF4F6] text-xs font-bold text-[#0F4C5C] cursor-pointer">
-            <Upload className="w-4 h-4" />
+          <label className={`inline-flex items-center gap-2 px-4 py-2.5 rounded-xl border border-dashed border-[#0F4C5C]/40 bg-[#EAF4F6]/40 hover:bg-[#EAF4F6] text-xs font-bold text-[#0F4C5C] ${uploading ? 'opacity-70 pointer-events-none cursor-wait' : 'cursor-pointer'}`}>
+            {uploading ? <Spinner className="w-4 h-4" /> : <Upload className="w-4 h-4" />}
             <span>
               {uploading
                 ? lang === 'ar'
@@ -184,6 +220,7 @@ export function DoctorBillingPage() {
             <input
               type="file"
               accept="image/*"
+              disabled={uploading}
               className="hidden"
               onChange={(e) => void handleReceiptUpload(e.target.files?.[0])}
             />
@@ -211,9 +248,15 @@ export function DoctorBillingPage() {
             )}
           </div>
         )}
-        <button type="submit" disabled={uploading} className="px-6 py-2.5 rounded-xl bg-[#F59E0B] hover:bg-[#D97706] text-slate-950 font-extrabold disabled:opacity-60">
+        <LoadingButton
+          type="submit"
+          loading={submitting}
+          disabled={uploading}
+          loadingText={lang === 'ar' ? 'جاري الإرسال...' : 'Submitting...'}
+          className="px-6 py-2.5 rounded-xl bg-[#F59E0B] hover:bg-[#D97706] text-slate-950 font-extrabold"
+        >
           {lang === 'ar' ? 'إرسال التحويل للمراجعة' : 'Submit Transfer for Review'}
-        </button>
+        </LoadingButton>
       </form>
 
       <SupportBanner
@@ -224,40 +267,58 @@ export function DoctorBillingPage() {
         whatsappMessage={`مرحباً دعم ريفيرا، أنا د. ${user?.fullName || ''}، أحتاج مساعدة بخصوص التسويات والفواتير في حساب العيادة.`}
       />
 
-      <div className="grid gap-3">
-        {list.map((s) => (
-          <div
-            key={s.id}
-            onClick={() => setSelected(s)}
-            className="bg-white rounded-2xl border border-slate-200 hover:border-[#0F4C5C]/40 p-4 flex flex-wrap items-center justify-between gap-3 cursor-pointer transition-colors"
-          >
-            <div className="space-y-0.5">
-              <p className="font-extrabold text-slate-900">
-                {s.amount} {cur} ({tPaymentMethod(s.paymentMethod, lang)})
-              </p>
-              <p className="text-xs text-slate-500">
-                {lang === 'ar' ? 'مرجع:' : 'Ref:'} <span className="font-mono">{s.transferReference}</span>
-                {s.senderAccount ? ` • ${lang === 'ar' ? 'من:' : 'From:'} ${s.senderAccount}` : ''}
-                {' • '}{tSettlementType(s.settlementType, lang)}
-              </p>
-              <p className="text-[11px] text-slate-400">{new Date(s.createdAt).toLocaleString(lang === 'ar' ? 'ar-EG' : 'en-US')}</p>
-              {s.adminNote && <p className="text-xs text-rose-600 mt-0.5">{s.adminNote}</p>}
+      {loadingList ? (
+        <SkeletonGroup className="grid gap-3" label={lang === 'ar' ? 'جاري تحميل سجل التحويلات...' : 'Loading settlements...'}>
+          {Array.from({ length: 3 }).map((_, i) => (
+            <div key={i} className="bg-white rounded-2xl border border-slate-200 p-4 flex flex-wrap items-center justify-between gap-3">
+              <div className="space-y-2 flex-1 min-w-0">
+                <Skeleton className="h-4 w-44" />
+                <Skeleton className="h-3 w-64 max-w-full" />
+                <Skeleton className="h-2.5 w-32" />
+              </div>
+              <div className="flex items-center gap-2 shrink-0">
+                <Skeleton className="h-7 w-24 rounded-lg" />
+                <Skeleton className="h-6 w-20 rounded-full" />
+              </div>
             </div>
-            <div className="flex items-center gap-2">
-              {s.receiptUrl && (
-                <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-[#EAF4F6] text-[#0F4C5C] text-xs font-bold">
-                  <ImageIcon className="w-3.5 h-3.5" />
-                  <span>{lang === 'ar' ? 'إيصال مرفق' : 'Receipt'}</span>
+          ))}
+        </SkeletonGroup>
+      ) : (
+        <div className="grid gap-3 rf-fade-in">
+          {list.map((s) => (
+            <div
+              key={s.id}
+              onClick={() => setSelected(s)}
+              className="bg-white rounded-2xl border border-slate-200 hover:border-[#0F4C5C]/40 p-4 flex flex-wrap items-center justify-between gap-3 cursor-pointer transition-colors"
+            >
+              <div className="space-y-0.5">
+                <p className="font-extrabold text-slate-900">
+                  {s.amount} {cur} ({tPaymentMethod(s.paymentMethod, lang)})
+                </p>
+                <p className="text-xs text-slate-500">
+                  {lang === 'ar' ? 'مرجع:' : 'Ref:'} <span className="font-mono">{s.transferReference}</span>
+                  {s.senderAccount ? ` • ${lang === 'ar' ? 'من:' : 'From:'} ${s.senderAccount}` : ''}
+                  {' • '}{tSettlementType(s.settlementType, lang)}
+                </p>
+                <p className="text-[11px] text-slate-400">{new Date(s.createdAt).toLocaleString(lang === 'ar' ? 'ar-EG' : 'en-US')}</p>
+                {s.adminNote && <p className="text-xs text-rose-600 mt-0.5">{s.adminNote}</p>}
+              </div>
+              <div className="flex items-center gap-2">
+                {s.receiptUrl && (
+                  <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-[#EAF4F6] text-[#0F4C5C] text-xs font-bold">
+                    <ImageIcon className="w-3.5 h-3.5" />
+                    <span>{lang === 'ar' ? 'إيصال مرفق' : 'Receipt'}</span>
+                  </span>
+                )}
+                <StatusBadge status={s.status} />
+                <span className="inline-flex items-center gap-1 text-xs font-bold text-[#0F4C5C]">
+                  <Eye className="w-4 h-4" />
                 </span>
-              )}
-              <StatusBadge status={s.status} />
-              <span className="inline-flex items-center gap-1 text-xs font-bold text-[#0F4C5C]">
-                <Eye className="w-4 h-4" />
-              </span>
+              </div>
             </div>
-          </div>
-        ))}
-      </div>
+          ))}
+        </div>
+      )}
 
       {/* Settlement Details Modal */}
       {selected && (

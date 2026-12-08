@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react';
 import { useSearchParams } from 'react-router-dom';
 import { Search } from 'lucide-react';
 import { WebsiteLayout } from '../../components/layout/WebsiteLayout';
+import { SkeletonTileGrid } from '../../components/ui/Skeleton';
 import { OfferCard } from '../../features/offers/OfferCard';
 import { useLanguage } from '../../app/providers/LanguageContext';
 import { SPECIALTIES } from '../../lib/utils/labels';
@@ -31,6 +32,7 @@ export function OffersPage() {
         },
       })
       .then((r) => setOffers(r.data.data))
+      .catch(() => setOffers([]))
       .finally(() => setLoading(false));
   }, [specialty, city, q, sort]);
 
@@ -84,13 +86,13 @@ export function OffersPage() {
         </div>
 
         {loading ? (
-          <div className="grid sm:grid-cols-2 lg:grid-cols-3 gap-5">
-            {[1, 2, 3].map((i) => (
-              <div key={i} className="h-72 rounded-2xl bg-slate-200/70 animate-pulse" />
-            ))}
-          </div>
+          <SkeletonTileGrid
+            count={6}
+            className="grid sm:grid-cols-2 lg:grid-cols-3 gap-5"
+            label={lang === 'ar' ? 'جاري تحميل العروض...' : 'Loading offers...'}
+          />
         ) : (
-          <div className="grid sm:grid-cols-2 lg:grid-cols-3 gap-5">
+          <div className="grid sm:grid-cols-2 lg:grid-cols-3 gap-5 rf-fade-in">
             {offers.map((o) => (
               <OfferCard key={o.offerToken} offer={o} />
             ))}

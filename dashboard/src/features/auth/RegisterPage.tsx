@@ -3,6 +3,7 @@ import { Link, useSearchParams } from 'react-router-dom';
 import { CheckCircle2, FileCheck2, Gift, Globe, Megaphone, MessageCircle, Plus, Stethoscope, Trash2, Upload, Users } from 'lucide-react';
 import { RefiraLogo } from '../../components/common/RefiraLogo';
 import { SupportBanner } from '../../components/common/SupportBanner';
+import { LoadingButton, Spinner } from '../../components/ui/Spinner';
 import { useLanguage } from '../../app/providers/LanguageContext';
 import { tPlatform } from '../../lib/i18n/labels';
 import { compressImageForUpload } from '../../lib/utils/imageCompress';
@@ -53,7 +54,7 @@ export function RegisterPage() {
   const [submitting, setSubmitting] = useState(false);
 
   const handleDocUpload = async (file: File | undefined) => {
-    if (!file) return;
+    if (!file || uploadingDoc) return;
     setUploadingDoc(true);
     setError('');
     try {
@@ -81,6 +82,7 @@ export function RegisterPage() {
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
+    if (submitting || uploadingDoc) return;
     setError('');
 
     if (accountType === 'DOCTOR' && !verificationDocUrl) {
@@ -308,8 +310,19 @@ export function RegisterPage() {
                           ? 'ارفع صورة واضحة من ترخيص العيادة أو كارنيه نقابة الأطباء أو السجل التجاري (صورة من الموبايل أو ملف PDF).'
                           : 'Upload a clear photo of your clinic license, medical syndicate ID, or commercial register (photo or PDF).'}
                       </p>
-                      <label className="inline-flex items-center gap-2 px-4 py-2.5 rounded-xl border border-dashed border-[#0F4C5C]/50 bg-white hover:bg-[#EAF4F6] text-xs font-bold text-[#0F4C5C] cursor-pointer">
-                        {verificationDocUrl ? <FileCheck2 className="w-4 h-4 text-emerald-600" /> : <Upload className="w-4 h-4" />}
+                      <label
+                        aria-busy={uploadingDoc || undefined}
+                        className={`inline-flex items-center gap-2 px-4 py-2.5 rounded-xl border border-dashed border-[#0F4C5C]/50 bg-white hover:bg-[#EAF4F6] text-xs font-bold text-[#0F4C5C] ${
+                          uploadingDoc ? 'opacity-70 cursor-not-allowed pointer-events-none' : 'cursor-pointer'
+                        }`}
+                      >
+                        {uploadingDoc ? (
+                          <Spinner className="w-4 h-4" />
+                        ) : verificationDocUrl ? (
+                          <FileCheck2 className="w-4 h-4 text-emerald-600" />
+                        ) : (
+                          <Upload className="w-4 h-4" />
+                        )}
                         <span>
                           {uploadingDoc
                             ? lang === 'ar' ? 'جاري رفع المستند...' : 'Uploading document...'
@@ -319,6 +332,7 @@ export function RegisterPage() {
                         </span>
                         <input
                           type="file"
+                          disabled={uploadingDoc}
                           accept="image/*,application/pdf"
                           className="hidden"
                           onChange={(e) => void handleDocUpload(e.target.files?.[0])}
@@ -475,15 +489,15 @@ export function RegisterPage() {
 
                 {error && <p className="text-xs font-bold text-rose-600 bg-rose-50 p-3 rounded-xl border border-rose-200">{error}</p>}
 
-                <button
+                <LoadingButton
                   type="submit"
-                  disabled={submitting || uploadingDoc}
-                  className="w-full py-3 rounded-xl bg-[#F59E0B] hover:bg-[#D97706] text-slate-950 font-extrabold text-sm shadow-sm transition-colors disabled:opacity-60 min-h-[46px]"
+                  loading={submitting}
+                  disabled={uploadingDoc}
+                  loadingText={lang === 'ar' ? 'جاري إنشاء الحساب...' : 'Submitting...'}
+                  className="w-full py-3 rounded-xl bg-[#F59E0B] hover:bg-[#D97706] text-slate-950 font-extrabold text-sm shadow-sm transition-colors min-h-[46px]"
                 >
-                  {submitting
-                    ? lang === 'ar' ? 'جاري إنشاء الحساب...' : 'Submitting...'
-                    : lang === 'ar' ? 'إرسال طلب التسجيل للمراجعة' : 'Submit Registration for Review'}
-                </button>
+                  {lang === 'ar' ? 'إرسال طلب التسجيل للمراجعة' : 'Submit Registration for Review'}
+                </LoadingButton>
               </form>
 
               <SupportBanner

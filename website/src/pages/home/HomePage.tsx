@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import { CalendarCheck, CheckCircle2, QrCode, Search, ShieldCheck, Sparkles } from 'lucide-react';
 import { WebsiteLayout } from '../../components/layout/WebsiteLayout';
+import { SkeletonTileGrid } from '../../components/ui/Skeleton';
 import { OfferCard } from '../../features/offers/OfferCard';
 import { useLanguage } from '../../app/providers/LanguageContext';
 import { SPECIALTIES } from '../../lib/utils/labels';
@@ -13,9 +14,15 @@ export function HomePage() {
   const navigate = useNavigate();
   const [query, setQuery] = useState('');
   const [offers, setOffers] = useState<PublicOffer[]>([]);
+  const [loading, setLoading] = useState(true);
 
   useEffect(() => {
-    api.get<ApiResponse<PublicOffer[]>>('/api/v1/public/offers').then((r) => setOffers(r.data.data.slice(0, 6))).catch(() => {});
+    setLoading(true);
+    api
+      .get<ApiResponse<PublicOffer[]>>('/api/v1/public/offers')
+      .then((r) => setOffers(r.data.data.slice(0, 6)))
+      .catch(() => {})
+      .finally(() => setLoading(false));
   }, []);
 
   const handleSearch = (e: React.FormEvent) => {
@@ -94,16 +101,24 @@ export function HomePage() {
           </Link>
         </div>
 
-        <div className="grid sm:grid-cols-2 lg:grid-cols-3 gap-5">
-          {offers.map((o) => (
-            <OfferCard key={o.offerToken} offer={o} />
-          ))}
-          {offers.length === 0 && (
-            <div className="sm:col-span-2 lg:col-span-3 bg-white rounded-2xl border border-slate-200 p-10 text-center text-sm text-slate-500">
-              {lang === 'ar' ? 'لا توجد عروض متاحة حالياً' : 'No offers available right now'}
-            </div>
-          )}
-        </div>
+        {loading ? (
+          <SkeletonTileGrid
+            count={6}
+            className="grid sm:grid-cols-2 lg:grid-cols-3 gap-5"
+            label={lang === 'ar' ? 'جاري تحميل العروض...' : 'Loading offers...'}
+          />
+        ) : (
+          <div className="grid sm:grid-cols-2 lg:grid-cols-3 gap-5 rf-fade-in">
+            {offers.map((o) => (
+              <OfferCard key={o.offerToken} offer={o} />
+            ))}
+            {offers.length === 0 && (
+              <div className="sm:col-span-2 lg:col-span-3 bg-white rounded-2xl border border-slate-200 p-10 text-center text-sm text-slate-500">
+                {lang === 'ar' ? 'لا توجد عروض متاحة حالياً' : 'No offers available right now'}
+              </div>
+            )}
+          </div>
+        )}
       </section>
 
       {/* How It Works */}

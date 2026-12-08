@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react';
 import { ExternalLink, ImageOff } from 'lucide-react';
 import { api } from '../../services/api/client';
 import { useLanguage } from '../../app/providers/LanguageContext';
+import { Skeleton, SkeletonGroup } from '../ui/Skeleton';
 
 interface AuthImageProps {
   src: string;
@@ -52,14 +53,14 @@ export function AuthImage({ src, alt, className = 'w-full max-h-80 object-contai
 
   if (!blobUrl) {
     return (
-      <div className="h-40 rounded-xl bg-slate-100 animate-pulse flex items-center justify-center text-xs text-slate-400">
-        {lang === 'ar' ? 'جاري تحميل الإيصال...' : 'Loading receipt...'}
-      </div>
+      <SkeletonGroup label={lang === 'ar' ? 'جاري تحميل الإيصال...' : 'Loading receipt...'}>
+        <Skeleton className={`min-h-40 ${className}`} />
+      </SkeletonGroup>
     );
   }
 
   return (
-    <div className="space-y-2">
+    <div className="space-y-2 rf-fade-in">
       <a href={blobUrl} target="_blank" rel="noreferrer" className="block group">
         <img src={blobUrl} alt={alt} className={className} />
       </a>

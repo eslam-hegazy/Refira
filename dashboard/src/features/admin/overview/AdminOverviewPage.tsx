@@ -14,6 +14,7 @@ import {
   Wallet,
 } from 'lucide-react';
 import { StatCard } from '../../../components/ui/StatCard';
+import { SkeletonChart, SkeletonStatGrid } from '../../../components/ui/Skeleton';
 import { useLanguage } from '../../../app/providers/LanguageContext';
 import { tCurrency } from '../../../lib/i18n/labels';
 import { api } from '../../../services/api/client';
@@ -34,13 +35,28 @@ export function AdminOverviewPage() {
   const { lang } = useLanguage();
   const cur = tCurrency(lang);
   const [data, setData] = useState<AdminOverview | null>(null);
+  const [loadingOverview, setLoadingOverview] = useState(true);
   const [finance, setFinance] = useState<AdminFinanceSummary | null>(null);
+  const [loadingFinance, setLoadingFinance] = useState(true);
   const [range, setRange] = useState<RangeKey>('month');
   const [fromDate, setFromDate] = useState('');
   const [toDate, setToDate] = useState('');
 
   useEffect(() => {
-    api.get<ApiResponse<AdminOverview>>('/api/v1/admin/analytics/overview').then((r) => setData(r.data.data));
+    let active = true;
+    setLoadingOverview(true);
+    api
+      .get<ApiResponse<AdminOverview>>('/api/v1/admin/analytics/overview')
+      .then((r) => {
+        if (active) setData(r.data.data);
+      })
+      .catch(() => {})
+      .finally(() => {
+        if (active) setLoadingOverview(false);
+      });
+    return () => {
+      active = false;
+    };
   }, []);
 
   useEffect(() => {
@@ -52,9 +68,20 @@ export function AdminOverviewPage() {
     } else {
       params.range = range;
     }
+    let active = true;
+    setLoadingFinance(true);
     api
       .get<ApiResponse<AdminFinanceSummary>>('/api/v1/admin/analytics/finance', { params })
-      .then((r) => setFinance(r.data.data));
+      .then((r) => {
+        if (active) setFinance(r.data.data);
+      })
+      .catch(() => {})
+      .finally(() => {
+        if (active) setLoadingFinance(false);
+      });
+    return () => {
+      active = false;
+    };
   }, [range, fromDate, toDate]);
 
   return (
@@ -122,95 +149,104 @@ export function AdminOverviewPage() {
           </div>
         </div>
 
-        <div className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gap-4">
-          <StatCard
-            label={lang === 'ar' ? 'أرباح المنصة (عمولة ريفيرا)' : 'Platform Profit (Refira Fee)'}
-            value={finance ? `${finance.platformProfit} ${cur}` : '—'}
-            sub={
-              finance
-                ? `${finance.completedBookingsCount} ${lang === 'ar' ? 'حجز مكتمل' : 'completed'} • ${lang === 'ar' ? 'حجم الحجوزات:' : 'GMV:'} ${finance.grossBookingsVolume} ${cur}`
-                : undefined
-            }
-            icon={<Coins className="w-5 h-5" />}
-            accent="emerald"
-          />
-          <StatCard
-            label={lang === 'ar' ? 'الفلوس الداخلة (من العيادات)' : 'Money In (Clinic Settlements)'}
-            value={finance ? `${finance.moneyInFromClinics} ${cur}` : '—'}
-            sub={
-              finance
-                ? `${lang === 'ar' ? 'مستحقات لم تُحصّل بعد:' : 'Receivables:'} ${finance.pendingClinicReceivables} ${cur}`
-                : undefined
-            }
-            icon={<ArrowDownLeft className="w-5 h-5" />}
-            accent="teal"
-          />
-          <StatCard
-            label={lang === 'ar' ? 'الفلوس الخارجة (للبلوجرز)' : 'Money Out (Blogger Payouts)'}
-            value={finance ? `${finance.moneyOutToBloggers} ${cur}` : '—'}
-            sub={
-              finance
-                ? `${lang === 'ar' ? 'أرصدة البلوجرز الحالية:' : 'Blogger Payables:'} ${finance.pendingBloggerPayables} ${cur}`
-                : undefined
-            }
-            icon={<ArrowUpRight className="w-5 h-5" />}
-            accent="rose"
-          />
-          <StatCard
-            label={lang === 'ar' ? 'صافي التدفق النقدي (الداخل − الخارج)' : 'Net Cashflow (In − Out)'}
-            value={finance ? `${finance.netCashflow} ${cur}` : '—'}
-            sub={
-              finance
-                ? `${lang === 'ar' ? 'عمولات البلوجرز بالفترة:' : 'Blogger Commissions:'} ${finance.bloggerCommissionsTotal} ${cur}`
-                : undefined
-            }
-            icon={<TrendingUp className="w-5 h-5" />}
-            accent="gold"
-          />
-        </div>
+        {loadingFinance ? (
+          <>
+            <SkeletonStatGrid count={4} className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gap-4" />
+            <SkeletonChart height={256} />
+          </>
+        ) : (
+          <div className="space-y-4 rf-fade-in">
+            <div className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gap-4">
+              <StatCard
+                label={lang === 'ar' ? 'أرباح المنصة (عمولة ريفيرا)' : 'Platform Profit (Refira Fee)'}
+                value={finance ? `${finance.platformProfit} ${cur}` : '—'}
+                sub={
+                  finance
+                    ? `${finance.completedBookingsCount} ${lang === 'ar' ? 'حجز مكتمل' : 'completed'} • ${lang === 'ar' ? 'حجم الحجوزات:' : 'GMV:'} ${finance.grossBookingsVolume} ${cur}`
+                    : undefined
+                }
+                icon={<Coins className="w-5 h-5" />}
+                accent="emerald"
+              />
+              <StatCard
+                label={lang === 'ar' ? 'الفلوس الداخلة (من العيادات)' : 'Money In (Clinic Settlements)'}
+                value={finance ? `${finance.moneyInFromClinics} ${cur}` : '—'}
+                sub={
+                  finance
+                    ? `${lang === 'ar' ? 'مستحقات لم تُحصّل بعد:' : 'Receivables:'} ${finance.pendingClinicReceivables} ${cur}`
+                    : undefined
+                }
+                icon={<ArrowDownLeft className="w-5 h-5" />}
+                accent="teal"
+              />
+              <StatCard
+                label={lang === 'ar' ? 'الفلوس الخارجة (للبلوجرز)' : 'Money Out (Blogger Payouts)'}
+                value={finance ? `${finance.moneyOutToBloggers} ${cur}` : '—'}
+                sub={
+                  finance
+                    ? `${lang === 'ar' ? 'أرصدة البلوجرز الحالية:' : 'Blogger Payables:'} ${finance.pendingBloggerPayables} ${cur}`
+                    : undefined
+                }
+                icon={<ArrowUpRight className="w-5 h-5" />}
+                accent="rose"
+              />
+              <StatCard
+                label={lang === 'ar' ? 'صافي التدفق النقدي (الداخل − الخارج)' : 'Net Cashflow (In − Out)'}
+                value={finance ? `${finance.netCashflow} ${cur}` : '—'}
+                sub={
+                  finance
+                    ? `${lang === 'ar' ? 'عمولات البلوجرز بالفترة:' : 'Blogger Commissions:'} ${finance.bloggerCommissionsTotal} ${cur}`
+                    : undefined
+                }
+                icon={<TrendingUp className="w-5 h-5" />}
+                accent="gold"
+              />
+            </div>
 
-        {/* Cashflow & Profit Chart */}
-        <div className="bg-white rounded-2xl border border-slate-200 p-5 sm:p-6">
-          <div className="flex flex-wrap items-center justify-between gap-2 mb-4">
-            <h3 className="text-sm font-extrabold text-[#0F4C5C] flex items-center gap-2">
-              <Wallet className="w-4 h-4" />
-              <span>
-                {lang === 'ar'
-                  ? 'حركة الفلوس الداخلة والخارجة وأرباح المنصة'
-                  : 'Money In, Money Out & Platform Profit Trend'}
-              </span>
-            </h3>
+            {/* Cashflow & Profit Chart */}
+            <div className="bg-white rounded-2xl border border-slate-200 p-5 sm:p-6">
+              <div className="flex flex-wrap items-center justify-between gap-2 mb-4">
+                <h3 className="text-sm font-extrabold text-[#0F4C5C] flex items-center gap-2">
+                  <Wallet className="w-4 h-4" />
+                  <span>
+                    {lang === 'ar'
+                      ? 'حركة الفلوس الداخلة والخارجة وأرباح المنصة'
+                      : 'Money In, Money Out & Platform Profit Trend'}
+                  </span>
+                </h3>
+              </div>
+              <div className="h-64 w-full" dir="ltr">
+                <ResponsiveContainer width="100%" height="100%">
+                  <BarChart data={finance?.chart ?? []}>
+                    <CartesianGrid strokeDasharray="3 3" stroke="#e2e8f0" />
+                    <XAxis dataKey="date" tick={{ fontSize: 11 }} />
+                    <YAxis tick={{ fontSize: 11 }} />
+                    <Tooltip />
+                    <Legend />
+                    <Bar
+                      dataKey="moneyIn"
+                      name={lang === 'ar' ? 'الفلوس الداخلة (عيادات)' : 'Money In (Clinics)'}
+                      fill="#0F4C5C"
+                      radius={[4, 4, 0, 0]}
+                    />
+                    <Bar
+                      dataKey="moneyOut"
+                      name={lang === 'ar' ? 'الفلوس الخارجة (بلوجرز)' : 'Money Out (Bloggers)'}
+                      fill="#E11D48"
+                      radius={[4, 4, 0, 0]}
+                    />
+                    <Bar
+                      dataKey="platformProfit"
+                      name={lang === 'ar' ? 'أرباح المنصة' : 'Platform Profit'}
+                      fill="#F59E0B"
+                      radius={[4, 4, 0, 0]}
+                    />
+                  </BarChart>
+                </ResponsiveContainer>
+              </div>
+            </div>
           </div>
-          <div className="h-64 w-full" dir="ltr">
-            <ResponsiveContainer width="100%" height="100%">
-              <BarChart data={finance?.chart ?? []}>
-                <CartesianGrid strokeDasharray="3 3" stroke="#e2e8f0" />
-                <XAxis dataKey="date" tick={{ fontSize: 11 }} />
-                <YAxis tick={{ fontSize: 11 }} />
-                <Tooltip />
-                <Legend />
-                <Bar
-                  dataKey="moneyIn"
-                  name={lang === 'ar' ? 'الفلوس الداخلة (عيادات)' : 'Money In (Clinics)'}
-                  fill="#0F4C5C"
-                  radius={[4, 4, 0, 0]}
-                />
-                <Bar
-                  dataKey="moneyOut"
-                  name={lang === 'ar' ? 'الفلوس الخارجة (بلوجرز)' : 'Money Out (Bloggers)'}
-                  fill="#E11D48"
-                  radius={[4, 4, 0, 0]}
-                />
-                <Bar
-                  dataKey="platformProfit"
-                  name={lang === 'ar' ? 'أرباح المنصة' : 'Platform Profit'}
-                  fill="#F59E0B"
-                  radius={[4, 4, 0, 0]}
-                />
-              </BarChart>
-            </ResponsiveContainer>
-          </div>
-        </div>
+        )}
       </section>
 
       {/* Platform Growth Counts */}
@@ -218,14 +254,18 @@ export function AdminOverviewPage() {
         <h2 className="text-lg font-extrabold text-slate-900">
           {lang === 'ar' ? 'إحصائيات المنصة العامة' : 'Platform Operations Overview'}
         </h2>
-        <div className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-3 gap-4">
-          <StatCard label={lang === 'ar' ? 'إجمالي الأطباء' : 'Total Doctors'} value={data?.totalDoctors ?? '—'} icon={<Stethoscope className="w-5 h-5" />} accent="teal" />
-          <StatCard label={lang === 'ar' ? 'إجمالي البلوجرز' : 'Total Bloggers'} value={data?.totalBloggers ?? '—'} icon={<Megaphone className="w-5 h-5" />} accent="gold" />
-          <StatCard label={lang === 'ar' ? 'حسابات بانتظار الموافقة' : 'Pending Approvals'} value={data?.pendingUsers ?? '—'} icon={<Clock className="w-5 h-5" />} accent="gold" />
-          <StatCard label={lang === 'ar' ? 'العيادات النشطة' : 'Active Clinics'} value={data?.activeClinics ?? '—'} icon={<Building2 className="w-5 h-5" />} accent="emerald" />
-          <StatCard label={lang === 'ar' ? 'عيادات موقوفة' : 'Suspended Clinics'} value={data?.suspendedClinics ?? '—'} icon={<ShieldAlert className="w-5 h-5" />} accent="rose" />
-          <StatCard label={lang === 'ar' ? 'إجمالي الحجوزات' : 'Total Bookings'} value={data?.totalBookings ?? '—'} icon={<CalendarCheck className="w-5 h-5" />} accent="teal" />
-        </div>
+        {loadingOverview ? (
+          <SkeletonStatGrid count={6} className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-3 gap-4" />
+        ) : (
+          <div className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-3 gap-4 rf-fade-in">
+            <StatCard label={lang === 'ar' ? 'إجمالي الأطباء' : 'Total Doctors'} value={data?.totalDoctors ?? '—'} icon={<Stethoscope className="w-5 h-5" />} accent="teal" />
+            <StatCard label={lang === 'ar' ? 'إجمالي البلوجرز' : 'Total Bloggers'} value={data?.totalBloggers ?? '—'} icon={<Megaphone className="w-5 h-5" />} accent="gold" />
+            <StatCard label={lang === 'ar' ? 'حسابات بانتظار الموافقة' : 'Pending Approvals'} value={data?.pendingUsers ?? '—'} icon={<Clock className="w-5 h-5" />} accent="gold" />
+            <StatCard label={lang === 'ar' ? 'العيادات النشطة' : 'Active Clinics'} value={data?.activeClinics ?? '—'} icon={<Building2 className="w-5 h-5" />} accent="emerald" />
+            <StatCard label={lang === 'ar' ? 'عيادات موقوفة' : 'Suspended Clinics'} value={data?.suspendedClinics ?? '—'} icon={<ShieldAlert className="w-5 h-5" />} accent="rose" />
+            <StatCard label={lang === 'ar' ? 'إجمالي الحجوزات' : 'Total Bookings'} value={data?.totalBookings ?? '—'} icon={<CalendarCheck className="w-5 h-5" />} accent="teal" />
+          </div>
+        )}
       </section>
     </div>
   );

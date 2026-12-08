@@ -2,6 +2,8 @@ import { useEffect, useRef, useState } from 'react';
 import { Html5Qrcode } from 'html5-qrcode';
 import { Banknote, Camera, CheckCircle2, Keyboard, MessageCircle, Phone, QrCode, X } from 'lucide-react';
 import { StatusBadge } from '../../../components/ui/StatusBadge';
+import { SkeletonList } from '../../../components/ui/Skeleton';
+import { LoadingButton, Spinner } from '../../../components/ui/Spinner';
 import { useLanguage } from '../../../app/providers/LanguageContext';
 import { tCurrency, tStatus } from '../../../lib/i18n/labels';
 import { api, extractErrorMessage } from '../../../services/api/client';
@@ -18,21 +20,27 @@ export function ClinicBookingsPage() {
   const { lang } = useLanguage();
   const cur = tCurrency(lang);
   const [bookings, setBookings] = useState<BookingView[]>([]);
+  const [loading, setLoading] = useState(true);
   const [statusFilter, setStatusFilter] = useState<string>('');
   const [checkInOpen, setCheckInOpen] = useState(false);
   const [checkInMode, setCheckInMode] = useState<'MANUAL' | 'QR'>('MANUAL');
   const [bookingCode, setBookingCode] = useState('');
   const [otpCode, setOtpCode] = useState('');
   const [checkInAmount, setCheckInAmount] = useState<number | null>(null);
+  const [checkingIn, setCheckingIn] = useState(false);
+  const [busyAction, setBusyAction] = useState<string | null>(null);
   const [checkInMsg, setCheckInMsg] = useState<{ type: 'ok' | 'err'; text: string } | null>(null);
   const scannerRef = useRef<Html5Qrcode | null>(null);
 
   const load = () => {
+    setLoading(true);
     api
       .get<ApiResponse<PageResponse<BookingView>>>('/api/v1/bookings/clinic', {
         params: statusFilter ? { status: statusFilter } : {},
       })
-      .then((r) => setBookings(r.data.data.content));
+      .then((r) => setBookings(r.data.data.content))
+      .catch(() => {})
+      .finally(() => setLoading(false));
   };
 
   useEffect(load, [statusFilter]);
@@ -81,7 +89,9 @@ export function ClinicBookingsPage() {
   }, [checkInOpen, checkInMode]);
 
   const submitCheckIn = async (payload: { qrToken?: string; bookingCode?: string; otpCode?: string }) => {
+    if (checkingIn) return;
     setCheckInMsg(null);
+    setCheckingIn(true);
     try {
       await api.post('/api/v1/bookings/check-in', payload);
       setCheckInMsg({
@@ -93,17 +103,28 @@ export function ClinicBookingsPage() {
       load();
     } catch (err) {
       setCheckInMsg({ type: 'err', text: extractErrorMessage(err) });
+    } finally {
+      setCheckingIn(false);
     }
   };
 
   const updateFollowUp = async (b: BookingView, status: BookingStatus) => {
+    const actionKey = `${b.id}-${status}`;
+    if (busyAction !== null) return;
     const notes = window.prompt(
       lang === 'ar' ? 'ملاحظات المكالمة / المتابعة (اختياري):' : 'Follow-up notes (optional):',
       b.receptionNotes ?? ''
     );
     if (notes === null) return;
-    await api.patch(`/api/v1/bookings/${b.id}/follow-up`, { status, receptionNotes: notes });
-    load();
+    setBusyAction(actionKey);
+    try {
+      await api.patch(`/api/v1/bookings/${b.id}/follow-up`, { status, receptionNotes: notes });
+      load();
+    } catch {
+      // ignore error
+    } finally {
+      setBusyAction(null);
+    }
   };
 
   return (
@@ -152,7 +173,10 @@ export function ClinicBookingsPage() {
       </div>
 
       {/* Responsive Cards */}
-      <div className="grid gap-3">
+      {loading ? (
+        <SkeletonList rows={4} withAction />
+      ) : (
+      <div className="grid gap-3 rf-fade-in">
         {bookings.map((b) => (
           <div key={b.id} className="bg-white rounded-2xl border border-slate-200 p-4 sm:p-5 flex flex-col lg:flex-row lg:items-center justify-between gap-4">
             <div className="space-y-1">
@@ -225,27 +249,36 @@ export function ClinicBookingsPage() {
                   >
                     {lang === 'ar' ? 'تحقق حضور' : 'Check-In'}
                   </button>
-                  <button
+                  <LoadingButton
                     type="button"
-                    onClick={() => updateFollowUp(b, 'CONTACTED')}
+                    loading={busyAction === `${b.id}-CONTACTED`}
+                    disabled={busyAction !== null && busyAction.startsWith(`${b.id}-`)}
+                    loadingText={lang === 'ar' ? 'جاري التحديث...' : 'Updating...'}
+                    onClick={() => void updateFollowUp(b, 'CONTACTED')}
                     className="px-3 py-2 rounded-xl bg-indigo-50 text-indigo-700 text-xs font-bold"
                   >
                     {lang === 'ar' ? 'تم التواصل' : 'Contacted'}
-                  </button>
-                  <button
+                  </LoadingButton>
+                  <LoadingButton
                     type="button"
-                    onClick={() => updateFollowUp(b, 'CONFIRMED')}
+                    loading={busyAction === `${b.id}-CONFIRMED`}
+                    disabled={busyAction !== null && busyAction.startsWith(`${b.id}-`)}
+                    loadingText={lang === 'ar' ? 'جاري التحديث...' : 'Updating...'}
+                    onClick={() => void updateFollowUp(b, 'CONFIRMED')}
                     className="px-3 py-2 rounded-xl bg-sky-50 text-sky-700 text-xs font-bold"
                   >
                     {lang === 'ar' ? 'ميعاد مؤكد' : 'Confirmed'}
-                  </button>
-                  <button
+                  </LoadingButton>
+                  <LoadingButton
                     type="button"
-                    onClick={() => updateFollowUp(b, 'NO_SHOW')}
+                    loading={busyAction === `${b.id}-NO_SHOW`}
+                    disabled={busyAction !== null && busyAction.startsWith(`${b.id}-`)}
+                    loadingText={lang === 'ar' ? 'جاري التحديث...' : 'Updating...'}
+                    onClick={() => void updateFollowUp(b, 'NO_SHOW')}
                     className="px-3 py-2 rounded-xl bg-rose-50 text-rose-700 text-xs font-bold"
                   >
                     {lang === 'ar' ? 'لم يحضر' : 'No-Show'}
-                  </button>
+                  </LoadingButton>
                 </>
               )}
             </div>
@@ -257,6 +290,7 @@ export function ClinicBookingsPage() {
           </div>
         )}
       </div>
+      )}
 
       {/* Dual Check-in Modal (QR Scanner + Manual Code) */}
       {checkInOpen && (
@@ -343,16 +377,26 @@ export function ClinicBookingsPage() {
                     className="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 font-mono"
                   />
                 </div>
-                <button
+                <LoadingButton
                   type="submit"
+                  loading={checkingIn}
+                  loadingText={lang === 'ar' ? 'جاري التأكيد...' : 'Confirming...'}
                   className="w-full py-3 rounded-xl bg-[#F59E0B] hover:bg-[#D97706] text-slate-950 font-extrabold"
                 >
                   {lang === 'ar' ? 'تأكيد الحضور' : 'Confirm Check-In'}
-                </button>
+                </LoadingButton>
               </form>
             ) : (
               <div className="space-y-3">
-                <div id="refira-qr-reader" className="w-full rounded-2xl overflow-hidden border border-slate-200 min-h-[240px]" />
+                <div className="relative">
+                  <div id="refira-qr-reader" className="w-full rounded-2xl overflow-hidden border border-slate-200 min-h-[240px]" />
+                  {checkingIn && (
+                    <div className="absolute inset-0 rounded-2xl bg-white/85 backdrop-blur-xs flex flex-col items-center justify-center gap-2 text-xs font-extrabold text-[#0F4C5C]">
+                      <Spinner className="w-6 h-6" />
+                      <span>{lang === 'ar' ? 'جاري تأكيد الحضور...' : 'Confirming check-in...'}</span>
+                    </div>
+                  )}
+                </div>
                 <p className="text-xs text-center text-slate-500">
                   {lang === 'ar' ? 'وجّه الكاميرا نحو الـ QR Code الخاص بالمريض' : 'Point camera at the patient QR code'}
                 </p>

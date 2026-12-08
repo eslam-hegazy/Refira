@@ -3,6 +3,8 @@ import { Area, AreaChart, CartesianGrid, ResponsiveContainer, Tooltip, XAxis, YA
 import { Check, Copy, Eye, MousePointerClick, Tag, TrendingUp, Wallet, X } from 'lucide-react';
 import { StatCard } from '../../../components/ui/StatCard';
 import { StatusBadge } from '../../../components/ui/StatusBadge';
+import { SkeletonChart, SkeletonList, SkeletonStatGrid } from '../../../components/ui/Skeleton';
+import { LoadingButton } from '../../../components/ui/Spinner';
 import { useLanguage } from '../../../app/providers/LanguageContext';
 import { tCurrency } from '../../../lib/i18n/labels';
 import { api } from '../../../services/api/client';
@@ -12,24 +14,43 @@ export function BloggerReferralsPage() {
   const { lang } = useLanguage();
   const cur = tCurrency(lang);
   const [links, setLinks] = useState<AffiliateLinkSummary[]>([]);
+  const [loadingLinks, setLoadingLinks] = useState(true);
   const [analytics, setAnalytics] = useState<BloggerAnalytics | null>(null);
+  const [loadingAnalytics, setLoadingAnalytics] = useState(true);
   const [range, setRange] = useState<'week' | 'month'>('month');
   const [details, setDetails] = useState<AffiliateLinkDetails | null>(null);
+  const [loadingDetailsId, setLoadingDetailsId] = useState<number | null>(null);
   const [copiedKey, setCopiedKey] = useState<string | null>(null);
 
   useEffect(() => {
-    api.get<ApiResponse<AffiliateLinkSummary[]>>('/api/v1/blogger/links').then((r) => setLinks(r.data.data));
+    setLoadingLinks(true);
+    api
+      .get<ApiResponse<AffiliateLinkSummary[]>>('/api/v1/blogger/links')
+      .then((r) => setLinks(r.data.data))
+      .catch(() => {})
+      .finally(() => setLoadingLinks(false));
   }, []);
 
   useEffect(() => {
+    setLoadingAnalytics(true);
     api
       .get<ApiResponse<BloggerAnalytics>>('/api/v1/blogger/analytics', { params: { range } })
-      .then((r) => setAnalytics(r.data.data));
+      .then((r) => setAnalytics(r.data.data))
+      .catch(() => {})
+      .finally(() => setLoadingAnalytics(false));
   }, [range]);
 
   const openDetails = async (id: number) => {
-    const res = await api.get<ApiResponse<AffiliateLinkDetails>>(`/api/v1/blogger/links/${id}/details`);
-    setDetails(res.data.data);
+    if (loadingDetailsId !== null) return;
+    setLoadingDetailsId(id);
+    try {
+      const res = await api.get<ApiResponse<AffiliateLinkDetails>>(`/api/v1/blogger/links/${id}/details`);
+      setDetails(res.data.data);
+    } catch {
+      // ignore error
+    } finally {
+      setLoadingDetailsId(null);
+    }
   };
 
   const copyText = (key: string, value: string) => {
@@ -72,8 +93,13 @@ export function BloggerReferralsPage() {
       </div>
 
       {/* Blogger KPIs + Chart */}
-      {analytics && (
-        <>
+      {loadingAnalytics && !analytics ? (
+        <div className="space-y-6">
+          <SkeletonStatGrid count={4} className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gap-4" />
+          <SkeletonChart height={240} />
+        </div>
+      ) : analytics ? (
+        <div className={`space-y-6 rf-fade-in transition-opacity ${loadingAnalytics ? 'opacity-60' : ''}`}>
           <div className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gap-4">
             <StatCard
               label={lang === 'ar' ? 'إجمالي الكليكات' : 'Total Clicks'}
@@ -119,10 +145,13 @@ export function BloggerReferralsPage() {
               </ResponsiveContainer>
             </div>
           </div>
-        </>
-      )}
+        </div>
+      ) : null}
 
-      <div className="grid gap-3">
+      {loadingLinks ? (
+        <SkeletonList rows={3} withAction />
+      ) : (
+      <div className="grid gap-3 rf-fade-in">
         {links.map((l) => (
           <div key={l.id} className="bg-white rounded-2xl border border-slate-200 p-5 flex flex-col lg:flex-row lg:items-center justify-between gap-4">
             <div className="space-y-1.5">
@@ -167,14 +196,17 @@ export function BloggerReferralsPage() {
                   <span>{copiedKey === `promo-${l.id}` ? (lang === 'ar' ? 'تم النسخ' : 'Copied') : (lang === 'ar' ? 'نسخ الكود' : 'Copy Promo')}</span>
                 </button>
               )}
-              <button
+              <LoadingButton
                 type="button"
-                onClick={() => openDetails(l.id)}
-                className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-[#0F4C5C] text-white text-xs font-bold"
+                loading={loadingDetailsId === l.id}
+                disabled={loadingDetailsId !== null}
+                loadingText={lang === 'ar' ? 'جاري التحميل...' : 'Loading...'}
+                onClick={() => void openDetails(l.id)}
+                className="px-3.5 py-2 rounded-xl bg-[#0F4C5C] text-white text-xs font-bold"
               >
                 <Eye className="w-4 h-4" />
                 <span>{lang === 'ar' ? 'تفاصيل الحجوزات' : 'Details'}</span>
-              </button>
+              </LoadingButton>
             </div>
           </div>
         ))}
@@ -184,6 +216,7 @@ export function BloggerReferralsPage() {
           </div>
         )}
       </div>
+      )}
 
       {/* Link Details Modal */}
       {details && (

@@ -2,6 +2,7 @@ import { useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import { Globe, Lock, Mail, ShieldCheck } from 'lucide-react';
 import { RefiraLogo } from '../../components/common/RefiraLogo';
+import { LoadingButton } from '../../components/ui/Spinner';
 import { getHomeRouteForRole, useAuth } from '../../app/providers/AuthContext';
 import { useLanguage } from '../../app/providers/LanguageContext';
 import { extractErrorMessage } from '../../services/api/client';
@@ -18,6 +19,7 @@ export function LoginPage() {
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
+    if (submitting) return;
     setError('');
     setSubmitting(true);
     try {
@@ -126,19 +128,14 @@ export function LoginPage() {
                 </div>
               )}
 
-              <button
+              <LoadingButton
                 type="submit"
-                disabled={submitting}
-                className="w-full py-3.5 rounded-xl bg-[#F59E0B] hover:bg-[#D97706] text-slate-950 font-extrabold shadow-sm transition-colors disabled:opacity-60 min-h-[48px]"
+                loading={submitting}
+                loadingText={lang === 'ar' ? 'جاري الدخول...' : 'Signing in...'}
+                className="w-full py-3.5 rounded-xl bg-[#F59E0B] hover:bg-[#D97706] text-slate-950 font-extrabold shadow-sm transition-colors min-h-[48px]"
               >
-                {submitting
-                  ? lang === 'ar'
-                    ? 'جاري الدخول...'
-                    : 'Signing in...'
-                  : lang === 'ar'
-                    ? 'دخول للوحة التحكم'
-                    : 'Sign In'}
-              </button>
+                {lang === 'ar' ? 'دخول للوحة التحكم' : 'Sign In'}
+              </LoadingButton>
             </form>
 
             <p className="mt-6 text-center text-sm text-slate-600">

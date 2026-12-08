@@ -14,6 +14,8 @@ import {
   X,
 } from 'lucide-react';
 import { useLanguage } from '../../../app/providers/LanguageContext';
+import { SkeletonTileGrid } from '../../../components/ui/Skeleton';
+import { LoadingButton, Spinner } from '../../../components/ui/Spinner';
 import { parseDoctors, parseSlots, tCurrency, tDay, tSpecialty } from '../../../lib/i18n/labels';
 import { api, extractErrorMessage } from '../../../services/api/client';
 import type {
@@ -28,19 +30,27 @@ export function BloggerMarketplacePage() {
   const { lang } = useLanguage();
   const cur = tCurrency(lang);
   const [offers, setOffers] = useState<MarketplaceOffer[]>([]);
+  const [loading, setLoading] = useState(true);
+  const [generatingId, setGeneratingId] = useState<number | null>(null);
+  const [loadingClinicId, setLoadingClinicId] = useState<number | null>(null);
   const [generated, setGenerated] = useState<AffiliateLinkSummary | null>(null);
   const [clinicProfile, setClinicProfile] = useState<BloggerClinicProfile | null>(null);
   const [copied, setCopied] = useState(false);
   const [error, setError] = useState('');
 
   useEffect(() => {
+    setLoading(true);
     api
       .get<ApiResponse<PageResponse<MarketplaceOffer>>>('/api/v1/blogger/marketplace')
-      .then((r) => setOffers(r.data.data.content));
+      .then((r) => setOffers(r.data.data.content))
+      .catch((err) => setError(extractErrorMessage(err)))
+      .finally(() => setLoading(false));
   }, []);
 
   const generateLink = async (serviceId: number) => {
+    if (generatingId !== null) return;
     setError('');
+    setGeneratingId(serviceId);
     try {
       const res = await api.post<ApiResponse<AffiliateLinkSummary>>('/api/v1/blogger/links', { serviceId });
       setGenerated(res.data.data);
@@ -48,16 +58,22 @@ export function BloggerMarketplacePage() {
       window.scrollTo({ top: 0, behavior: 'smooth' });
     } catch (err) {
       setError(extractErrorMessage(err));
+    } finally {
+      setGeneratingId(null);
     }
   };
 
   const openClinicProfile = async (clinicId: number) => {
+    if (loadingClinicId !== null) return;
     setError('');
+    setLoadingClinicId(clinicId);
     try {
       const res = await api.get<ApiResponse<BloggerClinicProfile>>(`/api/v1/blogger/clinics/${clinicId}`);
       setClinicProfile(res.data.data);
     } catch (err) {
       setError(extractErrorMessage(err));
+    } finally {
+      setLoadingClinicId(null);
     }
   };
 
@@ -102,7 +118,10 @@ export function BloggerMarketplacePage() {
         </div>
       )}
 
-      <div className="grid sm:grid-cols-2 xl:grid-cols-3 gap-4">
+      {loading ? (
+        <SkeletonTileGrid count={6} withImage={false} className="grid sm:grid-cols-2 xl:grid-cols-3 gap-4" />
+      ) : (
+      <div className="grid sm:grid-cols-2 xl:grid-cols-3 gap-4 rf-fade-in">
         {offers.map((o) => {
           const docs = parseDoctors(o.performingDoctors);
           const slots = parseSlots(o.availableSlots);
@@ -120,10 +139,11 @@ export function BloggerMarketplacePage() {
 
                 <button
                   type="button"
+                  disabled={loadingClinicId !== null}
                   onClick={() => void openClinicProfile(o.clinicId)}
-                  className="inline-flex items-center gap-1.5 text-xs font-bold text-[#0F4C5C] hover:underline"
+                  className="inline-flex items-center gap-1.5 text-xs font-bold text-[#0F4C5C] hover:underline disabled:opacity-60"
                 >
-                  <Building2 className="w-3.5 h-3.5" />
+                  {loadingClinicId === o.clinicId ? <Spinner className="w-3.5 h-3.5" /> : <Building2 className="w-3.5 h-3.5" />}
                   <span>{o.clinicName}</span>
                   <span className="text-[10px] px-1.5 py-0.5 rounded bg-[#EAF4F6]">
                     {lang === 'ar' ? 'ملف العيادة' : 'View Clinic'}
@@ -174,21 +194,26 @@ export function BloggerMarketplacePage() {
                   </span>
                 </div>
                 <div className="flex gap-2">
-                  <button
+                  <LoadingButton
                     type="button"
-                    onClick={() => generateLink(o.serviceId)}
-                    className="flex-1 inline-flex items-center justify-center gap-2 py-2.5 rounded-xl bg-[#F59E0B] hover:bg-[#D97706] text-slate-950 font-extrabold text-xs"
+                    loading={generatingId === o.serviceId}
+                    disabled={generatingId !== null}
+                    loadingText={lang === 'ar' ? 'جاري التوليد...' : 'Generating...'}
+                    onClick={() => void generateLink(o.serviceId)}
+                    className="flex-1 py-2.5 rounded-xl bg-[#F59E0B] hover:bg-[#D97706] text-slate-950 font-extrabold text-xs"
                   >
                     <Link2 className="w-4 h-4" />
                     <span>{lang === 'ar' ? 'توليد لينك الحجز' : 'Get Referral Link'}</span>
-                  </button>
-                  <button
+                  </LoadingButton>
+                  <LoadingButton
                     type="button"
+                    loading={loadingClinicId === o.clinicId}
+                    disabled={loadingClinicId !== null}
                     onClick={() => void openClinicProfile(o.clinicId)}
                     className="px-3 py-2.5 rounded-xl bg-[#EAF4F6] text-[#0F4C5C] font-bold text-xs"
                   >
                     {lang === 'ar' ? 'العيادة' : 'Clinic'}
-                  </button>
+                  </LoadingButton>
                 </div>
               </div>
             </div>
@@ -200,6 +225,7 @@ export function BloggerMarketplacePage() {
           </div>
         )}
       </div>
+      )}
 
       {/* Clinic Profile Modal */}
       {clinicProfile && (
@@ -317,14 +343,17 @@ export function BloggerMarketplacePage() {
                         ))}
                       </div>
                     )}
-                    <button
+                    <LoadingButton
                       type="button"
-                      onClick={() => generateLink(s.serviceId)}
-                      className="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl bg-[#F59E0B] hover:bg-[#D97706] text-slate-950 font-extrabold text-xs"
+                      loading={generatingId === s.serviceId}
+                      disabled={generatingId !== null}
+                      loadingText={lang === 'ar' ? 'جاري التوليد...' : 'Generating...'}
+                      onClick={() => void generateLink(s.serviceId)}
+                      className="px-4 py-2 rounded-xl bg-[#F59E0B] hover:bg-[#D97706] text-slate-950 font-extrabold text-xs"
                     >
                       <Link2 className="w-3.5 h-3.5" />
                       <span>{lang === 'ar' ? 'توليد لينك الحجز لهذه الخدمة' : 'Generate Link'}</span>
-                    </button>
+                    </LoadingButton>
                   </div>
                 );
               })}

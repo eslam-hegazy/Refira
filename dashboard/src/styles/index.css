@@ -31,3 +31,35 @@
     font-size: 16px;
   }
 }
+
+/* ---- Skeleton shimmer ---- */
+@keyframes rf-shimmer {
+  0% { background-position: 200% 0; }
+  100% { background-position: -200% 0; }
+}
+
+.rf-skeleton {
+  background-color: #e2e8f0;
+  background-image: linear-gradient(90deg, #e2e8f0 0%, #f1f5f9 40%, #e2e8f0 80%);
+  background-size: 200% 100%;
+  animation: rf-shimmer 1.4s ease-in-out infinite;
+}
+
+[dir='rtl'] .rf-skeleton {
+  animation-direction: reverse;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .rf-skeleton {
+    animation: none;
+  }
+}
+
+.rf-fade-in {
+  animation: rf-fade-in 0.25s ease-out both;
+}
+
+@keyframes rf-fade-in {
+  from { opacity: 0; transform: translateY(4px); }
+  to { opacity: 1; transform: none; }
+}

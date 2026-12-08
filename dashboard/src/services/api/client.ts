@@ -19,6 +19,28 @@ export function setOnAuthExpired(cb: () => void) {
   onAuthExpired = cb;
 }
 
+// ---- Global network activity (drives <TopProgressBar />) ----
+let inFlight = 0;
+const activityListeners = new Set<(count: number) => void>();
+function emitActivity() {
+  activityListeners.forEach((l) => l(inFlight));
+}
+function trackStart() {
+  inFlight += 1;
+  emitActivity();
+}
+function trackEnd() {
+  inFlight = Math.max(0, inFlight - 1);
+  emitActivity();
+}
+export function subscribeToNetworkActivity(listener: (count: number) => void): () => void {
+  activityListeners.add(listener);
+  listener(inFlight);
+  return () => {
+    activityListeners.delete(listener);
+  };
+}
+
 export const api = axios.create({
   baseURL: BASE_URL,
   withCredentials: true, // Send HttpOnly refresh cookie automatically
@@ -29,6 +51,7 @@ export const api = axios.create({
 });
 
 api.interceptors.request.use((config: InternalAxiosRequestConfig) => {
+  trackStart();
   config.headers['Accept-Language'] = currentLang;
   if (accessToken) {
     config.headers.Authorization = `Bearer ${accessToken}`;
@@ -39,8 +62,12 @@ api.interceptors.request.use((config: InternalAxiosRequestConfig) => {
 let refreshingPromise: Promise<string | null> | null = null;
 
 api.interceptors.response.use(
-  (res) => res,
+  (res) => {
+    trackEnd();
+    return res;
+  },
   async (error: AxiosError<ApiResponse<unknown>>) => {
+    trackEnd();
     const original = error.config as (InternalAxiosRequestConfig & { _retry?: boolean }) | undefined;
     if (
       error.response?.status === 401 &&
