@@ -24,8 +24,9 @@ import org.springframework.transaction.annotation.Transactional;
 
 import java.math.BigDecimal;
 import java.time.Instant;
-import java.util.List;
-import java.util.Set;
+import java.util.*;
+import java.util.function.Function;
+import java.util.stream.Collectors;
 
 @Service
 public class PayoutService {
@@ -142,12 +143,19 @@ public class PayoutService {
         Page<PayoutRequest> page = (status != null && !status.isBlank())
                 ? payoutRepository.findByStatusOrderByCreatedAtDesc(status.toUpperCase(), pageable)
                 : payoutRepository.findAll(pageable);
-        return page.map(this::toDetailView);
+        // Batch-fetch bloggers & reviewers in 1 IN query instead of 2N queries
+        Set<Long> userIds = new HashSet<>();
+        for (PayoutRequest p : page.getContent()) {
+            if (p.getBloggerUserId() != null) userIds.add(p.getBloggerUserId());
+            if (p.getReviewedByAdminId() != null) userIds.add(p.getReviewedByAdminId());
+        }
+        Map<Long, User> users = userIds.isEmpty() ? Map.of() : userRepository.findAllById(userIds).stream().collect(Collectors.toMap(User::getId, Function.identity()));
+        return page.map(p -> toDetailView(p,
+                p.getBloggerUserId() != null ? users.get(p.getBloggerUserId()) : null,
+                p.getReviewedByAdminId() != null ? users.get(p.getReviewedByAdminId()) : null));
     }
 
-    private PayoutDetailView toDetailView(PayoutRequest p) {
-        User blogger = userRepository.findById(p.getBloggerUserId()).orElse(null);
-        User reviewer = p.getReviewedByAdminId() != null ? userRepository.findById(p.getReviewedByAdminId()).orElse(null) : null;
+    private PayoutDetailView toDetailView(PayoutRequest p, User blogger, User reviewer) {
         return new PayoutDetailView(
                 p.getId(),
                 p.getWalletId(),

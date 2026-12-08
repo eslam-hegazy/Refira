@@ -24,6 +24,7 @@ import com.refira.dashboard.wallet.repository.WalletRepository;
 import org.springframework.http.HttpStatus;
 import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.security.core.annotation.AuthenticationPrincipal;
+import org.springframework.transaction.annotation.Transactional;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
@@ -249,10 +250,16 @@ public class AnalyticsController {
 
     @GetMapping("/api/v1/admin/analytics/finance")
     @PreAuthorize("hasAuthority('ADMIN_ANALYTICS')")
+    @Transactional(readOnly = true)
     public ApiResponse<AdminFinanceSummaryResponse> adminFinance(
             @RequestParam(defaultValue = "month") String range,
             @RequestParam(required = false) LocalDate from,
             @RequestParam(required = false) LocalDate to) {
+        String key = "admin:fin:" + range.toLowerCase() + ":" + from + ":" + to;
+        return ApiResponse.ok(cached(key, () -> computeAdminFinance(range, from, to)));
+    }
+
+    private AdminFinanceSummaryResponse computeAdminFinance(String range, LocalDate from, LocalDate to) {
         LocalDate today = LocalDate.now(ZoneOffset.UTC);
         LocalDate startDate;
         LocalDate endDate = (to != null) ? to : today;
@@ -343,7 +350,7 @@ public class AnalyticsController {
                 .map(e -> new FinanceDailyPoint(e.getKey(), e.getValue()[0], e.getValue()[1], e.getValue()[2]))
                 .toList();
 
-        return ApiResponse.ok(new AdminFinanceSummaryResponse(
+        return new AdminFinanceSummaryResponse(
                 completedCount,
                 grossVolume,
                 platformProfit,
@@ -354,7 +361,7 @@ public class AnalyticsController {
                 receivables,
                 payables,
                 chart
-        ));
+        );
     }
 
     private List<DailyPoint> buildDailySeries(List<Booking> bookings, int days) {

@@ -5,6 +5,7 @@ import com.refira.dashboard.common.response.ApiResponse;
 import com.refira.dashboard.config.AppProperties;
 import com.refira.dashboard.security.filter.JwtAuthenticationFilter;
 import com.refira.dashboard.security.filter.RateLimitFilter;
+import jakarta.servlet.DispatcherType;
 import jakarta.servlet.http.HttpServletResponse;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
@@ -67,6 +68,7 @@ public class SecurityConfig {
                         .accessDeniedHandler((req, res, deniedEx) -> writeJsonError(res, HttpServletResponse.SC_FORBIDDEN, "Forbidden"))
                 )
                 .authorizeHttpRequests(auth -> auth
+                        .dispatcherTypeMatchers(DispatcherType.ASYNC).permitAll()
                         .requestMatchers(HttpMethod.OPTIONS, "/**").permitAll()
                         .requestMatchers("/api/v1/public/**").permitAll()
                         .requestMatchers(HttpMethod.GET, "/api/v1/uploads/clinic-photos/**").permitAll()

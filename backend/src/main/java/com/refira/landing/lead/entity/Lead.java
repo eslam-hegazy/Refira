@@ -56,7 +56,7 @@ public class Lead {
     @Column(name = "terms_accepted", nullable = false)
     private boolean termsAccepted = true;
 
-    @OneToMany(mappedBy = "lead", cascade = CascadeType.ALL, orphanRemoval = true, fetch = FetchType.EAGER)
+    @OneToMany(mappedBy = "lead", cascade = CascadeType.ALL, orphanRemoval = true, fetch = FetchType.LAZY)
     private List<LeadSocialAccount> socialAccounts = new ArrayList<>();
 
     @Column(name = "source_ip", length = 64)

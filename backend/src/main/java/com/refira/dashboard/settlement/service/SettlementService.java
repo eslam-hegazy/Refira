@@ -27,8 +27,9 @@ import org.springframework.transaction.annotation.Transactional;
 
 import java.math.BigDecimal;
 import java.time.Instant;
-import java.util.List;
-import java.util.Set;
+import java.util.*;
+import java.util.function.Function;
+import java.util.stream.Collectors;
 
 @Service
 public class SettlementService {
@@ -147,13 +148,22 @@ public class SettlementService {
         Page<ClinicSettlement> page = (status != null && !status.isBlank())
                 ? settlementRepository.findByStatusOrderByCreatedAtDesc(status.toUpperCase(), pageable)
                 : settlementRepository.findAll(pageable);
-        return page.map(this::toDetailView);
+        // Batch-fetch clinics & users in 2 IN queries instead of 3N queries
+        List<ClinicSettlement> rows = page.getContent();
+        Set<Long> clinicIds = rows.stream().map(ClinicSettlement::getClinicId).filter(Objects::nonNull).collect(Collectors.toSet());
+        Set<Long> userIds = new HashSet<>();
+        for (ClinicSettlement s : rows) {
+            if (s.getSubmittedByUserId() != null) userIds.add(s.getSubmittedByUserId());
+            if (s.getReviewedByAdminId() != null) userIds.add(s.getReviewedByAdminId());
+        }
+        Map<Long, Clinic> clinics = clinicIds.isEmpty() ? Map.of() : clinicRepository.findAllById(clinicIds).stream().collect(Collectors.toMap(Clinic::getId, Function.identity()));
+        Map<Long, User> users = userIds.isEmpty() ? Map.of() : userRepository.findAllById(userIds).stream().collect(Collectors.toMap(User::getId, Function.identity()));
+        return page.map(s -> toDetailView(s, clinics.get(s.getClinicId()),
+                s.getSubmittedByUserId() != null ? users.get(s.getSubmittedByUserId()) : null,
+                s.getReviewedByAdminId() != null ? users.get(s.getReviewedByAdminId()) : null));
     }
 
-    private SettlementDetailView toDetailView(ClinicSettlement s) {
-        Clinic clinic = clinicRepository.findById(s.getClinicId()).orElse(null);
-        User doctor = userRepository.findById(s.getSubmittedByUserId()).orElse(null);
-        User reviewer = s.getReviewedByAdminId() != null ? userRepository.findById(s.getReviewedByAdminId()).orElse(null) : null;
+    private SettlementDetailView toDetailView(ClinicSettlement s, Clinic clinic, User doctor, User reviewer) {
         return new SettlementDetailView(
                 s.getId(),
                 s.getClinicId(),

@@ -213,6 +213,23 @@ class FullSystemE2EScenarioTest {
         // Doctor A's referral earnings MUST STILL BE 30.0 (NOT 45.0!) because circular self-referral was blocked!
         JsonNode docAAfterOwnBooking = getJson("/api/v1/partner-referrals/summary", docAToken, 200);
         assertThat(docAAfterOwnBooking.at("/data/totalReferralEarned").asDouble()).isEqualTo(30.0);
+
+        // 13. Verify Streaming Backup Export (SUPER_ADMIN allowed -> valid ZIP; Doctor forbidden -> 403)
+        mvc.perform(get("/api/v1/admin/backup/export").header(HttpHeaders.AUTHORIZATION, "Bearer " + docAToken))
+                .andExpect(status().isForbidden());
+
+        MvcResult asyncZip = mvc.perform(get("/api/v1/admin/backup/export").header(HttpHeaders.AUTHORIZATION, "Bearer " + adminToken))
+                .andExpect(request().asyncStarted())
+                .andReturn();
+        MvcResult zipRes = mvc.perform(asyncDispatch(asyncZip))
+                .andExpect(status().isOk())
+                .andExpect(header().string(HttpHeaders.CONTENT_TYPE, "application/zip"))
+                .andReturn();
+        byte[] zipBytes = zipRes.getResponse().getContentAsByteArray();
+        assertThat(zipBytes.length).isGreaterThan(100);
+        // ZIP magic bytes: PK\x03\x04
+        assertThat(zipBytes[0]).isEqualTo((byte) 'P');
+        assertThat(zipBytes[1]).isEqualTo((byte) 'K');
     }
 
     private String login(String email, String password) throws Exception {

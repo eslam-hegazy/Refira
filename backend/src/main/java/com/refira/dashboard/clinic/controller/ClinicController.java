@@ -5,11 +5,13 @@ import com.refira.dashboard.clinic.entity.ClinicStatus;
 import com.refira.dashboard.clinic.repository.ClinicRepository;
 import com.refira.dashboard.common.exception.BusinessException;
 import com.refira.dashboard.common.response.ApiResponse;
+import com.refira.dashboard.config.CacheConfig;
 import com.refira.dashboard.security.tenant.AuthenticatedUser;
 import com.refira.website.offer.service.PublicCatalogService;
 import jakarta.validation.Valid;
 import jakarta.validation.constraints.DecimalMin;
 import jakarta.validation.constraints.Size;
+import org.springframework.cache.annotation.CacheEvict;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.PageRequest;
 import org.springframework.data.domain.Sort;
@@ -54,6 +56,7 @@ public class ClinicController {
 
     @GetMapping("/api/v1/doctor/clinic")
     @PreAuthorize("hasAuthority('CLINIC_MANAGE')")
+    @Transactional(readOnly = true)
     public ApiResponse<Clinic> myClinic(@AuthenticationPrincipal AuthenticatedUser user) {
         Clinic clinic = clinicRepository.findById(user.requireClinicId())
                 .orElseThrow(() -> new BusinessException(HttpStatus.NOT_FOUND, "Clinic not found"));
@@ -63,6 +66,7 @@ public class ClinicController {
     @PatchMapping("/api/v1/doctor/clinic")
     @PreAuthorize("hasAuthority('CLINIC_MANAGE')")
     @Transactional
+    @CacheEvict(value = {CacheConfig.CACHE_BLOGGER_CLINIC, CacheConfig.CACHE_ANALYTICS}, allEntries = true)
     public ApiResponse<Clinic> updateMyClinic(@AuthenticationPrincipal AuthenticatedUser user,
                                               @Valid @RequestBody UpdateMyClinicRequest req) {
         Clinic clinic = clinicRepository.findById(user.requireClinicId())
@@ -86,6 +90,7 @@ public class ClinicController {
 
     @GetMapping("/api/v1/admin/clinics")
     @PreAuthorize("hasAuthority('ADMIN_CLINICS')")
+    @Transactional(readOnly = true)
     public ApiResponse<Page<Clinic>> listClinics(@RequestParam(required = false) ClinicStatus status,
                                                  @RequestParam(defaultValue = "0") int page,
                                                  @RequestParam(defaultValue = "50") int size) {
@@ -97,6 +102,7 @@ public class ClinicController {
     @PatchMapping("/api/v1/admin/clinics/{clinicId}")
     @PreAuthorize("hasAuthority('ADMIN_CLINICS')")
     @Transactional
+    @CacheEvict(value = {CacheConfig.CACHE_BLOGGER_CLINIC, CacheConfig.CACHE_ANALYTICS}, allEntries = true)
     public ApiResponse<Clinic> adminUpdateClinic(@PathVariable Long clinicId,
                                                  @Valid @RequestBody AdminUpdateClinicRequest req,
                                                  @AuthenticationPrincipal AuthenticatedUser admin) {

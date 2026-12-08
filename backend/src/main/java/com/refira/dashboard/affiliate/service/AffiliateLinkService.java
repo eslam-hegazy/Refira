@@ -11,12 +11,14 @@ import com.refira.dashboard.clinic.repository.ClinicRepository;
 import com.refira.dashboard.common.exception.BusinessException;
 import com.refira.dashboard.common.util.CryptoUtil;
 import com.refira.dashboard.config.AppProperties;
+import com.refira.dashboard.config.CacheConfig;
 import com.refira.dashboard.security.tenant.AuthenticatedUser;
 import com.refira.dashboard.service.entity.ClinicService;
 import com.refira.dashboard.service.entity.ServiceApprovalStatus;
 import com.refira.dashboard.service.entity.ServiceStatus;
 import com.refira.dashboard.service.repository.ClinicServiceRepository;
 import jakarta.validation.constraints.NotNull;
+import org.springframework.cache.annotation.Cacheable;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
 import org.springframework.http.HttpStatus;
@@ -144,6 +146,7 @@ public class AffiliateLinkService {
     }
 
     @Transactional(readOnly = true)
+    @Cacheable(value = CacheConfig.CACHE_BLOGGER_CLINIC, key = "#clinicId")
     public BloggerClinicProfileView getClinicProfile(Long clinicId) {
         Clinic c = clinicRepository.findById(clinicId)
                 .orElseThrow(() -> new BusinessException(HttpStatus.NOT_FOUND, "Clinic not found"));
