@@ -1,17 +1,21 @@
 import { useEffect, useState } from 'react';
-import { Calculator, Percent, Save } from 'lucide-react';
+import { Calculator, DatabaseBackup, Download, Percent, Save, Upload } from 'lucide-react';
+import { useAuth } from '../../../app/providers/AuthContext';
 import { useLanguage } from '../../../app/providers/LanguageContext';
 import { tCurrency, tSetting } from '../../../lib/i18n/labels';
 import { api, extractErrorMessage } from '../../../services/api/client';
 import type { ApiResponse, PlatformSetting } from '../../../services/api/types';
 
 export function AdminSettingsPage() {
+  const { user } = useAuth();
   const { lang } = useLanguage();
   const cur = tCurrency(lang);
   const [settings, setSettings] = useState<PlatformSetting[]>([]);
   const [drafts, setDrafts] = useState<Record<string, string>>({});
   const [samplePrice, setSamplePrice] = useState<number>(1000);
   const [savingSplit, setSavingSplit] = useState(false);
+  const [exporting, setExporting] = useState(false);
+  const [importing, setImporting] = useState(false);
   const [msg, setMsg] = useState<{ type: 'ok' | 'err'; text: string } | null>(null);
 
   useEffect(() => {
@@ -66,6 +70,51 @@ export function AdminSettingsPage() {
   const bloggerShare = Math.round(samplePrice * (bloggerPct / 100) * 100) / 100;
   const totalClinicCharge = Math.round((platformShare + bloggerShare) * 100) / 100;
   const clinicNet = Math.max(0, Math.round((samplePrice - totalClinicCharge) * 100) / 100);
+
+  const downloadBackup = async () => {
+    setExporting(true);
+    setMsg(null);
+    try {
+      const res = await api.get<Blob>('/api/v1/admin/backup/export', { responseType: 'blob' });
+      const url = URL.createObjectURL(res.data);
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = `refira-backup-${new Date().toISOString().slice(0, 10)}.zip`;
+      document.body.appendChild(a);
+      a.click();
+      a.remove();
+      URL.revokeObjectURL(url);
+      setMsg({
+        type: 'ok',
+        text: lang === 'ar'
+          ? 'تم تحميل النسخة الاحتياطية المضغوطة (.ZIP) بنجاح! احتفظ بها في مكان آمن أو Google Drive.'
+          : 'Compressed database backup (.ZIP) downloaded successfully!',
+      });
+    } catch (err) {
+      setMsg({ type: 'err', text: extractErrorMessage(err) });
+    } finally {
+      setExporting(false);
+    }
+  };
+
+  const importBackup = async (file: File | undefined) => {
+    if (!file) return;
+    setImporting(true);
+    setMsg(null);
+    try {
+      const form = new FormData();
+      form.append('file', file);
+      await api.post('/api/v1/admin/backup/import', form);
+      setMsg({
+        type: 'ok',
+        text: lang === 'ar' ? 'تم استعادة البيانات من النسخة الاحتياطية بنجاح ✓' : 'Backup data imported successfully ✓',
+      });
+    } catch (err) {
+      setMsg({ type: 'err', text: extractErrorMessage(err) });
+    } finally {
+      setImporting(false);
+    }
+  };
 
   const otherSettings = settings.filter(
     (s) => s.key !== 'platform_fee_percent' && s.key !== 'min_blogger_commission_percent'
@@ -245,6 +294,59 @@ export function AdminSettingsPage() {
           })}
         </div>
       </div>
+
+      {/* Super Admin Portable Database Backup & Restore */}
+      {user?.role === 'SUPER_ADMIN' && (
+        <div className="bg-white rounded-2xl border-2 border-emerald-200 p-5 sm:p-6 space-y-4 shadow-xs">
+          <div className="flex items-start gap-3">
+            <div className="w-10 h-10 rounded-xl bg-emerald-50 text-emerald-700 flex items-center justify-center shrink-0">
+              <DatabaseBackup className="w-5 h-5" />
+            </div>
+            <div>
+              <h2 className="text-base font-extrabold text-[#0F4C5C]">
+                {lang === 'ar' ? 'النسخ الاحتياطي واستعادة قاعدة البيانات (Backup & Export)' : 'Database Backup & Restore (.ZIP)'}
+              </h2>
+              <p className="text-xs text-slate-500 mt-0.5">
+                {lang === 'ar'
+                  ? 'حمّل نسخة احتياطية مضغوطة (.ZIP) لكل جداول المنصة (JSON + ملف SQL جاهز لـ MySQL Workbench) بضغطة زر عشان بياناتك ما تضيعش أبداً وتقدر تنقلها لأي سيرفر في أي وقت.'
+                  : 'Download a compressed .ZIP snapshot of all platform tables (NDJSON + MySQL Workbench restore-mysql.sql) or restore from a previous backup anytime.'}
+              </p>
+            </div>
+          </div>
+
+          <div className="flex flex-wrap items-center gap-3">
+            <button
+              type="button"
+              onClick={() => void downloadBackup()}
+              disabled={exporting}
+              className="inline-flex items-center gap-2 px-5 py-2.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-extrabold shadow-xs disabled:opacity-60 min-h-[42px]"
+            >
+              <Download className="w-4 h-4" />
+              <span>
+                {exporting
+                  ? lang === 'ar' ? 'جاري تجهيز النسخة الاحتياطية...' : 'Generating backup...'
+                  : lang === 'ar' ? 'تحميل نسخة احتياطية كاملة (.ZIP)' : 'Download Full Backup (.ZIP)'}
+              </span>
+            </button>
+
+            <label className="inline-flex items-center gap-2 px-5 py-2.5 rounded-xl border border-slate-300 bg-slate-50 hover:bg-slate-100 text-slate-800 text-xs font-extrabold cursor-pointer min-h-[42px]">
+              <Upload className="w-4 h-4 text-[#0F4C5C]" />
+              <span>
+                {importing
+                  ? lang === 'ar' ? 'جاري استعادة البيانات...' : 'Restoring backup...'
+                  : lang === 'ar' ? 'استعادة من ملف Backup (.ZIP)' : 'Restore from Backup (.ZIP)'}
+              </span>
+              <input
+                type="file"
+                accept=".zip,application/zip"
+                className="hidden"
+                disabled={importing}
+                onChange={(e) => void importBackup(e.target.files?.[0])}
+              />
+            </label>
+          </div>
+        </div>
+      )}
     </div>
   );
 }
