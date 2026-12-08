@@ -1,15 +1,17 @@
 import { useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
-import { Globe, Lock, Mail, ShieldCheck } from 'lucide-react';
+import { Globe, Lock, Mail, MessageCircle, ShieldCheck } from 'lucide-react';
 import { RefiraLogo } from '../../components/common/RefiraLogo';
 import { LoadingButton } from '../../components/ui/Spinner';
 import { getHomeRouteForRole, useAuth } from '../../app/providers/AuthContext';
 import { useLanguage } from '../../app/providers/LanguageContext';
+import { buildSupportWhatsappUrl, usePublicPlatformConfig } from '../../lib/utils/supportWhatsapp';
 import { extractErrorMessage } from '../../services/api/client';
 
 export function LoginPage() {
   const { login } = useAuth();
   const { lang, toggleLang } = useLanguage();
+  const { supportWhatsappPhone } = usePublicPlatformConfig();
   const navigate = useNavigate();
 
   const [email, setEmail] = useState('');
@@ -106,9 +108,25 @@ export function LoginPage() {
               </div>
 
               <div>
-                <label className="block text-xs font-bold text-slate-700 mb-1.5">
-                  {lang === 'ar' ? 'كلمة المرور' : 'Password'}
-                </label>
+                <div className="flex items-center justify-between mb-1.5">
+                  <label className="block text-xs font-bold text-slate-700">
+                    {lang === 'ar' ? 'كلمة المرور' : 'Password'}
+                  </label>
+                  <a
+                    href={buildSupportWhatsappUrl(
+                      supportWhatsappPhone,
+                      lang === 'ar'
+                        ? `مرحباً دعم ريفيرا، نسيت كلمة المرور لحسابي${email ? ` (${email})` : ''} وأحتاج كلمة مرور مؤقتة للدخول.`
+                        : `Hello Refira Support, I forgot my password${email ? ` (${email})` : ''} and need a temporary password to sign in.`
+                    )}
+                    target="_blank"
+                    rel="noreferrer"
+                    className="inline-flex items-center gap-1 text-xs font-extrabold text-emerald-700 hover:underline"
+                  >
+                    <MessageCircle className="w-3.5 h-3.5" />
+                    <span>{lang === 'ar' ? 'نسيت كلمة المرور؟ تواصل مع الدعم' : 'Forgot password? Contact Support'}</span>
+                  </a>
+                </div>
                 <div className="relative">
                   <Lock className="w-4 h-4 text-slate-400 absolute top-1/2 -translate-y-1/2 start-3.5" />
                   <input

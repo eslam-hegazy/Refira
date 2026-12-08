@@ -1,8 +1,11 @@
 import { useState } from 'react';
 import {
   Building2,
+  Check,
+  Copy,
   ExternalLink,
   FileText,
+  KeyRound,
   MapPin,
   Megaphone,
   MessageCircle,
@@ -22,8 +25,116 @@ import {
   tSpecialty,
   type Lang,
 } from '../../../lib/i18n/labels';
-import { api } from '../../../services/api/client';
-import type { BloggerPerformanceRow, DoctorPerformanceRow } from '../../../services/api/types';
+import { api, extractErrorMessage } from '../../../services/api/client';
+import type { ApiResponse, BloggerPerformanceRow, DoctorPerformanceRow } from '../../../services/api/types';
+
+function TempPasswordResetSection({
+  userId,
+  fullName,
+  email,
+  whatsappPhone,
+  lang,
+}: {
+  userId: number;
+  fullName: string;
+  email: string;
+  whatsappPhone?: string | null;
+  lang: Lang;
+}) {
+  const ar = lang === 'ar';
+  const [resetting, setResetting] = useState(false);
+  const [tempPassword, setTempPassword] = useState<string | null>(null);
+  const [copied, setCopied] = useState(false);
+  const [err, setErr] = useState('');
+
+  const handleReset = async () => {
+    if (resetting) return;
+    setErr('');
+    setResetting(true);
+    try {
+      const res = await api.post<ApiResponse<{ temporaryPassword: string }>>(
+        `/api/v1/admin/users/${userId}/reset-temp-password`
+      );
+      setTempPassword(res.data.data.temporaryPassword);
+    } catch (e) {
+      setErr(extractErrorMessage(e));
+    } finally {
+      setResetting(false);
+    }
+  };
+
+  const loginUrl = `${window.location.origin}/login`;
+  const waDigits = (whatsappPhone || '').replace(/[^0-9]/g, '');
+  const waPhone = waDigits.startsWith('20') ? waDigits : waDigits.startsWith('0') ? `2${waDigits}` : waDigits;
+  const waMsg = tempPassword
+    ? `مرحباً ${fullName}،\nتم تعيين كلمة مرور مؤقتة لحسابك في ريفيرا:\n- البريد الإلكتروني: ${email}\n- كلمة المرور المؤقتة: ${tempPassword}\n\nسجّل الدخول من هنا وسيُطلب منك اختيار كلمة مرور جديدة فور الدخول:\n${loginUrl}`
+    : '';
+
+  return (
+    <section className="p-4 rounded-xl bg-amber-50/70 border border-amber-200 space-y-2.5">
+      <div className="flex flex-wrap items-center justify-between gap-2">
+        <div className="flex items-center gap-2 text-amber-900">
+          <KeyRound className="w-4 h-4 shrink-0" />
+          <span className="text-xs font-extrabold">
+            {ar ? 'إصدار كلمة مرور مؤقتة (في حالة نسيان كلمة المرور)' : 'Issue Temporary Password (Forgot Password)'}
+          </span>
+        </div>
+        <LoadingButton
+          type="button"
+          loading={resetting}
+          loadingText={ar ? 'جاري الإصدار...' : 'Generating...'}
+          onClick={() => void handleReset()}
+          className="px-3 py-1.5 rounded-lg bg-[#0F4C5C] hover:bg-[#0A3743] text-white text-xs font-extrabold"
+        >
+          <KeyRound className="w-3.5 h-3.5" />
+          <span>{ar ? 'تعيين باسورد مؤقت' : 'Generate Temp Password'}</span>
+        </LoadingButton>
+      </div>
+
+      {err && <p className="text-xs font-bold text-rose-600">{err}</p>}
+
+      {tempPassword && (
+        <div className="p-3 rounded-xl bg-white border border-amber-300 space-y-2 rf-fade-in">
+          <p className="text-xs font-bold text-emerald-800">
+            {ar
+              ? 'تم تعيين كلمة مرور مؤقتة بنجاح — سيُطلب من المستخدم تغييرها فور تسجيل الدخول:'
+              : 'Temporary password issued — user will be forced to change it on login:'}
+          </p>
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <span className="font-mono text-sm font-black bg-amber-100 text-amber-950 px-3 py-1 rounded-lg select-all">
+              {tempPassword}
+            </span>
+            <div className="flex flex-wrap gap-1.5">
+              <button
+                type="button"
+                onClick={() => {
+                  navigator.clipboard.writeText(`Email: ${email}\nTemporary Password: ${tempPassword}\nLogin: ${loginUrl}`);
+                  setCopied(true);
+                  setTimeout(() => setCopied(false), 1500);
+                }}
+                className="inline-flex items-center gap-1 px-3 py-1.5 rounded-lg border border-slate-300 bg-white hover:bg-slate-50 text-xs font-bold text-slate-700"
+              >
+                {copied ? <Check className="w-3.5 h-3.5 text-emerald-600" /> : <Copy className="w-3.5 h-3.5" />}
+                <span>{copied ? (ar ? 'تم النسخ' : 'Copied') : ar ? 'نسخ البيانات' : 'Copy'}</span>
+              </button>
+              {waPhone && (
+                <a
+                  href={`https://wa.me/${waPhone}?text=${encodeURIComponent(waMsg)}`}
+                  target="_blank"
+                  rel="noreferrer"
+                  className="inline-flex items-center gap-1 px-3 py-1.5 rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-extrabold"
+                >
+                  <MessageCircle className="w-3.5 h-3.5" />
+                  <span>{ar ? 'إرسال على واتساب' : 'Send via WhatsApp'}</span>
+                </a>
+              )}
+            </div>
+          </div>
+        </div>
+      )}
+    </section>
+  );
+}
 
 function MetricBox({ label, value, tone = 'slate' }: { label: string; value: string; tone?: 'slate' | 'emerald' | 'teal' | 'rose' | 'amber' }) {
   const toneClass = {
@@ -210,6 +321,14 @@ export function DoctorDetailsModal({
               <InfoRow label={ar ? 'كود الدعوة' : 'Invite Code'} value={doctor.inviteCode} mono />
             </div>
           </section>
+
+          <TempPasswordResetSection
+            userId={doctor.userId}
+            fullName={doctor.doctorName}
+            email={doctor.email}
+            whatsappPhone={doctor.whatsappPhone}
+            lang={lang}
+          />
 
           {/* Multi-Doctor Roster */}
           {clinicDocs.length > 0 && (
@@ -416,6 +535,14 @@ export function BloggerDetailsModal({
               {blogger.contentBio && <InfoRow label={ar ? 'نبذة عن المحتوى' : 'Content Bio'} value={blogger.contentBio} />}
             </div>
           </section>
+
+          <TempPasswordResetSection
+            userId={blogger.userId}
+            fullName={blogger.fullName}
+            email={blogger.email}
+            whatsappPhone={blogger.whatsappPhone}
+            lang={lang}
+          />
 
           {/* Social Accounts */}
           <section className="space-y-2">

@@ -5,6 +5,7 @@ import com.refira.dashboard.clinic.entity.ClinicStatus;
 import com.refira.dashboard.clinic.repository.ClinicRepository;
 import com.refira.dashboard.common.exception.BusinessException;
 import com.refira.dashboard.common.response.ApiResponse;
+import com.refira.dashboard.common.util.CryptoUtil;
 import com.refira.dashboard.security.Role;
 import com.refira.dashboard.security.tenant.AuthenticatedUser;
 import com.refira.dashboard.user.entity.User;
@@ -59,6 +60,13 @@ public class AdminUserController {
             @NotBlank @Email @Size(max = 150) String email,
             @NotBlank @Size(min = 8, max = 100) String password,
             @NotNull Role role
+    ) {}
+    public record TempPasswordResponse(
+            Long userId,
+            String email,
+            String fullName,
+            String whatsappPhone,
+            String temporaryPassword
     ) {}
 
     private final UserRepository userRepository;
@@ -133,6 +141,28 @@ public class AdminUserController {
         }
 
         return ApiResponse.ok("User status updated", toSummary(user));
+    }
+
+    @PostMapping("/{userId}/reset-temp-password")
+    @PreAuthorize("hasAuthority('ADMIN_USERS')")
+    @Transactional
+    public ApiResponse<TempPasswordResponse> resetTempPassword(@PathVariable Long userId,
+                                                               @AuthenticationPrincipal AuthenticatedUser admin) {
+        User user = userRepository.findById(userId)
+                .orElseThrow(() -> new BusinessException(HttpStatus.NOT_FOUND, "User not found"));
+        if (user.getId().equals(admin.userId())) {
+            throw new BusinessException(HttpStatus.BAD_REQUEST, "Use Change Password in the top bar for your own account");
+        }
+        String tempPassword = "Ref@" + CryptoUtil.randomCode("", 6);
+        user.setPasswordHash(passwordEncoder.encode(tempPassword));
+        user.setMustChangePassword(true);
+        userRepository.save(user);
+        refreshTokenRepository.revokeAllByUserId(user.getId());
+
+        return ApiResponse.ok(
+                "Temporary password generated. User will be required to set a new password upon login.",
+                new TempPasswordResponse(user.getId(), user.getEmail(), user.getFullName(), user.getWhatsappPhone(), tempPassword)
+        );
     }
 
     private UserSummary toSummary(User u) {
