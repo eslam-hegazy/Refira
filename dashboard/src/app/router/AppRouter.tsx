@@ -11,6 +11,7 @@ import { AdminClinicsPage } from '../../features/admin/audit/AdminClinicsPage';
 import { AdminBookingsPage } from '../../features/admin/audit/AdminBookingsPage';
 import { AdminFinancePage } from '../../features/admin/settlements/AdminFinancePage';
 import { AdminSettingsPage } from '../../features/admin/overview/AdminSettingsPage';
+import { SocialAgentPage } from '../../features/admin/social-agent/SocialAgentPage';
 import { DoctorLayout } from '../../features/doctor/DoctorLayout';
 import { DoctorOverviewPage } from '../../features/doctor/overview/DoctorOverviewPage';
 import { DoctorServicesPage } from '../../features/doctor/services/DoctorServicesPage';
@@ -50,6 +51,9 @@ export function AppRouter() {
             <Route path="bookings" element={<AdminBookingsPage />} />
             <Route path="finance" element={<AdminFinancePage />} />
             <Route path="settings" element={<AdminSettingsPage />} />
+            <Route element={<ProtectedRoute allowedRoles={['SUPER_ADMIN']} />}>
+              <Route path="social-agent" element={<SocialAgentPage />} />
+            </Route>
           </Route>
         </Route>
 

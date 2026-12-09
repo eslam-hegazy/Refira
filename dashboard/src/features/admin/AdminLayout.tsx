@@ -1,8 +1,9 @@
 import { Outlet } from 'react-router-dom';
-import { Building2, CalendarCheck, CheckSquare, LayoutDashboard, Settings, UserPlus, Wallet } from 'lucide-react';
+import { Bot, Building2, CalendarCheck, CheckSquare, LayoutDashboard, Settings, UserPlus, Wallet } from 'lucide-react';
 import { DashboardShell, type NavItem } from '../../components/layout/DashboardShell';
+import { useAuth } from '../../app/providers/AuthContext';
 
-const adminNav: NavItem[] = [
+const baseAdminNav: NavItem[] = [
   { to: '/admin', labelAr: 'نظرة عامة', labelEn: 'Overview', icon: <LayoutDashboard className="w-5 h-5" />, end: true },
   { to: '/admin/leads', labelAr: 'تسجيلات اللاندنج', labelEn: 'Landing Leads', icon: <UserPlus className="w-5 h-5" /> },
   { to: '/admin/approvals', labelAr: 'الموافقات والعروض', labelEn: 'Approvals', icon: <CheckSquare className="w-5 h-5" /> },
@@ -12,9 +13,18 @@ const adminNav: NavItem[] = [
   { to: '/admin/settings', labelAr: 'إعدادات المنصة', labelEn: 'Settings', icon: <Settings className="w-5 h-5" /> },
 ];
 
+const superAdminOnlyNav: NavItem = {
+  to: '/admin/social-agent',
+  labelAr: 'التسويق الذكي (AI)',
+  labelEn: 'AI Social Agent',
+  icon: <Bot className="w-5 h-5" />,
+};
+
 export function AdminLayout() {
+  const { user } = useAuth();
+  const navItems = user?.role === 'SUPER_ADMIN' ? [...baseAdminNav, superAdminOnlyNav] : baseAdminNav;
   return (
-    <DashboardShell navItems={adminNav}>
+    <DashboardShell navItems={navItems}>
       <Outlet />
     </DashboardShell>
   );

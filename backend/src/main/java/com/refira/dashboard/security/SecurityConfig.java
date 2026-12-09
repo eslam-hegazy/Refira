@@ -72,7 +72,10 @@ public class SecurityConfig {
                         .requestMatchers(HttpMethod.OPTIONS, "/**").permitAll()
                         .requestMatchers("/api/v1/public/**").permitAll()
                         .requestMatchers(HttpMethod.GET, "/api/v1/uploads/clinic-photos/**").permitAll()
+                        .requestMatchers(HttpMethod.GET, "/api/v1/uploads/social-temp/**").permitAll()
                         .requestMatchers(HttpMethod.POST, "/api/v1/uploads/verification-docs").permitAll()
+                        .requestMatchers(HttpMethod.GET, "/api/v1/super-admin/social-agent/oauth/*/callback").permitAll()
+                        .requestMatchers("/api/v1/super-admin/**").hasRole("SUPER_ADMIN")
                         .requestMatchers(
                                 "/api/v1/auth/login",
                                 "/api/v1/auth/register",

@@ -81,3 +81,18 @@ refira:
     catalog-per-minute: ${RATE_LIMIT_CATALOG_PER_MIN:90}
   admin:
     api-key: ${ADMIN_API_KEY:}
+  social-agent:
+    gemini-api-key: ${GEMINI_API_KEY:}
+    gemini-model: ${GEMINI_MODEL:gemini-2.5-flash}
+    gemini-image-model: ${GEMINI_IMAGE_MODEL:gemini-2.5-flash-image}
+    token-encryption-key: ${SOCIAL_TOKEN_ENCRYPTION_KEY:}
+    meta-app-id: ${META_APP_ID:}
+    meta-app-secret: ${META_APP_SECRET:}
+    linkedin-client-id: ${LINKEDIN_CLIENT_ID:}
+    linkedin-client-secret: ${LINKEDIN_CLIENT_SECRET:}
+    tiktok-client-key: ${TIKTOK_CLIENT_KEY:}
+    tiktok-client-secret: ${TIKTOK_CLIENT_SECRET:}
+    telegram-bot-token: ${TELEGRAM_BOT_TOKEN:}
+    telegram-chat-id: ${TELEGRAM_CHAT_ID:}
+    whatsapp-cloud-token: ${WHATSAPP_CLOUD_TOKEN:}
+    whatsapp-phone-number-id: ${WHATSAPP_PHONE_NUMBER_ID:}
