@@ -7,7 +7,6 @@ import com.refira.dashboard.clinic.entity.Clinic;
 import com.refira.dashboard.clinic.entity.ClinicStatus;
 import com.refira.dashboard.clinic.repository.ClinicRepository;
 import com.refira.dashboard.common.exception.BusinessException;
-import com.refira.dashboard.common.notify.PlatformNotificationService;
 import com.refira.dashboard.common.util.CryptoUtil;
 import com.refira.dashboard.common.util.MessageResolver;
 import com.refira.dashboard.config.AppProperties;
@@ -49,7 +48,6 @@ public class AuthService {
     private final JwtService jwtService;
     private final AppProperties props;
     private final MessageResolver messages;
-    private final PlatformNotificationService notificationService;
 
     public AuthService(UserRepository userRepository,
                        RefreshTokenRepository refreshTokenRepository,
@@ -60,8 +58,7 @@ public class AuthService {
                        PasswordEncoder passwordEncoder,
                        JwtService jwtService,
                        AppProperties props,
-                       MessageResolver messages,
-                       PlatformNotificationService notificationService) {
+                       MessageResolver messages) {
         this.userRepository = userRepository;
         this.refreshTokenRepository = refreshTokenRepository;
         this.clinicRepository = clinicRepository;
@@ -72,7 +69,6 @@ public class AuthService {
         this.jwtService = jwtService;
         this.props = props;
         this.messages = messages;
-        this.notificationService = notificationService;
     }
 
     @Transactional
@@ -172,14 +168,6 @@ public class AuthService {
             clinic.setStatus(ClinicStatus.PENDING_APPROVAL);
             clinicId = clinicRepository.save(clinic).getId();
         }
-
-        String roleAr = req.accountType() == Role.DOCTOR ? "دكتور / عيادة" : "بلوجر / صانع محتوى";
-        String extra = req.accountType() == Role.DOCTOR ? ("\n🏥 العيادة: " + req.clinicName() + " (" + req.city() + ")") : "";
-        notificationService.notifyAdminPendingApproval(
-                "طلب تسجيل حساب جديد (" + roleAr + ")",
-                "👤 الاسم: " + user.getFullName() + "\n📧 الإيميل: " + user.getEmail() + "\n📱 واتساب: " + user.getWhatsappPhone() + extra,
-                "/admin/approvals"
-        );
 
         return toProfile(user, clinicId);
     }

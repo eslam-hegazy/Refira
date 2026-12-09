@@ -1,7 +1,6 @@
 package com.refira.dashboard.payout.service;
 
 import com.refira.dashboard.common.exception.BusinessException;
-import com.refira.dashboard.common.notify.PlatformNotificationService;
 import com.refira.dashboard.common.util.MessageResolver;
 import com.refira.dashboard.config.settings.PlatformSettingService;
 import com.refira.dashboard.ledger.entity.LedgerTransaction;
@@ -73,22 +72,19 @@ public class PayoutService {
     private final UserRepository userRepository;
     private final PlatformSettingService settingService;
     private final MessageResolver messages;
-    private final PlatformNotificationService notificationService;
 
     public PayoutService(WalletRepository walletRepository,
                          PayoutRequestRepository payoutRepository,
                          LedgerTransactionRepository ledgerRepository,
                          UserRepository userRepository,
                          PlatformSettingService settingService,
-                         MessageResolver messages,
-                         PlatformNotificationService notificationService) {
+                         MessageResolver messages) {
         this.walletRepository = walletRepository;
         this.payoutRepository = payoutRepository;
         this.ledgerRepository = ledgerRepository;
         this.userRepository = userRepository;
         this.settingService = settingService;
         this.messages = messages;
-        this.notificationService = notificationService;
     }
 
     @Transactional(readOnly = true)
@@ -134,13 +130,7 @@ public class PayoutService {
         pr.setPaymentMethod(method);
         pr.setDestinationAccount(req.destinationAccount().trim());
         pr.setStatus("PENDING");
-        PayoutRequest saved = payoutRepository.save(pr);
-        notificationService.notifyAdminPendingApproval(
-                "طلب سحب أرباح جديد",
-                "👤 المستخدم: " + blogger.email() + "\n💵 المبلغ: " + saved.getAmount() + " ج.م\n💳 الطريقة: " + saved.getPaymentMethod() + "\n📲 الحساب: " + saved.getDestinationAccount(),
-                "/admin/finance"
-        );
-        return saved;
+        return payoutRepository.save(pr);
     }
 
     @Transactional(readOnly = true)

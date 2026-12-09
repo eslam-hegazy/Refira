@@ -4,7 +4,6 @@ import com.refira.dashboard.clinic.entity.Clinic;
 import com.refira.dashboard.clinic.entity.ClinicStatus;
 import com.refira.dashboard.clinic.repository.ClinicRepository;
 import com.refira.dashboard.common.exception.BusinessException;
-import com.refira.dashboard.common.notify.PlatformNotificationService;
 import com.refira.dashboard.common.util.MessageResolver;
 import com.refira.dashboard.config.settings.PlatformSettingService;
 import com.refira.dashboard.security.tenant.AuthenticatedUser;
@@ -50,20 +49,17 @@ public class ClinicOfferService {
     private final PlatformSettingService settingService;
     private final MessageResolver messages;
     private final PublicCatalogService publicCatalogService;
-    private final PlatformNotificationService notificationService;
 
     public ClinicOfferService(ClinicServiceRepository repository,
                               ClinicRepository clinicRepository,
                               PlatformSettingService settingService,
                               MessageResolver messages,
-                              PublicCatalogService publicCatalogService,
-                              PlatformNotificationService notificationService) {
+                              PublicCatalogService publicCatalogService) {
         this.repository = repository;
         this.clinicRepository = clinicRepository;
         this.settingService = settingService;
         this.messages = messages;
         this.publicCatalogService = publicCatalogService;
-        this.notificationService = notificationService;
     }
 
     @Transactional(readOnly = true)
@@ -93,13 +89,7 @@ public class ClinicOfferService {
         s.setPerformingDoctors(req.performingDoctors());
         s.setApprovalStatus(ServiceApprovalStatus.PENDING_REVIEW);
         s.setStatus(ServiceStatus.ACTIVE);
-        ClinicService saved = repository.save(s);
-        notificationService.notifyAdminPendingApproval(
-                "عرض / خدمة جديدة بانتظار المراجعة",
-                "🏥 العيادة: " + clinic.getName() + "\n✨ العرض: " + saved.getTitle() + "\n💵 السعر: " + saved.getOfferPrice() + " ج.م (عمولة البلوجر: " + saved.getBloggerCommissionPercent() + "%)",
-                "/admin/approvals"
-        );
-        return saved;
+        return repository.save(s);
     }
 
     @Transactional
