@@ -2,6 +2,7 @@ package com.refira.website.booking.service;
 
 import com.refira.website.affiliate.entity.PublicAffiliateLink;
 import com.refira.website.affiliate.repository.PublicAffiliateLinkRepository;
+import com.refira.dashboard.common.notify.PlatformNotificationService;
 import com.refira.website.booking.entity.PublicBooking;
 import com.refira.website.booking.entity.PublicBookingAuditLog;
 import com.refira.website.booking.repository.PublicBookingAuditLogRepository;
@@ -66,6 +67,7 @@ public class PublicBookingService {
     private final PublicBookingAuditLogRepository auditRepository;
     private final JdbcTemplate jdbc;
     private final PublicIdCipher idCipher;
+    private final PlatformNotificationService notificationService;
 
     public PublicBookingService(PublicServiceRepository serviceRepository,
                                 PublicClinicRepository clinicRepository,
@@ -73,7 +75,8 @@ public class PublicBookingService {
                                 PublicBookingRepository bookingRepository,
                                 PublicBookingAuditLogRepository auditRepository,
                                 JdbcTemplate jdbc,
-                                PublicIdCipher idCipher) {
+                                PublicIdCipher idCipher,
+                                PlatformNotificationService notificationService) {
         this.serviceRepository = serviceRepository;
         this.clinicRepository = clinicRepository;
         this.linkRepository = linkRepository;
@@ -81,6 +84,7 @@ public class PublicBookingService {
         this.auditRepository = auditRepository;
         this.jdbc = jdbc;
         this.idCipher = idCipher;
+        this.notificationService = notificationService;
     }
 
     @Transactional
@@ -188,6 +192,21 @@ public class PublicBookingService {
         audit.setToStatus("NEW");
         audit.setNote(bloggerId != null ? "Public website booking via referral link #" + linkId : "Direct public website booking");
         auditRepository.save(audit);
+
+        notificationService.sendPatientBookingConfirmation(
+                phone,
+                req.patientName().trim(),
+                bookingCode,
+                otpCode,
+                service.getTitle(),
+                clinic.getName(),
+                req.preferredDate(),
+                req.preferredSlot(),
+                price,
+                clinic.getAddress(),
+                clinic.getPhone(),
+                clinic.getLocationUrl()
+        );
 
         return new PublicBookingConfirmation(
                 bookingCode,

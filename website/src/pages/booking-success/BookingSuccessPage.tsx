@@ -1,7 +1,7 @@
 import { useRef, useState } from 'react';
 import { Link, useLocation } from 'react-router-dom';
 import { QRCodeCanvas } from 'qrcode.react';
-import { Banknote, Check, CheckCircle2, Copy, Download, ExternalLink, MapPin, Phone } from 'lucide-react';
+import { Banknote, Check, CheckCircle2, Copy, Download, ExternalLink, MapPin, MessageCircle, Phone } from 'lucide-react';
 import { WebsiteLayout } from '../../components/layout/WebsiteLayout';
 import { useLanguage } from '../../app/providers/LanguageContext';
 import { tCurrency } from '../../lib/utils/labels';
@@ -77,14 +77,27 @@ export function BookingSuccessPage() {
             <div ref={qrWrapRef} className="p-3 bg-white rounded-2xl shadow-xs border border-slate-100">
               <QRCodeCanvas value={booking.qrToken} size={196} level="M" />
             </div>
-            <button
-              type="button"
-              onClick={downloadQr}
-              className="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl bg-[#0F4C5C] hover:bg-[#0A3743] text-white text-xs font-extrabold"
-            >
-              <Download className="w-4 h-4" />
-              <span>{lang === 'ar' ? 'تحميل صورة الـ QR' : 'Download QR Image'}</span>
-            </button>
+            <div className="flex flex-wrap items-center justify-center gap-2">
+              <button
+                type="button"
+                onClick={downloadQr}
+                className="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl bg-[#0F4C5C] hover:bg-[#0A3743] text-white text-xs font-extrabold"
+              >
+                <Download className="w-4 h-4" />
+                <span>{lang === 'ar' ? 'تحميل صورة الـ QR' : 'Download QR Image'}</span>
+              </button>
+              <a
+                href={`https://wa.me/?text=${encodeURIComponent(
+                  `✅ تأكيد حجز ريفيرا (Refira)\n🏥 العيادة: ${booking.clinicName}\n✨ العرض: ${booking.serviceTitle}\n📅 الميعاد: ${booking.preferredDate ?? ''}${booking.preferredSlot ? ` (${booking.preferredSlot})` : ''}\n💵 المبلغ بالعيادة: ${booking.amountToPayAtClinic} ${cur}\n🔐 رقم الحجز: ${booking.bookingCode}\n🔑 كود التحقق (OTP): ${booking.otpCode}${booking.clinicAddress ? `\n📍 العنوان: ${booking.clinicAddress}` : ''}${booking.clinicLocationUrl ? `\n🗺️ الخريطة: ${booking.clinicLocationUrl}` : ''}${booking.clinicPhone ? `\n📞 الهاتف: ${booking.clinicPhone}` : ''}`
+                )}`}
+                target="_blank"
+                rel="noreferrer"
+                className="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-extrabold"
+              >
+                <MessageCircle className="w-4 h-4" />
+                <span>{lang === 'ar' ? 'حفظ التفاصيل على واتساب' : 'Save Details on WhatsApp'}</span>
+              </a>
+            </div>
           </div>
 
           {/* Copyable Booking Code & OTP */}

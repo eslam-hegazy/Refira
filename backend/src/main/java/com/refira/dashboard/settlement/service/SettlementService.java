@@ -5,6 +5,7 @@ import com.refira.dashboard.booking.repository.BookingRepository;
 import com.refira.dashboard.clinic.entity.Clinic;
 import com.refira.dashboard.clinic.repository.ClinicRepository;
 import com.refira.dashboard.common.exception.BusinessException;
+import com.refira.dashboard.common.notify.PlatformNotificationService;
 import com.refira.dashboard.config.settings.PlatformSettingService;
 import com.refira.dashboard.ledger.entity.LedgerTransaction;
 import com.refira.dashboard.ledger.repository.LedgerTransactionRepository;
@@ -84,6 +85,7 @@ public class SettlementService {
     private final LedgerTransactionRepository ledgerRepository;
     private final UserRepository userRepository;
     private final PlatformSettingService settingService;
+    private final PlatformNotificationService notificationService;
 
     public SettlementService(ClinicSettlementRepository settlementRepository,
                              ClinicRepository clinicRepository,
@@ -91,7 +93,8 @@ public class SettlementService {
                              WalletRepository walletRepository,
                              LedgerTransactionRepository ledgerRepository,
                              UserRepository userRepository,
-                             PlatformSettingService settingService) {
+                             PlatformSettingService settingService,
+                             PlatformNotificationService notificationService) {
         this.settlementRepository = settlementRepository;
         this.clinicRepository = clinicRepository;
         this.bookingRepository = bookingRepository;
@@ -99,6 +102,7 @@ public class SettlementService {
         this.ledgerRepository = ledgerRepository;
         this.userRepository = userRepository;
         this.settingService = settingService;
+        this.notificationService = notificationService;
     }
 
     @Transactional(readOnly = true)
@@ -135,7 +139,13 @@ public class SettlementService {
         s.setReceiptUrl(req.receiptUrl());
         s.setStatus("PENDING");
         s.setSubmittedByUserId(doctor.userId());
-        return settlementRepository.save(s);
+        ClinicSettlement saved = settlementRepository.save(s);
+        notificationService.notifyAdminPendingApproval(
+                "طلب تسوية مالية جديد من عيادة",
+                "🏥 رقم العيادة: #" + saved.getClinicId() + "\n💵 المبلغ: " + saved.getAmount() + " ج.م\n💳 الطريقة: " + saved.getPaymentMethod() + "\n🔢 مرجع التحويل: " + saved.getTransferReference(),
+                "/admin/finance"
+        );
+        return saved;
     }
 
     @Transactional(readOnly = true)
