@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import { Calculator, DatabaseBackup, Download, Percent, Save, Upload } from 'lucide-react';
+import { Award, Calculator, DatabaseBackup, Download, Layers, Percent, Save, Upload } from 'lucide-react';
 import { Skeleton, SkeletonGroup } from '../../../components/ui/Skeleton';
 import { LoadingButton, Spinner } from '../../../components/ui/Spinner';
 import { useAuth } from '../../../app/providers/AuthContext';
@@ -17,6 +17,13 @@ export function AdminSettingsPage() {
   const [drafts, setDrafts] = useState<Record<string, string>>({});
   const [samplePrice, setSamplePrice] = useState<number>(1000);
   const [savingSplit, setSavingSplit] = useState(false);
+  const [savingTiers, setSavingTiers] = useState(false);
+  const [tierStats, setTierStats] = useState<{
+    tier1Count: number;
+    tier2Count: number;
+    tier3Count: number;
+    tier1MaxSeats: number;
+  } | null>(null);
   const [savingKey, setSavingKey] = useState<string | null>(null);
   const [exporting, setExporting] = useState(false);
   const [importing, setImporting] = useState(false);
@@ -40,6 +47,14 @@ export function AdminSettingsPage() {
       .finally(() => {
         if (active) setLoading(false);
       });
+    api
+      .get<ApiResponse<{ tier1Count: number; tier2Count: number; tier3Count: number; tier1MaxSeats: number }>>(
+        '/api/v1/admin/users/blogger-tier-stats'
+      )
+      .then((r) => {
+        if (active) setTierStats(r.data.data);
+      })
+      .catch(() => {});
     return () => {
       active = false;
     };
@@ -86,8 +101,43 @@ export function AdminSettingsPage() {
     }
   };
 
-  const platformPct = Number(drafts['platform_fee_percent'] ?? 5) || 0;
-  const bloggerPct = Number(drafts['min_blogger_commission_percent'] ?? 10) || 0;
+  const saveTierSettings = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (savingTiers) return;
+    setMsg(null);
+    setSavingTiers(true);
+    try {
+      await Promise.all([
+        api.put('/api/v1/admin/settings/blogger_tier1_max_seats', { value: drafts['blogger_tier1_max_seats'] ?? '20' }),
+        api.put('/api/v1/admin/settings/blogger_tier_step_percent', { value: drafts['blogger_tier_step_percent'] ?? '1.50' }),
+        api.put('/api/v1/admin/settings/doctor_referral_percent', { value: drafts['doctor_referral_percent'] ?? '0.50' }),
+      ]);
+      const statsRes = await api.get<ApiResponse<{ tier1Count: number; tier2Count: number; tier3Count: number; tier1MaxSeats: number }>>(
+        '/api/v1/admin/users/blogger-tier-stats'
+      );
+      setTierStats(statsRes.data.data);
+      setMsg({
+        type: 'ok',
+        text:
+          lang === 'ar'
+            ? 'تم حفظ إعدادات ليفلات البلوجرز وإحالة الدكاترة بنجاح ✓'
+            : 'Blogger tiers & doctor referral settings saved ✓',
+      });
+    } catch (err) {
+      setMsg({ type: 'err', text: extractErrorMessage(err) });
+    } finally {
+      setSavingTiers(false);
+    }
+  };
+
+  const platformPct = Number(drafts['platform_fee_percent'] ?? 4) || 0;
+  const bloggerPct = Number(drafts['min_blogger_commission_percent'] ?? 12) || 0;
+  const tierStepPct = Number(drafts['blogger_tier_step_percent'] ?? 1.5) || 0;
+  const doctorRefPct = Number(drafts['doctor_referral_percent'] ?? 0.5) || 0;
+  const tier1SeatsCap = Number(drafts['blogger_tier1_max_seats'] ?? 20) || 0;
+  const l1Rate = bloggerPct;
+  const l2Rate = Math.max(0, Math.round((bloggerPct - tierStepPct) * 100) / 100);
+  const l3Rate = Math.max(0, Math.round((bloggerPct - tierStepPct * 2) * 100) / 100);
   const totalPct = platformPct + bloggerPct;
   const platformShare = Math.round(samplePrice * (platformPct / 100) * 100) / 100;
   const bloggerShare = Math.round(samplePrice * (bloggerPct / 100) * 100) / 100;
@@ -141,7 +191,12 @@ export function AdminSettingsPage() {
   };
 
   const otherSettings = settings.filter(
-    (s) => s.key !== 'platform_fee_percent' && s.key !== 'min_blogger_commission_percent'
+    (s) =>
+      s.key !== 'platform_fee_percent' &&
+      s.key !== 'min_blogger_commission_percent' &&
+      s.key !== 'blogger_tier1_max_seats' &&
+      s.key !== 'blogger_tier_step_percent' &&
+      s.key !== 'doctor_referral_percent'
   );
 
   return (
@@ -343,6 +398,145 @@ export function AdminSettingsPage() {
               <Save className="w-4 h-4" />
               <span>{lang === 'ar' ? 'حفظ توزيع العمولات' : 'Save Commission Split'}</span>
             </LoadingButton>
+          </form>
+
+          {/* Dedicated 3-Level Silent Blogger Tiers & Doctor Referral Control Card */}
+          <form onSubmit={saveTierSettings} className="bg-white rounded-2xl border-2 border-indigo-200 p-6 space-y-5 shadow-sm">
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <div className="flex items-center gap-2">
+                <div className="w-9 h-9 rounded-xl bg-indigo-50 text-indigo-700 flex items-center justify-center">
+                  <Layers className="w-5 h-5" />
+                </div>
+                <div>
+                  <h2 className="text-base font-black text-slate-900">
+                    {lang === 'ar' ? 'التحكم في ليفلات البلوجرز (3 مستويات) وإحالة الدكاترة' : 'Blogger Tiers (3 Levels) & Doctor Referral Control'}
+                  </h2>
+                  <p className="text-xs text-slate-500">
+                    {lang === 'ar'
+                      ? 'الفرق بين الليفلات صامت تماماً ومموّل من البلوجرز بدون لمس نسبة المنصة، بينما عمولة إحالة الدكتور تُخصم من حصة المنصة'
+                      : 'Silent blogger tier steps fund upline referrals without touching Refira fee; doctor referral is funded from Refira fee'}
+                  </p>
+                </div>
+              </div>
+              {tierStats && (
+                <div className="flex flex-wrap items-center gap-1.5 text-xs font-extrabold">
+                  <span className="px-3 py-1 rounded-full bg-amber-100 text-amber-900 inline-flex items-center gap-1">
+                    <Award className="w-3.5 h-3.5" />
+                    {lang === 'ar'
+                      ? `مقاعد Level 1: ${tierStats.tier1Count} / ${tier1SeatsCap}`
+                      : `L1 Seats: ${tierStats.tier1Count} / ${tier1SeatsCap}`}
+                  </span>
+                  <span className="px-2.5 py-1 rounded-full bg-slate-100 text-slate-700">
+                    L2: {tierStats.tier2Count}
+                  </span>
+                  <span className="px-2.5 py-1 rounded-full bg-slate-100 text-slate-700">
+                    L3: {tierStats.tier3Count}
+                  </span>
+                </div>
+              )}
+            </div>
+
+            <div className="grid sm:grid-cols-3 gap-4">
+              <div className="p-4 rounded-xl bg-slate-50 border border-slate-200 space-y-1.5">
+                <label className="block text-xs font-extrabold text-indigo-900">
+                  {lang === 'ar' ? 'عدد مقاعد Level 1 (المؤسسين)' : 'Level 1 Max Seats'}
+                </label>
+                <input
+                  type="number"
+                  min="0"
+                  max="10000"
+                  required
+                  value={drafts['blogger_tier1_max_seats'] ?? '20'}
+                  onChange={(e) => setDrafts((p) => ({ ...p, blogger_tier1_max_seats: e.target.value }))}
+                  dir="ltr"
+                  className="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 bg-white font-mono font-extrabold text-base"
+                />
+                <p className="text-[11px] text-slate-500">
+                  {lang === 'ar' ? 'بعد اكتمال العدد يدخل المسجل الجديد تلقائياً على Level 2' : 'Direct signups after this cap enter Level 2'}
+                </p>
+              </div>
+
+              <div className="p-4 rounded-xl bg-slate-50 border border-slate-200 space-y-1.5">
+                <label className="block text-xs font-extrabold text-indigo-900">
+                  {lang === 'ar' ? 'فرق النسبة الصامت بين الليفلات (%)' : 'Silent Tier Step (%)'}
+                </label>
+                <input
+                  type="number"
+                  step="0.25"
+                  min="0"
+                  max="10"
+                  required
+                  value={drafts['blogger_tier_step_percent'] ?? '1.50'}
+                  onChange={(e) => setDrafts((p) => ({ ...p, blogger_tier_step_percent: e.target.value }))}
+                  dir="ltr"
+                  className="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 bg-white font-mono font-extrabold text-base"
+                />
+                <p className="text-[11px] text-slate-500">
+                  {lang === 'ar' ? 'تذهب تلقائياً لمحفظة البلوجر الداعي عند كل حجز مكتمل' : 'Credited to upline blogger on every completed visit'}
+                </p>
+              </div>
+
+              <div className="p-4 rounded-xl bg-slate-50 border border-slate-200 space-y-1.5">
+                <label className="block text-xs font-extrabold text-emerald-900">
+                  {lang === 'ar' ? 'عمولة إحالة الدكتور/العيادة (%)' : 'Doctor Referral Commission (%)'}
+                </label>
+                <input
+                  type="number"
+                  step="0.25"
+                  min="0"
+                  max="10"
+                  required
+                  value={drafts['doctor_referral_percent'] ?? '0.50'}
+                  onChange={(e) => setDrafts((p) => ({ ...p, doctor_referral_percent: e.target.value }))}
+                  dir="ltr"
+                  className="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 bg-white font-mono font-extrabold text-base"
+                />
+                <p className="text-[11px] text-slate-500">
+                  {lang === 'ar' ? 'تُخصم من حصة المنصة بدون أي تكلفة إضافية على العيادة' : 'Funded from Refira platform fee (zero extra clinic cost)'}
+                </p>
+              </div>
+            </div>
+
+            <div className="grid grid-cols-1 sm:grid-cols-3 gap-2.5 text-xs">
+              <div className="p-3 rounded-xl bg-amber-50 border border-amber-200">
+                <p className="font-extrabold text-amber-900">{lang === 'ar' ? 'Level 1 (مباشر / مؤسسين)' : 'Level 1 (Direct / Founding)'}</p>
+                <p className="text-lg font-black text-amber-800 mt-0.5">{l1Rate}%</p>
+                <p className="text-[11px] text-amber-700">{lang === 'ar' ? 'يأخذ كامل العمولة المعلنة' : 'Full advertised rate'}</p>
+              </div>
+              <div className="p-3 rounded-xl bg-indigo-50 border border-indigo-200">
+                <p className="font-extrabold text-indigo-900">{lang === 'ar' ? 'Level 2 (مدعو من L1)' : 'Level 2 (Invited by L1)'}</p>
+                <p className="text-lg font-black text-indigo-800 mt-0.5">{l2Rate}%</p>
+                <p className="text-[11px] text-indigo-700">
+                  {lang === 'ar' ? `+ ${tierStepPct}% تلقائياً للداعي (L1)` : `+ ${tierStepPct}% silently to L1 inviter`}
+                </p>
+              </div>
+              <div className="p-3 rounded-xl bg-slate-100 border border-slate-200">
+                <p className="font-extrabold text-slate-900">{lang === 'ar' ? 'Level 3 (مدعو من L2)' : 'Level 3 (Invited by L2)'}</p>
+                <p className="text-lg font-black text-slate-800 mt-0.5">{l3Rate}%</p>
+                <p className="text-[11px] text-slate-600">
+                  {lang === 'ar'
+                    ? `+ ${tierStepPct}% لـ L2 و ${tierStepPct}% لـ L1`
+                    : `+ ${tierStepPct}% to L2 & ${tierStepPct}% to L1`}
+                </p>
+              </div>
+            </div>
+
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <p className="text-[11px] text-slate-500">
+                {lang === 'ar'
+                  ? `عمولة إحالة العيادة الحالية: ${doctorRefPct}% (صافي المنصة في حالة إحالة العيادة: ${Math.max(0, Math.round((platformPct - doctorRefPct) * 100) / 100)}%) — يمكنك أيضاً تعديل ليفل أي بلوجر فردياً من قائمة البلوجرز.`
+                  : `Doctor referral: ${doctorRefPct}% (Net platform when referred: ${Math.max(0, Math.round((platformPct - doctorRefPct) * 100) / 100)}%). You can also override any blogger's tier from the Bloggers directory.`}
+              </p>
+              <LoadingButton
+                type="submit"
+                loading={savingTiers}
+                loadingText={lang === 'ar' ? 'جاري الحفظ...' : 'Saving...'}
+                className="px-6 py-2.5 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white font-extrabold text-xs"
+              >
+                <Save className="w-4 h-4" />
+                <span>{lang === 'ar' ? 'حفظ إعدادات الليفلات والإحالة' : 'Save Tier & Referral Settings'}</span>
+              </LoadingButton>
+            </div>
           </form>
 
           {/* Remaining Platform Settings */}

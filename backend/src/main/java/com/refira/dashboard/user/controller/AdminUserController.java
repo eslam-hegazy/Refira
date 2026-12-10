@@ -6,6 +6,7 @@ import com.refira.dashboard.clinic.repository.ClinicRepository;
 import com.refira.dashboard.common.exception.BusinessException;
 import com.refira.dashboard.common.response.ApiResponse;
 import com.refira.dashboard.common.util.CryptoUtil;
+import com.refira.dashboard.config.settings.PlatformSettingService;
 import com.refira.dashboard.security.Role;
 import com.refira.dashboard.security.tenant.AuthenticatedUser;
 import com.refira.dashboard.user.entity.User;
@@ -13,6 +14,8 @@ import com.refira.dashboard.user.entity.UserStatus;
 import com.refira.dashboard.user.repository.UserRepository;
 import jakarta.validation.Valid;
 import jakarta.validation.constraints.Email;
+import jakarta.validation.constraints.Max;
+import jakarta.validation.constraints.Min;
 import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.NotNull;
 import jakarta.validation.constraints.Size;
@@ -55,6 +58,15 @@ public class AdminUserController {
             String clinicDoctorsJson
     ) {}
     public record UpdateUserStatusRequest(@NotNull UserStatus status) {}
+    public record UpdateBloggerTierRequest(@Min(1) @Max(3) int commissionTier) {}
+    public record BloggerTierStats(
+            long tier1Count,
+            long tier2Count,
+            long tier3Count,
+            int tier1MaxSeats,
+            java.math.BigDecimal tierStepPercent,
+            java.math.BigDecimal doctorReferralPercent
+    ) {}
     public record CreateInternalStaffRequest(
             @NotBlank @Size(min = 2, max = 120) String fullName,
             @NotBlank @Email @Size(max = 150) String email,
@@ -73,15 +85,18 @@ public class AdminUserController {
     private final ClinicRepository clinicRepository;
     private final RefreshTokenRepository refreshTokenRepository;
     private final PasswordEncoder passwordEncoder;
+    private final PlatformSettingService settingService;
 
     public AdminUserController(UserRepository userRepository,
                                ClinicRepository clinicRepository,
                                RefreshTokenRepository refreshTokenRepository,
-                               PasswordEncoder passwordEncoder) {
+                               PasswordEncoder passwordEncoder,
+                               PlatformSettingService settingService) {
         this.userRepository = userRepository;
         this.clinicRepository = clinicRepository;
         this.refreshTokenRepository = refreshTokenRepository;
         this.passwordEncoder = passwordEncoder;
+        this.settingService = settingService;
     }
 
     @PostMapping("/internal")
@@ -141,6 +156,34 @@ public class AdminUserController {
         }
 
         return ApiResponse.ok("User status updated", toSummary(user));
+    }
+
+    @GetMapping("/blogger-tier-stats")
+    @PreAuthorize("hasAnyAuthority('ADMIN_SETTINGS', 'ADMIN_USERS')")
+    @Transactional(readOnly = true)
+    public ApiResponse<BloggerTierStats> bloggerTierStats() {
+        long t1 = userRepository.countByRoleAndCommissionTier(Role.BLOGGER, 1);
+        long t2 = userRepository.countByRoleAndCommissionTier(Role.BLOGGER, 2);
+        long t3 = userRepository.countByRoleAndCommissionTier(Role.BLOGGER, 3);
+        int maxSeats = settingService.getInt(PlatformSettingService.BLOGGER_TIER1_MAX_SEATS, 20);
+        var stepPct = settingService.getDecimal(PlatformSettingService.BLOGGER_TIER_STEP_PERCENT, new java.math.BigDecimal("1.50"));
+        var docPct = settingService.getDecimal(PlatformSettingService.DOCTOR_REFERRAL_PERCENT, new java.math.BigDecimal("0.50"));
+        return ApiResponse.ok(new BloggerTierStats(t1, t2, t3, maxSeats, stepPct, docPct));
+    }
+
+    @PatchMapping("/{userId}/tier")
+    @PreAuthorize("hasAuthority('ADMIN_USERS')")
+    @Transactional
+    public ApiResponse<UserSummary> updateBloggerTier(@PathVariable Long userId,
+                                                      @Valid @RequestBody UpdateBloggerTierRequest req) {
+        User user = userRepository.findById(userId)
+                .orElseThrow(() -> new BusinessException(HttpStatus.NOT_FOUND, "User not found"));
+        if (user.getRole() != Role.BLOGGER) {
+            throw new BusinessException(HttpStatus.BAD_REQUEST, "Commission tiers apply to BLOGGER accounts only");
+        }
+        user.setCommissionTier(req.commissionTier());
+        user = userRepository.save(user);
+        return ApiResponse.ok("Blogger commission tier updated", toSummary(user));
     }
 
     @PostMapping("/{userId}/reset-temp-password")

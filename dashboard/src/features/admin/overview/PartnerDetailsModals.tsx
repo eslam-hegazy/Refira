@@ -6,6 +6,7 @@ import {
   ExternalLink,
   FileText,
   KeyRound,
+  Layers,
   MapPin,
   Megaphone,
   MessageCircle,
@@ -27,6 +28,79 @@ import {
 } from '../../../lib/i18n/labels';
 import { api, extractErrorMessage } from '../../../services/api/client';
 import type { ApiResponse, BloggerPerformanceRow, DoctorPerformanceRow } from '../../../services/api/types';
+
+function BloggerTierControlSection({
+  userId,
+  initialTier,
+  lang,
+}: {
+  userId: number;
+  initialTier: number;
+  lang: Lang;
+}) {
+  const ar = lang === 'ar';
+  const [tier, setTier] = useState<number>(initialTier || 1);
+  const [saving, setSaving] = useState(false);
+  const [notice, setNotice] = useState<{ type: 'ok' | 'err'; text: string } | null>(null);
+
+  const changeTier = async (nextTier: number) => {
+    if (saving || nextTier === tier) return;
+    setSaving(true);
+    setNotice(null);
+    try {
+      await api.patch(`/api/v1/admin/users/${userId}/tier`, { commissionTier: nextTier });
+      setTier(nextTier);
+      setNotice({
+        type: 'ok',
+        text: ar ? `تم تحديث مستوى البلوجر إلى Level ${nextTier} بنجاح ✓` : `Updated blogger tier to Level ${nextTier} ✓`,
+      });
+    } catch (e) {
+      setNotice({ type: 'err', text: extractErrorMessage(e) });
+    } finally {
+      setSaving(false);
+    }
+  };
+
+  return (
+    <section className="p-4 rounded-xl bg-indigo-50/70 border border-indigo-200 space-y-2.5">
+      <div className="flex flex-wrap items-center justify-between gap-2">
+        <div className="flex items-center gap-2 text-indigo-900">
+          <Layers className="w-4 h-4 shrink-0" />
+          <span className="text-xs font-extrabold">
+            {ar ? 'مستوى عمولة البلوجر (تحكم الأدمن فقط)' : 'Blogger Commission Tier (Admin Only)'}
+          </span>
+        </div>
+        <div className="flex items-center gap-1.5">
+          {[1, 2, 3].map((lvl) => (
+            <button
+              key={lvl}
+              type="button"
+              disabled={saving}
+              onClick={() => void changeTier(lvl)}
+              className={`px-3 py-1.5 rounded-lg text-xs font-extrabold transition ${
+                tier === lvl
+                  ? 'bg-indigo-700 text-white shadow-sm'
+                  : 'bg-white border border-indigo-200 text-indigo-800 hover:bg-indigo-100'
+              }`}
+            >
+              {ar ? `ليفل ${lvl}` : `Level ${lvl}`}
+            </button>
+          ))}
+        </div>
+      </div>
+      <p className="text-[11px] text-indigo-800/80">
+        {ar
+          ? 'ليفل 1 = كامل العمولة (مؤسسين) • ليفل 2 = أقل بدرجة صامتة • ليفل 3 = أقل بدرجتين صامتتين'
+          : 'L1 = Full rate (Founding) • L2 = -1 silent step • L3 = -2 silent steps'}
+      </p>
+      {notice && (
+        <p className={`text-xs font-bold ${notice.type === 'ok' ? 'text-emerald-700' : 'text-rose-600'}`}>
+          {notice.text}
+        </p>
+      )}
+    </section>
+  );
+}
 
 function TempPasswordResetSection({
   userId,
@@ -535,6 +609,12 @@ export function BloggerDetailsModal({
               {blogger.contentBio && <InfoRow label={ar ? 'نبذة عن المحتوى' : 'Content Bio'} value={blogger.contentBio} />}
             </div>
           </section>
+
+          <BloggerTierControlSection
+            userId={blogger.userId}
+            initialTier={blogger.commissionTier ?? 1}
+            lang={lang}
+          />
 
           <TempPasswordResetSection
             userId={blogger.userId}

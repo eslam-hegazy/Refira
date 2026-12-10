@@ -60,6 +60,7 @@ export interface BloggerPerformanceRow {
   email: string;
   whatsappPhone?: string | null;
   userStatus: string;
+  commissionTier?: number;
   totalFollowers: number;
   socialAccounts?: string | null;
   expectedMonthlyBookings?: string | null;

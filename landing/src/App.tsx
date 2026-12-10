@@ -1,6 +1,7 @@
 import { useState } from 'react';
 import { Navbar } from './sections/navbar/Navbar';
 import { HeroSection } from './sections/hero/HeroSection';
+import { SimplePromoSection } from './sections/simple-promo/SimplePromoSection';
 import { PainPointsSection } from './sections/pain-points/PainPointsSection';
 import { HowItWorksSection } from './sections/how-it-works/HowItWorksSection';
 import { RoiCalculatorSection } from './sections/roi-calculator/RoiCalculatorSection';
@@ -32,6 +33,7 @@ export function App() {
       <Navbar onSelectLeadType={scrollToForm} />
       <main className="flex-1">
         <HeroSection onSelectLeadType={scrollToForm} />
+        <SimplePromoSection onSelectLeadType={scrollToForm} />
         <PainPointsSection />
         <HowItWorksSection />
         <RoiCalculatorSection onSelectLeadType={scrollToForm} />
