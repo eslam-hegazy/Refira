@@ -116,7 +116,9 @@ public class PartnerReferralController {
                 : "http://localhost:5175";
         String inviteUrl = base + "/register?invite=" + me.getInviteCode();
 
-        BigDecimal pct = settingService.getDecimal(PlatformSettingService.PARTNER_REFERRAL_PERCENT, new BigDecimal("1.50"));
+        BigDecimal pct = (me.getRole() == Role.DOCTOR)
+                ? settingService.getDecimal(PlatformSettingService.DOCTOR_REFERRAL_PERCENT, new BigDecimal("0.50"))
+                : settingService.getDecimal(PlatformSettingService.BLOGGER_TIER_STEP_PERCENT, new BigDecimal("1.50"));
         String supportPhone = settingService.getString(PlatformSettingService.SUPPORT_WHATSAPP_PHONE, "+201557888572");
         List<PayoutRequest> payouts = payoutService.myPayouts(auth);
 
@@ -143,14 +145,47 @@ public class PartnerReferralController {
     }
 
     private BigDecimal queryTotalReferralEarnings(Long referrerUserId) {
-        BigDecimal sum = jdbc.queryForObject(
-                "SELECT COALESCE(SUM(partner_referral_amount), 0) FROM bookings WHERE partner_referrer_user_id = ? AND status IN ('COMPLETED', 'FORCE_COMPLETED')",
+        BigDecimal splitSum = jdbc.queryForObject(
+                """
+                SELECT COALESCE(SUM(rc.amount), 0)
+                FROM booking_referral_commissions rc
+                JOIN bookings b ON b.id = rc.booking_id
+                WHERE rc.recipient_user_id = ?
+                  AND b.status IN ('COMPLETED', 'FORCE_COMPLETED')
+                """,
                 BigDecimal.class, referrerUserId
         );
-        return sum != null ? sum : BigDecimal.ZERO;
+        if (splitSum != null && splitSum.compareTo(BigDecimal.ZERO) > 0) {
+            return splitSum;
+        }
+        BigDecimal legacySum = jdbc.queryForObject(
+                """
+                SELECT COALESCE(SUM(b.partner_referral_amount), 0)
+                FROM bookings b
+                WHERE b.partner_referrer_user_id = ?
+                  AND b.status IN ('COMPLETED', 'FORCE_COMPLETED')
+                  AND NOT EXISTS (SELECT 1 FROM booking_referral_commissions rc WHERE rc.booking_id = b.id)
+                """,
+                BigDecimal.class, referrerUserId
+        );
+        return legacySum != null ? legacySum : BigDecimal.ZERO;
     }
 
     private BigDecimal queryEarningsFromPartner(Long referrerUserId, Long partnerUserId) {
+        BigDecimal splitSum = jdbc.queryForObject(
+                """
+                SELECT COALESCE(SUM(rc.amount), 0)
+                FROM booking_referral_commissions rc
+                JOIN bookings b ON b.id = rc.booking_id
+                WHERE rc.recipient_user_id = ?
+                  AND rc.source_user_id = ?
+                  AND b.status IN ('COMPLETED', 'FORCE_COMPLETED')
+                """,
+                BigDecimal.class, referrerUserId, partnerUserId
+        );
+        if (splitSum != null && splitSum.compareTo(BigDecimal.ZERO) > 0) {
+            return splitSum;
+        }
         BigDecimal sum = jdbc.queryForObject(
                 """
                 SELECT COALESCE(SUM(b.partner_referral_amount), 0)
@@ -158,6 +193,7 @@ public class PartnerReferralController {
                 LEFT JOIN clinics c ON c.id = b.clinic_id
                 WHERE b.partner_referrer_user_id = ?
                   AND b.status IN ('COMPLETED', 'FORCE_COMPLETED')
+                  AND NOT EXISTS (SELECT 1 FROM booking_referral_commissions rc WHERE rc.booking_id = b.id)
                   AND (b.blogger_user_id = ? OR c.owner_user_id = ?)
                 """,
                 BigDecimal.class, referrerUserId, partnerUserId, partnerUserId

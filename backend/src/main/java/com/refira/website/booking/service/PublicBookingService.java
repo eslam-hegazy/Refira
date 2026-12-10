@@ -152,13 +152,27 @@ public class PublicBookingService {
 
         // Immutable financial snapshot calculated strictly server-side
         BigDecimal price = service.getOfferPrice();
-        BigDecimal platformFeePct = readDecimalSetting("platform_fee_percent", new BigDecimal("5.00"));
+        BigDecimal platformFeePct = readDecimalSetting("platform_fee_percent", new BigDecimal("4.00"));
         BigDecimal platformFeeAmt = price.multiply(platformFeePct).divide(new BigDecimal("100"), 2, RoundingMode.HALF_UP);
 
-        BigDecimal bloggerPct = (bloggerId != null) ? service.getBloggerCommissionPercent() : BigDecimal.ZERO;
-        BigDecimal bloggerAmt = (bloggerId != null)
-                ? price.multiply(bloggerPct).divide(new BigDecimal("100"), 2, RoundingMode.HALF_UP)
-                : BigDecimal.ZERO;
+        // Apply silent 3-level Blogger commission tier (Tier 1 = full rate, Tier 2 = -1.5%, Tier 3 = -3.0%)
+        BigDecimal bloggerPct = BigDecimal.ZERO;
+        BigDecimal bloggerAmt = BigDecimal.ZERO;
+        BigDecimal tierPoolPct = BigDecimal.ZERO;
+        BigDecimal tierPoolAmt = BigDecimal.ZERO;
+        if (bloggerId != null) {
+            BigDecimal grossBloggerPct = service.getBloggerCommissionPercent();
+            List<Integer> tiers = jdbc.queryForList("SELECT commission_tier FROM users WHERE id = ?", Integer.class, bloggerId);
+            int rawTier = (!tiers.isEmpty() && tiers.getFirst() != null) ? tiers.getFirst() : 1;
+            int tier = Math.max(1, Math.min(3, rawTier));
+            BigDecimal step = readDecimalSetting("blogger_tier_step_percent", new BigDecimal("1.50"));
+            tierPoolPct = step.multiply(BigDecimal.valueOf(tier - 1)).min(grossBloggerPct);
+            bloggerPct = grossBloggerPct.subtract(tierPoolPct);
+
+            BigDecimal grossBloggerAmt = price.multiply(grossBloggerPct).divide(new BigDecimal("100"), 2, RoundingMode.HALF_UP);
+            bloggerAmt = price.multiply(bloggerPct).divide(new BigDecimal("100"), 2, RoundingMode.HALF_UP);
+            tierPoolAmt = grossBloggerAmt.subtract(bloggerAmt);
+        }
 
         String bookingCode = generateUniqueBookingCode();
         String otpCode = CryptoUtil.randomOtp6();
@@ -178,6 +192,8 @@ public class PublicBookingService {
         booking.setPriceSnapshot(price);
         booking.setBloggerCommissionPercentSnapshot(bloggerPct);
         booking.setBloggerCommissionAmount(bloggerAmt);
+        booking.setPartnerReferralPercentSnapshot(tierPoolPct);
+        booking.setPartnerReferralAmount(tierPoolAmt);
         booking.setPlatformFeePercentSnapshot(platformFeePct);
         booking.setPlatformFeeAmount(platformFeeAmt);
         booking.setStatus("NEW");

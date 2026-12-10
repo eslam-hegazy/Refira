@@ -25,6 +25,9 @@ public class PlatformSettingService {
     public static final String INSTAPAY_ACCOUNT = "refira_instapay_account";
     public static final String EWALLET_NUMBER = "refira_ewallet_number";
     public static final String PARTNER_REFERRAL_PERCENT = "partner_referral_percent";
+    public static final String BLOGGER_TIER1_MAX_SEATS = "blogger_tier1_max_seats";
+    public static final String BLOGGER_TIER_STEP_PERCENT = "blogger_tier_step_percent";
+    public static final String DOCTOR_REFERRAL_PERCENT = "doctor_referral_percent";
     public static final String SUPPORT_WHATSAPP_PHONE = "support_whatsapp_phone";
 
     private static final long CACHE_TTL_MILLIS = 300_000L; // 5 minutes, with instant write-through on update()
@@ -103,16 +106,29 @@ public class PlatformSettingService {
         }
         try {
             switch (key) {
-                case MIN_BLOGGER_COMMISSION, PLATFORM_FEE, PARTNER_REFERRAL_PERCENT -> {
+                case MIN_BLOGGER_COMMISSION, PLATFORM_FEE, PARTNER_REFERRAL_PERCENT,
+                        BLOGGER_TIER_STEP_PERCENT, DOCTOR_REFERRAL_PERCENT -> {
                     BigDecimal pct = new BigDecimal(value.trim());
                     if (pct.compareTo(BigDecimal.ZERO) < 0 || pct.compareTo(new BigDecimal("80")) > 0) {
                         throw new BusinessException(HttpStatus.BAD_REQUEST, "Percentage must be between 0 and 80");
                     }
                 }
-                case MIN_PAYOUT_AMOUNT, DEFAULT_CREDIT_LIMIT -> {
+                case MIN_PAYOUT_AMOUNT -> {
+                    BigDecimal amt = new BigDecimal(value.trim());
+                    if (amt.compareTo(BigDecimal.ZERO) < 0) {
+                        throw new BusinessException(HttpStatus.BAD_REQUEST, "Amount cannot be negative");
+                    }
+                }
+                case DEFAULT_CREDIT_LIMIT -> {
                     BigDecimal amt = new BigDecimal(value.trim());
                     if (amt.compareTo(BigDecimal.ZERO) <= 0) {
                         throw new BusinessException(HttpStatus.BAD_REQUEST, "Amount must be positive");
+                    }
+                }
+                case PAYOUT_COOLDOWN_DAYS, BLOGGER_TIER1_MAX_SEATS -> {
+                    int n = Integer.parseInt(value.trim());
+                    if (n < 0) {
+                        throw new BusinessException(HttpStatus.BAD_REQUEST, "Value cannot be negative");
                     }
                 }
                 case MAX_STRIKES, NO_SHOW_THRESHOLD -> {

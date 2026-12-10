@@ -51,6 +51,9 @@ public class User {
     @Column(name = "referred_by_user_id")
     private Long referredByUserId;
 
+    @Column(name = "commission_tier", nullable = false)
+    private int commissionTier = 1;
+
     @Column(name = "social_accounts", columnDefinition = "TEXT")
     private String socialAccounts;
 
@@ -106,6 +109,8 @@ public class User {
     public void setInviteCode(String inviteCode) { this.inviteCode = inviteCode; }
     public Long getReferredByUserId() { return referredByUserId; }
     public void setReferredByUserId(Long referredByUserId) { this.referredByUserId = referredByUserId; }
+    public int getCommissionTier() { return commissionTier; }
+    public void setCommissionTier(int commissionTier) { this.commissionTier = commissionTier; }
     public String getSocialAccounts() { return socialAccounts; }
     public void setSocialAccounts(String socialAccounts) { this.socialAccounts = socialAccounts; }
     public Integer getTotalFollowers() { return totalFollowers; }

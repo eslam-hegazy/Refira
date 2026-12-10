@@ -1,6 +1,8 @@
 package com.refira.dashboard.settlement.service;
 
 import com.refira.dashboard.booking.entity.Booking;
+import com.refira.dashboard.booking.entity.BookingReferralCommission;
+import com.refira.dashboard.booking.repository.BookingReferralCommissionRepository;
 import com.refira.dashboard.booking.repository.BookingRepository;
 import com.refira.dashboard.clinic.entity.Clinic;
 import com.refira.dashboard.clinic.repository.ClinicRepository;
@@ -80,6 +82,7 @@ public class SettlementService {
     private final ClinicSettlementRepository settlementRepository;
     private final ClinicRepository clinicRepository;
     private final BookingRepository bookingRepository;
+    private final BookingReferralCommissionRepository referralCommissionRepository;
     private final WalletRepository walletRepository;
     private final LedgerTransactionRepository ledgerRepository;
     private final UserRepository userRepository;
@@ -88,6 +91,7 @@ public class SettlementService {
     public SettlementService(ClinicSettlementRepository settlementRepository,
                              ClinicRepository clinicRepository,
                              BookingRepository bookingRepository,
+                             BookingReferralCommissionRepository referralCommissionRepository,
                              WalletRepository walletRepository,
                              LedgerTransactionRepository ledgerRepository,
                              UserRepository userRepository,
@@ -95,6 +99,7 @@ public class SettlementService {
         this.settlementRepository = settlementRepository;
         this.clinicRepository = clinicRepository;
         this.bookingRepository = bookingRepository;
+        this.referralCommissionRepository = referralCommissionRepository;
         this.walletRepository = walletRepository;
         this.ledgerRepository = ledgerRepository;
         this.userRepository = userRepository;
@@ -285,7 +290,33 @@ public class SettlementService {
                 }
             }
 
-            if (b.getPartnerReferrerUserId() != null && b.getPartnerReferralAmount() != null
+            List<BookingReferralCommission> unsettledRefs = referralCommissionRepository.findByBookingIdAndSettledFalse(b.getId());
+            if (!unsettledRefs.isEmpty()) {
+                for (BookingReferralCommission ref : unsettledRefs) {
+                    ref.setSettled(true);
+                    referralCommissionRepository.save(ref);
+                    Wallet refWallet = walletRepository.findByUserIdForUpdate(ref.getRecipientUserId()).orElse(null);
+                    if (refWallet != null && ref.getAmount().compareTo(BigDecimal.ZERO) > 0) {
+                        BigDecimal release = ref.getAmount().min(refWallet.getPendingBalance());
+                        if (release.compareTo(BigDecimal.ZERO) > 0) {
+                            refWallet.setPendingBalance(refWallet.getPendingBalance().subtract(release));
+                            refWallet.setAvailableBalance(refWallet.getAvailableBalance().add(release));
+                            walletRepository.save(refWallet);
+
+                            LedgerTransaction tx = new LedgerTransaction();
+                            tx.setTxType("PARTNER_REFERRAL_RELEASED");
+                            tx.setWalletId(refWallet.getId());
+                            tx.setBookingId(b.getId());
+                            tx.setReferenceId(settlementId);
+                            tx.setAmount(release);
+                            tx.setDirection("CREDIT");
+                            tx.setDescription(ref.getReferralType() + " released after clinic settlement for " + b.getBookingCode());
+                            tx.setCreatedByUserId(adminId);
+                            ledgerRepository.save(tx);
+                        }
+                    }
+                }
+            } else if (b.getPartnerReferrerUserId() != null && b.getPartnerReferralAmount() != null
                     && b.getPartnerReferralAmount().compareTo(BigDecimal.ZERO) > 0) {
                 Wallet refWallet = walletRepository.findByUserIdForUpdate(b.getPartnerReferrerUserId()).orElse(null);
                 if (refWallet != null) {

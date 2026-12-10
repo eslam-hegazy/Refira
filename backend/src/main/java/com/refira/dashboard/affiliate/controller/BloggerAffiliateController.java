@@ -27,15 +27,17 @@ public class BloggerAffiliateController {
 
     @GetMapping("/marketplace")
     @PreAuthorize("hasAuthority('MARKETPLACE_VIEW')")
-    public ApiResponse<Page<MarketplaceOfferView>> marketplace(@RequestParam(defaultValue = "0") int page,
+    public ApiResponse<Page<MarketplaceOfferView>> marketplace(@AuthenticationPrincipal AuthenticatedUser blogger,
+                                                               @RequestParam(defaultValue = "0") int page,
                                                                @RequestParam(defaultValue = "30") int size) {
-        return ApiResponse.ok(service.listMarketplace(PageRequest.of(Math.max(page, 0), Math.min(Math.max(size, 1), 100))));
+        return ApiResponse.ok(service.listMarketplace(blogger, PageRequest.of(Math.max(page, 0), Math.min(Math.max(size, 1), 100))));
     }
 
     @GetMapping("/clinics/{clinicId}")
     @PreAuthorize("hasAuthority('MARKETPLACE_VIEW')")
-    public ApiResponse<BloggerClinicProfileView> clinicProfile(@PathVariable Long clinicId) {
-        return ApiResponse.ok(service.getClinicProfile(clinicId));
+    public ApiResponse<BloggerClinicProfileView> clinicProfile(@AuthenticationPrincipal AuthenticatedUser blogger,
+                                                               @PathVariable Long clinicId) {
+        return ApiResponse.ok(service.getClinicProfile(blogger, clinicId));
     }
 
     @PostMapping("/links")

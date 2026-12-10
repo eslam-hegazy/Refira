@@ -2,9 +2,12 @@ package com.refira.dashboard.booking.service;
 
 import com.refira.dashboard.booking.audit.BookingAuditLog;
 import com.refira.dashboard.booking.entity.Booking;
+import com.refira.dashboard.booking.entity.BookingReferralCommission;
 import com.refira.dashboard.booking.entity.BookingStatus;
 import com.refira.dashboard.booking.repository.BookingAuditLogRepository;
+import com.refira.dashboard.booking.repository.BookingReferralCommissionRepository;
 import com.refira.dashboard.booking.repository.BookingRepository;
+import com.refira.dashboard.user.service.BloggerTierService;
 import com.refira.dashboard.clinic.entity.Clinic;
 import com.refira.dashboard.clinic.entity.ClinicStatus;
 import com.refira.dashboard.clinic.entity.ClinicViolation;
@@ -67,6 +70,7 @@ public class BookingManagementService {
 
     private final BookingRepository bookingRepository;
     private final BookingAuditLogRepository auditRepository;
+    private final BookingReferralCommissionRepository referralCommissionRepository;
     private final ClinicRepository clinicRepository;
     private final ClinicViolationRepository violationRepository;
     private final WalletRepository walletRepository;
@@ -77,6 +81,7 @@ public class BookingManagementService {
 
     public BookingManagementService(BookingRepository bookingRepository,
                                     BookingAuditLogRepository auditRepository,
+                                    BookingReferralCommissionRepository referralCommissionRepository,
                                     ClinicRepository clinicRepository,
                                     ClinicViolationRepository violationRepository,
                                     WalletRepository walletRepository,
@@ -86,6 +91,7 @@ public class BookingManagementService {
                                     MessageResolver messages) {
         this.bookingRepository = bookingRepository;
         this.auditRepository = auditRepository;
+        this.referralCommissionRepository = referralCommissionRepository;
         this.clinicRepository = clinicRepository;
         this.violationRepository = violationRepository;
         this.walletRepository = walletRepository;
@@ -240,28 +246,106 @@ public class BookingManagementService {
         booking.setCheckedInByUserId(actorUserId);
         booking.setCheckedInAt(Instant.now());
 
-        // Lock clinic row and resolve Partner-to-Partner referral commission (added as separate clinic commission)
+        // Lock clinic row and resolve 3-level silent Blogger upline splits + 0.5% Doctor referral
         Clinic clinic = clinicRepository.findByIdForUpdate(booking.getClinicId())
                 .orElseThrow(() -> new BusinessException(HttpStatus.NOT_FOUND, "Clinic not found"));
 
-        Long partnerReferrerId = resolvePartnerReferrerId(booking, clinic);
-        if (partnerReferrerId != null && booking.getPriceSnapshot() != null) {
-            BigDecimal partnerPct = settingService.getDecimal(PlatformSettingService.PARTNER_REFERRAL_PERCENT, new BigDecimal("1.50"));
-            if (partnerPct.compareTo(BigDecimal.ZERO) > 0) {
-                BigDecimal rawPartnerAmt = booking.getPriceSnapshot()
-                        .multiply(partnerPct)
-                        .divide(new BigDecimal("100"), 2, RoundingMode.HALF_UP);
-                // Funded from Refira's platform fee (never adds extra cost on clinic or deducts from blogger)
-                BigDecimal currentPlatformFee = booking.getPlatformFeeAmount() != null ? booking.getPlatformFeeAmount() : BigDecimal.ZERO;
-                BigDecimal partnerAmt = rawPartnerAmt.min(currentPlatformFee);
-                if (partnerAmt.compareTo(BigDecimal.ZERO) > 0) {
-                    booking.setPlatformFeeAmount(currentPlatformFee.subtract(partnerAmt));
-                    booking.setPartnerReferrerUserId(partnerReferrerId);
-                    booking.setPartnerReferralPercentSnapshot(partnerPct);
-                    booking.setPartnerReferralAmount(partnerAmt);
+        BigDecimal tierPoolAmt = booking.getPartnerReferralAmount() != null ? booking.getPartnerReferralAmount() : BigDecimal.ZERO;
+        BigDecimal platformFeeAmt = booking.getPlatformFeeAmount() != null ? booking.getPlatformFeeAmount() : BigDecimal.ZERO;
+        java.util.List<BookingReferralCommission> referralSplits = new java.util.ArrayList<>();
+
+        // A) Blogger 3-level silent tier upline distribution (funded strictly from the blogger's silent tier pool)
+        if (booking.getBloggerUserId() != null && tierPoolAmt.compareTo(BigDecimal.ZERO) > 0 && booking.getPriceSnapshot() != null) {
+            User blogger = userRepository.findById(booking.getBloggerUserId()).orElse(null);
+            int tier = blogger != null ? BloggerTierService.clampTier(blogger.getCommissionTier()) : 1;
+            BigDecimal stepPct = settingService.getDecimal(PlatformSettingService.BLOGGER_TIER_STEP_PERCENT, new BigDecimal("1.50"));
+            BigDecimal oneStepAmt = booking.getPriceSnapshot()
+                    .multiply(stepPct)
+                    .divide(new BigDecimal("100"), 2, RoundingMode.HALF_UP);
+            BigDecimal remainingPool = tierPoolAmt;
+
+            User upline1 = findEligibleBloggerUpline(blogger, clinic.getOwnerUserId(), null);
+            if (upline1 != null && remainingPool.compareTo(BigDecimal.ZERO) > 0) {
+                BigDecimal amt1 = (tier == 2) ? remainingPool : oneStepAmt.min(remainingPool);
+                if (amt1.compareTo(BigDecimal.ZERO) > 0) {
+                    BookingReferralCommission rc1 = new BookingReferralCommission();
+                    rc1.setBookingId(booking.getId());
+                    rc1.setRecipientUserId(upline1.getId());
+                    rc1.setSourceUserId(blogger.getId());
+                    rc1.setReferralType("BLOGGER_UPLINE_L1");
+                    rc1.setTierLevel(1);
+                    rc1.setPercentSnapshot(stepPct);
+                    rc1.setAmount(amt1);
+                    referralSplits.add(rc1);
+                    remainingPool = remainingPool.subtract(amt1);
+                }
+            }
+
+            if (tier >= 3 && upline1 != null && remainingPool.compareTo(BigDecimal.ZERO) > 0) {
+                User upline2 = findEligibleBloggerUpline(upline1, clinic.getOwnerUserId(), blogger.getId());
+                if (upline2 != null) {
+                    BookingReferralCommission rc2 = new BookingReferralCommission();
+                    rc2.setBookingId(booking.getId());
+                    rc2.setRecipientUserId(upline2.getId());
+                    rc2.setSourceUserId(blogger.getId());
+                    rc2.setReferralType("BLOGGER_UPLINE_L2");
+                    rc2.setTierLevel(2);
+                    rc2.setPercentSnapshot(stepPct);
+                    rc2.setAmount(remainingPool);
+                    referralSplits.add(rc2);
+                    remainingPool = BigDecimal.ZERO;
+                }
+            }
+
+            // Any unallocated tier pool (e.g., direct Tier-2 signup after Level-1 seats filled) reverts to Refira
+            if (remainingPool.compareTo(BigDecimal.ZERO) > 0) {
+                platformFeeAmt = platformFeeAmt.add(remainingPool);
+            }
+        } else if (tierPoolAmt.compareTo(BigDecimal.ZERO) > 0) {
+            platformFeeAmt = platformFeeAmt.add(tierPoolAmt);
+        }
+
+        // B) Doctor/Clinic referral (default 0.5%, funded strictly from Refira's platform fee — zero extra cost on clinic)
+        if (clinic.getOwnerUserId() != null && booking.getPriceSnapshot() != null) {
+            BigDecimal doctorRefPct = settingService.getDecimal(PlatformSettingService.DOCTOR_REFERRAL_PERCENT, new BigDecimal("0.50"));
+            if (doctorRefPct.compareTo(BigDecimal.ZERO) > 0) {
+                User owner = userRepository.findById(clinic.getOwnerUserId()).orElse(null);
+                if (owner != null && owner.getReferredByUserId() != null
+                        && !owner.getReferredByUserId().equals(owner.getId())) {
+                    User clinicInviter = userRepository.findById(owner.getReferredByUserId()).orElse(null);
+                    if (clinicInviter != null && clinicInviter.getStatus() == UserStatus.ACTIVE) {
+                        BigDecimal rawDocRef = booking.getPriceSnapshot()
+                                .multiply(doctorRefPct)
+                                .divide(new BigDecimal("100"), 2, RoundingMode.HALF_UP);
+                        BigDecimal docRefAmt = rawDocRef.min(platformFeeAmt);
+                        if (docRefAmt.compareTo(BigDecimal.ZERO) > 0) {
+                            platformFeeAmt = platformFeeAmt.subtract(docRefAmt);
+                            BookingReferralCommission rcDoc = new BookingReferralCommission();
+                            rcDoc.setBookingId(booking.getId());
+                            rcDoc.setRecipientUserId(clinicInviter.getId());
+                            rcDoc.setSourceUserId(owner.getId());
+                            rcDoc.setReferralType("DOCTOR_REFERRAL");
+                            rcDoc.setTierLevel(1);
+                            rcDoc.setPercentSnapshot(doctorRefPct);
+                            rcDoc.setAmount(docRefAmt);
+                            referralSplits.add(rcDoc);
+                        }
+                    }
                 }
             }
         }
+
+        BigDecimal totalReferralAmt = referralSplits.stream()
+                .map(BookingReferralCommission::getAmount)
+                .reduce(BigDecimal.ZERO, BigDecimal::add);
+        BigDecimal totalReferralPct = referralSplits.stream()
+                .map(BookingReferralCommission::getPercentSnapshot)
+                .reduce(BigDecimal.ZERO, BigDecimal::add);
+
+        booking.setPlatformFeeAmount(platformFeeAmt);
+        booking.setPartnerReferralAmount(totalReferralAmt);
+        booking.setPartnerReferralPercentSnapshot(totalReferralPct);
+        booking.setPartnerReferrerUserId(referralSplits.isEmpty() ? null : referralSplits.getFirst().getRecipientUserId());
 
         BigDecimal totalCharge = booking.totalClinicCharge();
         if (totalCharge.compareTo(BigDecimal.ZERO) > 0) {
@@ -320,16 +404,19 @@ public class BookingManagementService {
             ledgerRepository.save(bloggerTx);
         }
 
-        // Credit Partner-to-Partner referrer wallet (Doctor or Blogger who invited this partner)
-        Long referrerId = booking.getPartnerReferrerUserId();
-        if (referrerId != null && booking.getPartnerReferralAmount().compareTo(BigDecimal.ZERO) > 0) {
+        // Credit all referral recipients (Blogger L1/L2 uplines + Doctor referral) and persist split rows
+        for (BookingReferralCommission split : referralSplits) {
+            split.setSettled(booking.isSettledWithClinic());
+            referralCommissionRepository.save(split);
+
+            Long referrerId = split.getRecipientUserId();
+            BigDecimal refAmt = split.getAmount();
             Wallet refWallet = walletRepository.findByUserIdForUpdate(referrerId)
                     .orElseGet(() -> {
                         Wallet w = new Wallet();
                         w.setUserId(referrerId);
                         return walletRepository.save(w);
                     });
-            BigDecimal refAmt = booking.getPartnerReferralAmount();
             if (booking.isSettledWithClinic()) {
                 refWallet.setAvailableBalance(refWallet.getAvailableBalance().add(refAmt));
             } else {
@@ -344,7 +431,7 @@ public class BookingManagementService {
             refTx.setBookingId(booking.getId());
             refTx.setAmount(refAmt);
             refTx.setDirection("CREDIT");
-            refTx.setDescription("Partner referral commission (" + booking.getPartnerReferralPercentSnapshot() + "%) for booking " + booking.getBookingCode());
+            refTx.setDescription(split.getReferralType() + " (" + split.getPercentSnapshot() + "%) for booking " + booking.getBookingCode());
             refTx.setCreatedByUserId(actorUserId);
             ledgerRepository.save(refTx);
         }
@@ -354,32 +441,15 @@ public class BookingManagementService {
         return booking;
     }
 
-    private Long resolvePartnerReferrerId(Booking booking, Clinic clinic) {
-        // Priority 1: Partner who invited the booking's blogger
-        // Guard: skip if the inviter is the same clinic's owner (prevents circular self-charge -> self-payout loop)
-        if (booking.getBloggerUserId() != null) {
-            User blogger = userRepository.findById(booking.getBloggerUserId()).orElse(null);
-            if (blogger != null && blogger.getReferredByUserId() != null
-                    && !blogger.getReferredByUserId().equals(blogger.getId())
-                    && !blogger.getReferredByUserId().equals(clinic.getOwnerUserId())) {
-                User inviter = userRepository.findById(blogger.getReferredByUserId()).orElse(null);
-                if (inviter != null && inviter.getStatus() == UserStatus.ACTIVE) {
-                    return inviter.getId();
-                }
-            }
-        }
-        // Priority 2: Partner who invited the clinic's owner doctor
-        if (clinic.getOwnerUserId() != null) {
-            User owner = userRepository.findById(clinic.getOwnerUserId()).orElse(null);
-            if (owner != null && owner.getReferredByUserId() != null
-                    && !owner.getReferredByUserId().equals(owner.getId())) {
-                User inviter = userRepository.findById(owner.getReferredByUserId()).orElse(null);
-                if (inviter != null && inviter.getStatus() == UserStatus.ACTIVE) {
-                    return inviter.getId();
-                }
-            }
-        }
-        return null;
+    private User findEligibleBloggerUpline(User child, Long clinicOwnerUserId, Long excludeUserId) {
+        if (child == null || child.getReferredByUserId() == null) return null;
+        Long inviterId = child.getReferredByUserId();
+        if (inviterId.equals(child.getId())) return null;
+        if (clinicOwnerUserId != null && inviterId.equals(clinicOwnerUserId)) return null;
+        if (excludeUserId != null && inviterId.equals(excludeUserId)) return null;
+        User inviter = userRepository.findById(inviterId).orElse(null);
+        if (inviter == null || inviter.getStatus() != UserStatus.ACTIVE) return null;
+        return inviter;
     }
 
     private void recordAudit(Long bookingId, BookingStatus from, BookingStatus to, Long userId, String note) {

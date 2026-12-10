@@ -164,29 +164,29 @@ class FullSystemE2EScenarioTest {
                 {"bookingCode":"%s","otpCode":"%s"}
                 """.formatted(bookingCode, otpCode), 200);
 
-        // 9. Verify Doctor A earned 1.5% of 2000 EGP = 30.00 EGP (pending in Doctor A's wallet)!
+        // 9. Verify Doctor A earned 0.5% doctor referral of 2000 EGP = 10.00 EGP (funded from Refira's 4% fee, pending in Doctor A's wallet)!
         JsonNode docAAfterCheckin = getJson("/api/v1/partner-referrals/summary", docAToken, 200);
-        assertThat(docAAfterCheckin.at("/data/totalReferralEarned").asDouble()).isEqualTo(30.0);
-        assertThat(docAAfterCheckin.at("/data/wallet/pendingBalance").asDouble()).isEqualTo(30.0);
+        assertThat(docAAfterCheckin.at("/data/totalReferralEarned").asDouble()).isEqualTo(10.0);
+        assertThat(docAAfterCheckin.at("/data/wallet/pendingBalance").asDouble()).isEqualTo(10.0);
 
-        // 10. Doctor C submits settlement (300 blogger + 100 platform + 30 partner referral = 430 EGP) -> Admin approves
+        // 10. Doctor C submits settlement (300 blogger + 80 platform total incl. 10 doctor referral = 380 EGP) -> Admin approves
         JsonNode settlement = postJson("/api/v1/doctor/settlements", docCToken, """
                 {
-                  "amount": 430,
+                  "amount": 380,
                   "settlementType": "DEBT_PAYMENT",
                   "paymentMethod": "INSTAPAY",
                   "senderAccount": "docC@instapay",
-                  "transferReference": "IP-E2E-430",
+                  "transferReference": "IP-E2E-380",
                   "receiptUrl": "%s"
                 }
                 """.formatted(docUrl), 201);
         long settlementId = settlement.at("/data/id").asLong();
         postJson("/api/v1/admin/settlements/" + settlementId + "/review", adminToken, "{\"approved\":true}", 200);
 
-        // 11. Verify Doctor A's 30.00 EGP moved from pendingBalance -> availableBalance!
+        // 11. Verify Doctor A's 10.00 EGP moved from pendingBalance -> availableBalance!
         JsonNode docAAfterSettlement = getJson("/api/v1/partner-referrals/summary", docAToken, 200);
         assertThat(docAAfterSettlement.at("/data/wallet/pendingBalance").asDouble()).isEqualTo(0.0);
-        assertThat(docAAfterSettlement.at("/data/wallet/availableBalance").asDouble()).isEqualTo(30.0);
+        assertThat(docAAfterSettlement.at("/data/wallet/availableBalance").asDouble()).isEqualTo(10.0);
 
         // 12. Verify circular self-referral is BLOCKED when Blogger B (invited by Doctor A) books at Doctor A's OWN clinic!
         JsonNode svcA = postJson("/api/v1/doctor/services", docAToken, """
@@ -210,9 +210,9 @@ class FullSystemE2EScenarioTest {
                 {"bookingCode":"%s","otpCode":"%s"}
                 """.formatted(bookedA.at("/data/bookingCode").asText(), bookedA.at("/data/otpCode").asText()), 200);
 
-        // Doctor A's referral earnings MUST STILL BE 30.0 (NOT 45.0!) because circular self-referral was blocked!
+        // Doctor A's referral earnings MUST STILL BE 10.0 because circular self-referral was blocked!
         JsonNode docAAfterOwnBooking = getJson("/api/v1/partner-referrals/summary", docAToken, 200);
-        assertThat(docAAfterOwnBooking.at("/data/totalReferralEarned").asDouble()).isEqualTo(30.0);
+        assertThat(docAAfterOwnBooking.at("/data/totalReferralEarned").asDouble()).isEqualTo(10.0);
 
         // 13. Verify Streaming Backup Export (SUPER_ADMIN allowed -> valid ZIP; Doctor forbidden -> 403)
         mvc.perform(get("/api/v1/admin/backup/export").header(HttpHeaders.AUTHORIZATION, "Bearer " + docAToken))

@@ -20,4 +20,5 @@ public interface UserRepository extends JpaRepository<User, Long> {
     Page<User> findByStatus(UserStatus status, Pageable pageable);
     long countByRole(Role role);
     long countByRoleAndStatus(Role role, UserStatus status);
+    long countByRoleAndCommissionTier(Role role, int commissionTier);
 }

@@ -78,19 +78,22 @@ public class AdminLeadService {
     private final WalletRepository walletRepository;
     private final PlatformSettingService settingService;
     private final PasswordEncoder passwordEncoder;
+    private final BloggerTierService bloggerTierService;
 
     public AdminLeadService(JdbcTemplate jdbc,
                             UserRepository userRepository,
                             ClinicRepository clinicRepository,
                             WalletRepository walletRepository,
                             PlatformSettingService settingService,
-                            PasswordEncoder passwordEncoder) {
+                            PasswordEncoder passwordEncoder,
+                            BloggerTierService bloggerTierService) {
         this.jdbc = jdbc;
         this.userRepository = userRepository;
         this.clinicRepository = clinicRepository;
         this.walletRepository = walletRepository;
         this.settingService = settingService;
         this.passwordEncoder = passwordEncoder;
+        this.bloggerTierService = bloggerTierService;
     }
 
     @Transactional(readOnly = true)
@@ -189,6 +192,9 @@ public class AdminLeadService {
         user.setStatus(UserStatus.ACTIVE);
         user.setMustChangePassword(true);
         user.setSourceLeadId(leadId);
+        if (role == Role.BLOGGER) {
+            user.setCommissionTier(bloggerTierService.assignTierForNewBlogger(null));
+        }
         user = userRepository.save(user);
 
         Long clinicId = null;

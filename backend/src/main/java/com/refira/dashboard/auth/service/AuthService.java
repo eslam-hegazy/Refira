@@ -19,6 +19,7 @@ import com.refira.dashboard.staff.repository.ClinicStaffRepository;
 import com.refira.dashboard.user.entity.User;
 import com.refira.dashboard.user.entity.UserStatus;
 import com.refira.dashboard.user.repository.UserRepository;
+import com.refira.dashboard.user.service.BloggerTierService;
 import com.refira.dashboard.wallet.entity.Wallet;
 import com.refira.dashboard.wallet.repository.WalletRepository;
 import org.springframework.http.HttpStatus;
@@ -48,6 +49,7 @@ public class AuthService {
     private final JwtService jwtService;
     private final AppProperties props;
     private final MessageResolver messages;
+    private final BloggerTierService bloggerTierService;
 
     public AuthService(UserRepository userRepository,
                        RefreshTokenRepository refreshTokenRepository,
@@ -58,7 +60,8 @@ public class AuthService {
                        PasswordEncoder passwordEncoder,
                        JwtService jwtService,
                        AppProperties props,
-                       MessageResolver messages) {
+                       MessageResolver messages,
+                       BloggerTierService bloggerTierService) {
         this.userRepository = userRepository;
         this.refreshTokenRepository = refreshTokenRepository;
         this.clinicRepository = clinicRepository;
@@ -69,6 +72,7 @@ public class AuthService {
         this.jwtService = jwtService;
         this.props = props;
         this.messages = messages;
+        this.bloggerTierService = bloggerTierService;
     }
 
     @Transactional
@@ -139,6 +143,7 @@ public class AuthService {
         user.setInviteCode(CryptoUtil.randomCode("RF", 6));
         user.setReferredByUserId(referredById);
         if (req.accountType() == Role.BLOGGER) {
+            user.setCommissionTier(bloggerTierService.assignTierForNewBlogger(referredById));
             user.setSocialAccounts(req.socialAccounts().trim());
             user.setTotalFollowers(req.totalFollowers());
             user.setExpectedMonthlyBookings(!isBlank(req.expectedMonthlyBookings()) ? req.expectedMonthlyBookings().trim() : null);

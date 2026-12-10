@@ -203,11 +203,29 @@ const SETTING_META: Record<string, { titleAr: string; descAr: string; titleEn: s
     titleEn: 'Official Refira E-Wallet Number',
     descEn: 'Official Refira E-Wallet number for clinic settlements',
   },
+  blogger_tier1_max_seats: {
+    titleAr: 'الحد الأقصى لمقاعد البلوجرز - الليفل الأول (المباشر)',
+    descAr: 'عدد مقاعد المؤسسين (Level 1) الذين يحصلون على كامل عمولة الخدمة؛ أي بلوجر يسجل بعد اكتمال العدد يدخل تلقائياً على Level 2',
+    titleEn: 'Level 1 Founding Blogger Max Seats',
+    descEn: 'Maximum direct Level 1 bloggers receiving full advertised commission; signups after this cap enter Level 2',
+  },
+  blogger_tier_step_percent: {
+    titleAr: 'فرق العمولة الصامت بين ليفلات البلوجرز (%)',
+    descAr: 'النسبة التي تفرق بين Level 1 و Level 2 ثم Level 3 (مثلاً 1.5%) وتُضاف تلقائياً لمحفظة البلوجر الداعي دون إظهار أي خصم',
+    titleEn: 'Silent Blogger Tier Step (%)',
+    descEn: 'Silent commission step between L1 -> L2 -> L3 (e.g. 1.5%) automatically credited to upline blogger inviters',
+  },
+  doctor_referral_percent: {
+    titleAr: 'عمولة إحالة الدكاترة والعيادات (%)',
+    descAr: 'النسبة التي يحصل عليها الشريك عند دعوة دكتور/عيادة جديدة (مثلاً 0.5%) وتُخصم من حصة المنصة بدون أي تكلفة إضافية على العيادة',
+    titleEn: 'Doctor / Clinic Referral Commission (%)',
+    descEn: 'Commission % earned for inviting a clinic/doctor (e.g. 0.5%), funded from Refira platform fee',
+  },
   partner_referral_percent: {
-    titleAr: 'عمولة برنامج دعوة الشركاء (%)',
-    descAr: 'النسبة التي يحصل عليها الدكتور أو البلوجر على كل زيارة مكتملة لأي شريك سجّل عن طريقه (تُضاف كعمولة منفصلة على العيادة)',
-    titleEn: 'Partner Referral Commission (%)',
-    descEn: 'Commission % earned by Doctors/Bloggers on completed visits of invited partners',
+    titleAr: 'عمولة الإحالة المرجعية القديمة (%)',
+    descAr: 'إعداد مرجعي قديم؛ التحكم الفعلي الآن عبر (فرق ليفلات البلوجرز) و(عمولة إحالة الدكاترة)',
+    titleEn: 'Legacy Partner Referral Commission (%)',
+    descEn: 'Legacy reference setting; active payouts are controlled by Blogger Tier Step & Doctor Referral %',
   },
   support_whatsapp_phone: {
     titleAr: 'رقم واتساب وهاتف الدعم الفني لريفيرا',

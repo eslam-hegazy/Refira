@@ -59,6 +59,12 @@ public class PublicBooking {
     @Column(name = "platform_fee_amount", nullable = false, precision = 12, scale = 2)
     private BigDecimal platformFeeAmount = BigDecimal.ZERO;
 
+    @Column(name = "partner_referral_percent_snapshot", nullable = false, precision = 5, scale = 2)
+    private BigDecimal partnerReferralPercentSnapshot = BigDecimal.ZERO;
+
+    @Column(name = "partner_referral_amount", nullable = false, precision = 12, scale = 2)
+    private BigDecimal partnerReferralAmount = BigDecimal.ZERO;
+
     @Column(nullable = false, length = 30)
     private String status = "NEW";
 
@@ -118,6 +124,10 @@ public class PublicBooking {
     public void setBloggerCommissionAmount(BigDecimal v) { this.bloggerCommissionAmount = v; }
     public BigDecimal getPlatformFeePercentSnapshot() { return platformFeePercentSnapshot; }
     public void setPlatformFeePercentSnapshot(BigDecimal v) { this.platformFeePercentSnapshot = v; }
+    public BigDecimal getPartnerReferralPercentSnapshot() { return partnerReferralPercentSnapshot; }
+    public void setPartnerReferralPercentSnapshot(BigDecimal v) { this.partnerReferralPercentSnapshot = v; }
+    public BigDecimal getPartnerReferralAmount() { return partnerReferralAmount; }
+    public void setPartnerReferralAmount(BigDecimal v) { this.partnerReferralAmount = v; }
     public BigDecimal getPlatformFeeAmount() { return platformFeeAmount; }
     public void setPlatformFeeAmount(BigDecimal v) { this.platformFeeAmount = v; }
     public String getStatus() { return status; }

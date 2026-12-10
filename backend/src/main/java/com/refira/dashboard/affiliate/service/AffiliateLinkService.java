@@ -17,6 +17,7 @@ import com.refira.dashboard.service.entity.ClinicService;
 import com.refira.dashboard.service.entity.ServiceApprovalStatus;
 import com.refira.dashboard.service.entity.ServiceStatus;
 import com.refira.dashboard.service.repository.ClinicServiceRepository;
+import com.refira.dashboard.user.service.BloggerTierService;
 import jakarta.validation.constraints.NotNull;
 import org.springframework.cache.annotation.Cacheable;
 import org.springframework.data.domain.Page;
@@ -116,21 +117,25 @@ public class AffiliateLinkService {
     private final ClinicRepository clinicRepository;
     private final BookingRepository bookingRepository;
     private final AppProperties props;
+    private final BloggerTierService bloggerTierService;
 
     public AffiliateLinkService(AffiliateLinkRepository linkRepository,
                                 ClinicServiceRepository serviceRepository,
                                 ClinicRepository clinicRepository,
                                 BookingRepository bookingRepository,
-                                AppProperties props) {
+                                AppProperties props,
+                                BloggerTierService bloggerTierService) {
         this.linkRepository = linkRepository;
         this.serviceRepository = serviceRepository;
         this.clinicRepository = clinicRepository;
         this.bookingRepository = bookingRepository;
         this.props = props;
+        this.bloggerTierService = bloggerTierService;
     }
 
     @Transactional(readOnly = true)
-    public Page<MarketplaceOfferView> listMarketplace(Pageable pageable) {
+    public Page<MarketplaceOfferView> listMarketplace(AuthenticatedUser blogger, Pageable pageable) {
+        int tier = blogger != null ? bloggerTierService.getUserTier(blogger.userId()) : 1;
         Page<ClinicService> page = serviceRepository.findMarketplaceOffers(pageable);
         // Batch-fetch clinics in a single IN query (eliminates N+1 queries)
         Set<Long> clinicIds = page.getContent().stream().map(ClinicService::getClinicId).collect(Collectors.toSet());
@@ -141,19 +146,19 @@ public class AffiliateLinkService {
         return page.map(s -> {
             Clinic c = clinics.get(s.getClinicId());
             if (c == null) throw new BusinessException(HttpStatus.NOT_FOUND, "Clinic not found");
-            return toMarketplaceOffer(s, c);
+            return toMarketplaceOffer(s, c, tier);
         });
     }
 
     @Transactional(readOnly = true)
-    @Cacheable(value = CacheConfig.CACHE_BLOGGER_CLINIC, key = "#clinicId")
-    public BloggerClinicProfileView getClinicProfile(Long clinicId) {
+    public BloggerClinicProfileView getClinicProfile(AuthenticatedUser blogger, Long clinicId) {
+        int tier = blogger != null ? bloggerTierService.getUserTier(blogger.userId()) : 1;
         Clinic c = clinicRepository.findById(clinicId)
                 .orElseThrow(() -> new BusinessException(HttpStatus.NOT_FOUND, "Clinic not found"));
         List<MarketplaceOfferView> offers = serviceRepository.findByClinicIdAndStatusNot(clinicId, ServiceStatus.ARCHIVED)
                 .stream()
                 .filter(s -> s.getApprovalStatus() == ServiceApprovalStatus.APPROVED && s.getStatus() == ServiceStatus.ACTIVE)
-                .map(s -> toMarketplaceOffer(s, c))
+                .map(s -> toMarketplaceOffer(s, c, tier))
                 .toList();
         return new BloggerClinicProfileView(
                 c.getId(), c.getName(), c.getSpecialty(), c.getCity(),
@@ -163,15 +168,16 @@ public class AffiliateLinkService {
         );
     }
 
-    private MarketplaceOfferView toMarketplaceOffer(ClinicService s, Clinic c) {
+    private MarketplaceOfferView toMarketplaceOffer(ClinicService s, Clinic c, int bloggerTier) {
+        BigDecimal effectivePct = bloggerTierService.effectiveCommissionPercent(s.getBloggerCommissionPercent(), bloggerTier);
         BigDecimal profit = s.getOfferPrice()
-                .multiply(s.getBloggerCommissionPercent())
+                .multiply(effectivePct)
                 .divide(new BigDecimal("100"), 2, RoundingMode.HALF_UP);
         return new MarketplaceOfferView(
                 s.getId(), c.getId(), c.getName(), c.getImageUrl(), c.getCity(),
                 s.getTitle(), s.getDescription(), s.getSpecialty(),
                 s.getOriginalPrice(), s.getOfferPrice(),
-                s.getBloggerCommissionPercent(), profit,
+                effectivePct, profit,
                 s.getWaitingTimeMinutes(), s.getAvailableSlots(), s.getPerformingDoctors()
         );
     }
