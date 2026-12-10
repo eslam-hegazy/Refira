@@ -29,6 +29,14 @@ public class AdminLeadController {
         return ApiResponse.ok(service.listLeads(type));
     }
 
+    @PatchMapping("/{leadId}/contact")
+    @PreAuthorize("hasAuthority('ADMIN_LEADS')")
+    public ApiResponse<Void> updateContact(@PathVariable Long leadId,
+                                           @Valid @RequestBody UpdateContactStatusRequest req) {
+        service.updateContactStatus(leadId, req);
+        return ApiResponse.ok("Lead contact status updated", null);
+    }
+
     @PostMapping("/{leadId}/convert")
     @PreAuthorize("hasAuthority('ADMIN_LEADS')")
     public ResponseEntity<ApiResponse<ConvertLeadResponse>> convert(@PathVariable Long leadId,

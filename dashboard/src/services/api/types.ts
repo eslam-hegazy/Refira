@@ -120,6 +120,9 @@ export interface LandingLead {
   convertedUserId?: number | null;
   convertedEmail?: string | null;
   convertedStatus?: string | null;
+  contacted?: boolean;
+  contactedAt?: string | null;
+  adminNotes?: string | null;
 }
 
 export interface Clinic {

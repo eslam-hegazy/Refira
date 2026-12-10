@@ -1,5 +1,6 @@
 package com.refira.landing.lead.service;
 
+import com.refira.dashboard.common.notify.PlatformNotificationService;
 import com.refira.landing.common.exception.BusinessException;
 import com.refira.landing.common.i18n.MessageResolver;
 import com.refira.landing.lead.dto.LeadCreatedResponse;
@@ -36,11 +37,16 @@ public class LeadService {
     private final LeadRepository repository;
     private final LeadMapper mapper;
     private final MessageResolver messages;
+    private final PlatformNotificationService notificationService;
 
-    public LeadService(LeadRepository repository, LeadMapper mapper, MessageResolver messages) {
+    public LeadService(LeadRepository repository,
+                       LeadMapper mapper,
+                       MessageResolver messages,
+                       PlatformNotificationService notificationService) {
         this.repository = repository;
         this.mapper = mapper;
         this.messages = messages;
+        this.notificationService = notificationService;
     }
 
     @Transactional
@@ -63,6 +69,14 @@ public class LeadService {
         lead.setSourceIp(sourceIp);
         Lead saved = repository.saveAndFlush(lead);
         log.info("New {} lead id={} (platforms={})", saved.getLeadType(), saved.getId(), saved.getSocialAccounts().size());
+        notificationService.notifyPlatformNewLandingLead(
+                saved.getLeadType().name(),
+                saved.getFullName(),
+                saved.getEntityName(),
+                saved.getSpecialtyOrNiche(),
+                saved.getCity(),
+                saved.getWhatsappPhone()
+        );
         return new LeadCreatedResponse(saved.getId());
     }
 

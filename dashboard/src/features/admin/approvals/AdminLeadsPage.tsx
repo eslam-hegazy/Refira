@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useState } from 'react';
-import { Check, Copy, Eye, ExternalLink, MessageCircle, UserCheck, X } from 'lucide-react';
+import { Check, CheckCircle2, Clock, Copy, Eye, ExternalLink, MessageCircle, PhoneCall, UserCheck, X } from 'lucide-react';
 import { Pagination, paginateSlice } from '../../../components/ui/Pagination';
 import { SkeletonList } from '../../../components/ui/Skeleton';
 import { LoadingButton } from '../../../components/ui/Spinner';
@@ -14,6 +14,8 @@ export function AdminLeadsPage() {
   const [leads, setLeads] = useState<LandingLead[]>([]);
   const [loading, setLoading] = useState(true);
   const [filter, setFilter] = useState<string>('');
+  const [contactFilter, setContactFilter] = useState<'ALL' | 'UNCONTACTED' | 'CONTACTED'>('ALL');
+  const [togglingContactId, setTogglingContactId] = useState<number | null>(null);
   const [page, setPage] = useState(0);
   const [selectedLead, setSelectedLead] = useState<LandingLead | null>(null);
   const [detailsLead, setDetailsLead] = useState<LandingLead | null>(null);
@@ -71,7 +73,30 @@ export function AdminLeadsPage() {
     void runConvert();
   };
 
-  const paged = paginateSlice(leads, page, 10);
+  const toggleContacted = async (lead: LandingLead) => {
+    if (togglingContactId !== null) return;
+    setTogglingContactId(lead.id);
+    try {
+      const next = !lead.contacted;
+      await api.patch(`/api/v1/admin/leads/${lead.id}/contact`, { contacted: next });
+      setLeads((prev) =>
+        prev.map((l) =>
+          l.id === lead.id ? { ...l, contacted: next, contactedAt: next ? new Date().toISOString() : null } : l
+        )
+      );
+    } finally {
+      setTogglingContactId(null);
+    }
+  };
+
+  const filteredLeads = leads.filter((l) => {
+    if (contactFilter === 'CONTACTED') return Boolean(l.contacted);
+    if (contactFilter === 'UNCONTACTED') return !l.contacted;
+    return true;
+  });
+  const uncontactedCount = leads.filter((l) => !l.contacted).length;
+  const contactedCount = leads.filter((l) => l.contacted).length;
+  const paged = paginateSlice(filteredLeads, page, 10);
 
   return (
     <div className="space-y-6">
@@ -84,22 +109,47 @@ export function AdminLeadsPage() {
             {lang === 'ar' ? 'حوّل الدكاترة والبلوجرز المسجلين إلى حسابات مفعّلة بضغطة زر' : 'Convert registered doctors & bloggers into active accounts'}
           </p>
         </div>
-        <div className="flex gap-2">
-          {['', 'DOCTOR', 'BLOGGER'].map((f) => (
-            <button
-              key={f}
-              type="button"
-              onClick={() => {
-                setFilter(f);
-                setPage(0);
-              }}
-              className={`px-3.5 py-2 rounded-xl text-xs font-bold border transition-colors ${
-                filter === f ? 'bg-[#0F4C5C] text-white border-[#0F4C5C]' : 'bg-white text-slate-700 border-slate-200'
-              }`}
-            >
-              {f === '' ? (lang === 'ar' ? 'الكل' : 'All') : tRole(f, lang)}
-            </button>
-          ))}
+        <div className="flex flex-wrap gap-2">
+          <div className="flex gap-1.5 bg-white p-1 rounded-xl border border-slate-200">
+            {(
+              [
+                ['ALL', `الكل (${leads.length})`, `All (${leads.length})`],
+                ['UNCONTACTED', `لم يتم التواصل (${uncontactedCount})`, `Not Contacted (${uncontactedCount})`],
+                ['CONTACTED', `تم التواصل (${contactedCount})`, `Contacted (${contactedCount})`],
+              ] as const
+            ).map(([key, arLabel, enLabel]) => (
+              <button
+                key={key}
+                type="button"
+                onClick={() => {
+                  setContactFilter(key);
+                  setPage(0);
+                }}
+                className={`px-3 py-1.5 rounded-lg text-xs font-bold transition-colors ${
+                  contactFilter === key ? 'bg-[#0F4C5C] text-white' : 'text-slate-600 hover:bg-slate-100'
+                }`}
+              >
+                {lang === 'ar' ? arLabel : enLabel}
+              </button>
+            ))}
+          </div>
+          <div className="flex gap-1.5">
+            {['', 'DOCTOR', 'BLOGGER'].map((f) => (
+              <button
+                key={f}
+                type="button"
+                onClick={() => {
+                  setFilter(f);
+                  setPage(0);
+                }}
+                className={`px-3.5 py-2 rounded-xl text-xs font-bold border transition-colors ${
+                  filter === f ? 'bg-[#0F4C5C] text-white border-[#0F4C5C]' : 'bg-white text-slate-700 border-slate-200'
+                }`}
+              >
+                {f === '' ? (lang === 'ar' ? 'الكل' : 'All') : tRole(f, lang)}
+              </button>
+            ))}
+          </div>
         </div>
       </div>
 
@@ -153,6 +203,17 @@ export function AdminLeadsPage() {
                   <span className={`px-2.5 py-0.5 rounded-full text-xs font-extrabold ${lead.leadType === 'DOCTOR' ? 'bg-[#EAF4F6] text-[#0F4C5C]' : 'bg-[#FEF3C7] text-[#B45309]'}`}>
                     {tRole(lead.leadType, lang)}
                   </span>
+                  {lead.contacted ? (
+                    <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-[11px] font-extrabold bg-emerald-50 text-emerald-700 border border-emerald-200">
+                      <CheckCircle2 className="w-3.5 h-3.5" />
+                      {lang === 'ar' ? 'تم التواصل' : 'Contacted'}
+                    </span>
+                  ) : (
+                    <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-[11px] font-extrabold bg-amber-50 text-amber-800 border border-amber-200">
+                      <Clock className="w-3.5 h-3.5" />
+                      {lang === 'ar' ? 'لم يتم التواصل' : 'Not Contacted'}
+                    </span>
+                  )}
                   <h3 className="font-extrabold text-slate-900">{lead.fullName}</h3>
                   {lead.entityName && <span className="text-xs text-slate-500">({lead.entityName})</span>}
                 </div>
@@ -179,13 +240,50 @@ export function AdminLeadsPage() {
               </div>
 
               <div className="flex flex-wrap items-center gap-2">
+                <a
+                  href={`https://wa.me/2${lead.whatsappPhone.replace(/^\+?2/, '')}?text=${encodeURIComponent(
+                    `مرحباً ${lead.fullName}، معك فريق ريفيرا (Refira) بخصوص تسجيلك معنا.`
+                  )}`}
+                  target="_blank"
+                  rel="noreferrer"
+                  title={lang === 'ar' ? 'تواصل عبر واتساب' : 'WhatsApp'}
+                  className="inline-flex items-center gap-1.5 px-3 py-2.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-extrabold"
+                >
+                  <MessageCircle className="w-4 h-4" />
+                  <span>{lang === 'ar' ? 'واتساب' : 'WhatsApp'}</span>
+                </a>
+                <a
+                  href={`tel:${lead.whatsappPhone}`}
+                  title={lang === 'ar' ? 'اتصال هاتفي' : 'Call'}
+                  className="inline-flex items-center gap-1.5 px-3 py-2.5 rounded-xl bg-[#EAF4F6] hover:bg-[#0F4C5C] text-[#0F4C5C] hover:text-white text-xs font-extrabold transition-colors"
+                >
+                  <PhoneCall className="w-4 h-4" />
+                  <span>{lang === 'ar' ? 'اتصال' : 'Call'}</span>
+                </a>
+                <LoadingButton
+                  type="button"
+                  loading={togglingContactId === lead.id}
+                  onClick={() => void toggleContacted(lead)}
+                  className={`px-3 py-2.5 rounded-xl text-xs font-extrabold border ${
+                    lead.contacted
+                      ? 'bg-emerald-50 border-emerald-200 text-emerald-800 hover:bg-emerald-100'
+                      : 'bg-white border-slate-300 text-slate-700 hover:border-emerald-500 hover:text-emerald-700'
+                  }`}
+                >
+                  <CheckCircle2 className="w-4 h-4" />
+                  <span>
+                    {lead.contacted
+                      ? lang === 'ar' ? 'تم التواصل ✓' : 'Contacted ✓'
+                      : lang === 'ar' ? 'تحديد كـ تم التواصل' : 'Mark Contacted'}
+                  </span>
+                </LoadingButton>
                 <button
                   type="button"
                   onClick={() => setDetailsLead(lead)}
-                  className="inline-flex items-center gap-1.5 px-4 py-2.5 rounded-xl bg-white border border-slate-300 hover:border-[#0F4C5C] text-[#0F4C5C] text-xs font-extrabold"
+                  className="inline-flex items-center gap-1.5 px-3.5 py-2.5 rounded-xl bg-white border border-slate-300 hover:border-[#0F4C5C] text-[#0F4C5C] text-xs font-extrabold"
                 >
                   <Eye className="w-4 h-4" />
-                  {lang === 'ar' ? 'عرض التفاصيل' : 'View Details'}
+                  {lang === 'ar' ? 'التفاصيل' : 'Details'}
                 </button>
                 {lead.converted ? (
                   <span className="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl bg-emerald-50 text-emerald-700 text-xs font-bold">

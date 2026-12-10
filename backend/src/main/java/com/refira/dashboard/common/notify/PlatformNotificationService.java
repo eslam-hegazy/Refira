@@ -1,5 +1,7 @@
 package com.refira.dashboard.common.notify;
 
+import com.refira.dashboard.config.AppProperties;
+import com.refira.dashboard.config.settings.PlatformSettingService;
 import com.refira.superadmin.socialagent.config.SocialAgentProperties;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -23,11 +25,42 @@ public class PlatformNotificationService {
     private static final Logger log = LoggerFactory.getLogger(PlatformNotificationService.class);
 
     private final SocialAgentProperties socialProps;
+    private final PlatformSettingService settingService;
+    private final AppProperties appProps;
     private final RestClient restClient;
 
-    public PlatformNotificationService(SocialAgentProperties socialProps) {
+    public PlatformNotificationService(SocialAgentProperties socialProps,
+                                       PlatformSettingService settingService,
+                                       AppProperties appProps) {
         this.socialProps = socialProps;
+        this.settingService = settingService;
+        this.appProps = appProps;
         this.restClient = RestClient.create();
+    }
+
+    /** Sends an instant WhatsApp alert to the platform support number (+201557888572) when a Doctor/Blogger submits the Landing form. */
+    public void notifyPlatformNewLandingLead(String leadType,
+                                             String fullName,
+                                             String entityName,
+                                             String specialtyOrNiche,
+                                             String city,
+                                             String whatsappPhone) {
+        String platformWa = settingService.getString(PlatformSettingService.SUPPORT_WHATSAPP_PHONE, "+201557888572");
+        String roleAr = "DOCTOR".equalsIgnoreCase(leadType) ? "دكتور / عيادة" : "بلوجر / صانع محتوى";
+        String dashBase = isNotBlank(appProps.dashboardBaseUrl())
+                ? appProps.dashboardBaseUrl().replaceAll("/+$", "")
+                : "https://refira-dashboard.vercel.app";
+        StringBuilder sb = new StringBuilder();
+        sb.append("🆕 تسجيل جديد من صفحة الهبوط (").append(roleAr).append(")\n\n");
+        sb.append("👤 الاسم: ").append(fullName).append("\n");
+        if (isNotBlank(entityName)) sb.append("🏥 العيادة / البراند: ").append(entityName).append("\n");
+        if (isNotBlank(specialtyOrNiche)) sb.append("📌 التخصص / المجال: ").append(specialtyOrNiche).append("\n");
+        if (isNotBlank(city)) sb.append("📍 المدينة: ").append(city).append("\n");
+        sb.append("📱 واتساب: ").append(whatsappPhone).append("\n\n");
+        sb.append("🔗 لمتابعة الطلب والتواصل من لوحة التحكم:\n").append(dashBase).append("/admin/leads");
+
+        String message = sb.toString();
+        CompletableFuture.runAsync(() -> sendWhatsAppCloud(platformWa, message, "landing-lead:" + whatsappPhone));
     }
 
     public void sendPatientBookingConfirmation(String patientPhone,

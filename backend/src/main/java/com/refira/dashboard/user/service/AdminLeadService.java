@@ -46,7 +46,15 @@ public class AdminLeadService {
             Boolean termsAccepted,
             Long convertedUserId,
             String convertedEmail,
-            String convertedStatus
+            String convertedStatus,
+            boolean contacted,
+            Instant contactedAt,
+            String adminNotes
+    ) {}
+
+    public record UpdateContactStatusRequest(
+            boolean contacted,
+            @Size(max = 500) String adminNotes
     ) {}
 
     public record ConvertLeadRequest(
@@ -89,7 +97,7 @@ public class AdminLeadService {
     public List<LandingLeadView> listLeads(String leadType) {
         String sql = """
                 SELECT id, lead_type, full_name, entity_name, specialty_or_niche, city, whatsapp_phone, created_at,
-                       platform, social_url, followers_count, terms_accepted
+                       platform, social_url, followers_count, terms_accepted, contacted, contacted_at, admin_notes
                 FROM landing_leads
                 """ + (leadType != null && !leadType.isBlank() ? " WHERE lead_type = ? " : "") + """
                 ORDER BY created_at DESC
@@ -141,7 +149,10 @@ public class AdminLeadService {
                     termsAccepted,
                     conv != null ? ((Number) conv.get("id")).longValue() : null,
                     conv != null ? (String) conv.get("email") : null,
-                    conv != null ? (String) conv.get("status") : null
+                    conv != null ? (String) conv.get("status") : null,
+                    toBool(r.get("contacted")),
+                    r.get("contacted_at") != null ? ((Timestamp) r.get("contacted_at")).toInstant() : null,
+                    (String) r.get("admin_notes")
             ));
         }
         return result;
@@ -206,6 +217,27 @@ public class AdminLeadService {
         }
 
         return new ConvertLeadResponse(user.getId(), clinicId, user.getEmail(), tempPassword, role);
+    }
+
+    @Transactional
+    public void updateContactStatus(Long leadId, UpdateContactStatusRequest req) {
+        int updated = jdbc.update(
+                "UPDATE landing_leads SET contacted = ?, contacted_at = ?, admin_notes = COALESCE(?, admin_notes) WHERE id = ?",
+                req.contacted(),
+                req.contacted() ? Timestamp.from(Instant.now()) : null,
+                req.adminNotes(),
+                leadId
+        );
+        if (updated == 0) {
+            throw new BusinessException(HttpStatus.NOT_FOUND, "Landing lead not found");
+        }
+    }
+
+    private boolean toBool(Object v) {
+        if (v == null) return false;
+        if (v instanceof Boolean b) return b;
+        if (v instanceof Number n) return n.intValue() != 0;
+        return Boolean.parseBoolean(v.toString());
     }
 
     private Map<Long, Map<String, Object>> fetchConvertedUsers(List<Long> leadIds) {
