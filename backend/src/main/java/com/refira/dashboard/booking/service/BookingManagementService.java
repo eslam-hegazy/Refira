@@ -248,12 +248,18 @@ public class BookingManagementService {
         if (partnerReferrerId != null && booking.getPriceSnapshot() != null) {
             BigDecimal partnerPct = settingService.getDecimal(PlatformSettingService.PARTNER_REFERRAL_PERCENT, new BigDecimal("1.50"));
             if (partnerPct.compareTo(BigDecimal.ZERO) > 0) {
-                BigDecimal partnerAmt = booking.getPriceSnapshot()
+                BigDecimal rawPartnerAmt = booking.getPriceSnapshot()
                         .multiply(partnerPct)
                         .divide(new BigDecimal("100"), 2, RoundingMode.HALF_UP);
-                booking.setPartnerReferrerUserId(partnerReferrerId);
-                booking.setPartnerReferralPercentSnapshot(partnerPct);
-                booking.setPartnerReferralAmount(partnerAmt);
+                // Funded from Refira's platform fee (never adds extra cost on clinic or deducts from blogger)
+                BigDecimal currentPlatformFee = booking.getPlatformFeeAmount() != null ? booking.getPlatformFeeAmount() : BigDecimal.ZERO;
+                BigDecimal partnerAmt = rawPartnerAmt.min(currentPlatformFee);
+                if (partnerAmt.compareTo(BigDecimal.ZERO) > 0) {
+                    booking.setPlatformFeeAmount(currentPlatformFee.subtract(partnerAmt));
+                    booking.setPartnerReferrerUserId(partnerReferrerId);
+                    booking.setPartnerReferralPercentSnapshot(partnerPct);
+                    booking.setPartnerReferralAmount(partnerAmt);
+                }
             }
         }
 

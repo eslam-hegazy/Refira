@@ -162,10 +162,16 @@ const SETTING_META: Record<string, { titleAr: string; descAr: string; titleEn: s
     descEn: 'Number of verified strikes before automatic clinic suspension',
   },
   min_payout_amount: {
-    titleAr: 'الحد الأدنى لطلب سحب البلوجر (ج.م)',
-    descAr: 'أقل مبلغ بالجنيه المصري يمكن للبلوجر طلب سحبه من محفظته',
-    titleEn: 'Minimum Blogger Payout (EGP)',
-    descEn: 'Minimum EGP amount a blogger can request for withdrawal',
+    titleAr: 'الحد الأدنى لطلب السحب (ج.م)',
+    descAr: 'أقل مبلغ بالجنيه المصري يمكن سحبه (0 = بدون حد أدنى، سحب أي مبلغ في أي وقت)',
+    titleEn: 'Minimum Payout Amount (EGP)',
+    descEn: 'Minimum EGP amount required for withdrawal (0 = no minimum, withdraw anytime)',
+  },
+  payout_cooldown_days: {
+    titleAr: 'مدة الانتظار بين طلبات السحب (بالأيام)',
+    descAr: 'عدد الأيام المسموح بعدها بطلب سحب جديد لكل مستخدم (0 = سحب في أي وقت بدون انتظار)',
+    titleEn: 'Withdrawal Cooldown Period (Days)',
+    descEn: 'Minimum days between withdrawal requests per user (0 = withdraw anytime)',
   },
   default_clinic_credit_limit: {
     titleAr: 'الحد الائتماني الافتراضي للعيادات (ج.م)',

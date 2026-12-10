@@ -36,8 +36,12 @@ public class DoctorServiceController {
     @GetMapping("/commission-floor")
     @PreAuthorize("hasAuthority('SERVICE_MANAGE')")
     public ApiResponse<Map<String, BigDecimal>> commissionFloor() {
-        BigDecimal min = settingService.getDecimal(PlatformSettingService.MIN_BLOGGER_COMMISSION, new BigDecimal("10.00"));
-        return ApiResponse.ok(Map.of("minBloggerCommissionPercent", min));
+        BigDecimal min = settingService.getDecimal(PlatformSettingService.MIN_BLOGGER_COMMISSION, new BigDecimal("12.00"));
+        BigDecimal platformFee = settingService.getDecimal(PlatformSettingService.PLATFORM_FEE, new BigDecimal("4.00"));
+        return ApiResponse.ok(Map.of(
+                "minBloggerCommissionPercent", min,
+                "platformFeePercent", platformFee
+        ));
     }
 
     @GetMapping

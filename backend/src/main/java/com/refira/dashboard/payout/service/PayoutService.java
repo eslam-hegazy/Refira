@@ -106,9 +106,30 @@ public class PayoutService {
             throw new BusinessException(HttpStatus.BAD_REQUEST, "paymentMethod must be INSTAPAY or E_WALLET");
         }
 
-        BigDecimal minPayout = settingService.getDecimal(PlatformSettingService.MIN_PAYOUT_AMOUNT, new BigDecimal("100.00"));
-        if (req.amount().compareTo(minPayout) < 0) {
+        BigDecimal minPayout = settingService.getDecimal(PlatformSettingService.MIN_PAYOUT_AMOUNT, BigDecimal.ZERO);
+        if (req.amount().compareTo(BigDecimal.ZERO) <= 0) {
+            throw new BusinessException(HttpStatus.BAD_REQUEST, "Withdrawal amount must be greater than zero");
+        }
+        if (minPayout.compareTo(BigDecimal.ZERO) > 0 && req.amount().compareTo(minPayout) < 0) {
             throw new BusinessException(HttpStatus.BAD_REQUEST, messages.get("wallet.below.min.payout", minPayout.stripTrailingZeros().toPlainString()));
+        }
+
+        // Enforce Admin-configurable withdrawal cooldown period (0 = withdraw anytime)
+        int cooldownDays = settingService.getInt(PlatformSettingService.PAYOUT_COOLDOWN_DAYS, 0);
+        if (cooldownDays > 0) {
+            List<PayoutRequest> recent = payoutRepository.findByBloggerUserIdOrderByCreatedAtDesc(blogger.userId());
+            for (PayoutRequest prev : recent) {
+                if (!"REJECTED".equalsIgnoreCase(prev.getStatus()) && prev.getCreatedAt() != null) {
+                    Instant nextAllowed = prev.getCreatedAt().plus(java.time.Duration.ofDays(cooldownDays));
+                    if (Instant.now().isBefore(nextAllowed)) {
+                        long hoursLeft = Math.max(1, java.time.Duration.between(Instant.now(), nextAllowed).toHours());
+                        long daysLeft = (hoursLeft + 23) / 24;
+                        throw new BusinessException(HttpStatus.BAD_REQUEST,
+                                "You can request a withdrawal once every " + cooldownDays + " day(s). Next withdrawal available in ~" + daysLeft + " day(s).");
+                    }
+                    break;
+                }
+            }
         }
 
         // Pessimistic lock prevents double withdrawal race conditions

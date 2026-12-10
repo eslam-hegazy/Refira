@@ -19,6 +19,7 @@ public class PlatformSettingService {
     public static final String PLATFORM_FEE = "platform_fee_percent";
     public static final String MAX_STRIKES = "max_strikes_before_suspend";
     public static final String MIN_PAYOUT_AMOUNT = "min_payout_amount";
+    public static final String PAYOUT_COOLDOWN_DAYS = "payout_cooldown_days";
     public static final String DEFAULT_CREDIT_LIMIT = "default_clinic_credit_limit";
     public static final String NO_SHOW_THRESHOLD = "no_show_alert_threshold_percent";
     public static final String INSTAPAY_ACCOUNT = "refira_instapay_account";

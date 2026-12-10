@@ -6,6 +6,7 @@ import { Skeleton, SkeletonForm, SkeletonGroup, SkeletonList, SkeletonStatGrid }
 import { LoadingButton } from '../../components/ui/Spinner';
 import { Pagination, paginateSlice } from '../../components/ui/Pagination';
 import { SupportBanner } from '../../components/common/SupportBanner';
+import { SocialShareBar } from '../../components/common/SocialShareBar';
 import { useAuth } from '../../app/providers/AuthContext';
 import { useLanguage } from '../../app/providers/LanguageContext';
 import { tCurrency, tPaymentMethod, tRole } from '../../lib/i18n/labels';
@@ -192,6 +193,18 @@ export function PartnerReferralsPage() {
             <Share2 className="w-4 h-4" />
             <span>{lang === 'ar' ? 'مشاركة على واتساب' : 'Share on WhatsApp'}</span>
           </a>
+        </div>
+
+        <div className="bg-white rounded-2xl p-3.5 text-slate-900">
+          <SocialShareBar
+            compact
+            url={data.inviteUrl}
+            shareText={
+              lang === 'ar'
+                ? 'انضم معايا لمنصة ريفيرا (Refira) للعيادات وصنّاع المحتوى عبر رابط الدعوة الخاص بي:'
+                : 'Join me on Refira (clinics & creators platform) using my invite link:'
+            }
+          />
         </div>
       </div>
 

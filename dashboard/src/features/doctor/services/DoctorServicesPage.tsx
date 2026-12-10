@@ -26,13 +26,14 @@ export function DoctorServicesPage() {
   const [loading, setLoading] = useState(true);
   const [submitting, setSubmitting] = useState(false);
   const [togglingId, setTogglingId] = useState<number | null>(null);
-  const [minCommission, setMinCommission] = useState<number>(10);
+  const [minCommission, setMinCommission] = useState<number>(12);
+  const [platformFeePercent, setPlatformFeePercent] = useState<number>(4);
   const [editingId, setEditingId] = useState<number | null>(null);
   const [title, setTitle] = useState('');
   const [specialty, setSpecialty] = useState('DERMATOLOGY');
   const [originalPrice, setOriginalPrice] = useState('');
   const [offerPrice, setOfferPrice] = useState('');
-  const [bloggerCommissionPercent, setBloggerCommissionPercent] = useState('10');
+  const [bloggerCommissionPercent, setBloggerCommissionPercent] = useState('12');
   const [maxDailyBookings, setMaxDailyBookings] = useState('15');
   const [waitingTimeMinutes, setWaitingTimeMinutes] = useState('15');
   const [slots, setSlots] = useState<ParsedSlot[]>([{ day: 'SAT', from: '14:00', to: '20:00', slotMinutes: 30 }]);
@@ -49,10 +50,13 @@ export function DoctorServicesPage() {
       .catch(() => {})
       .finally(() => setLoading(false));
     api
-      .get<ApiResponse<{ minBloggerCommissionPercent: number }>>('/api/v1/doctor/services/commission-floor')
+      .get<ApiResponse<{ minBloggerCommissionPercent: number; platformFeePercent?: number }>>('/api/v1/doctor/services/commission-floor')
       .then((r) => {
-        const floor = Number(r.data.data.minBloggerCommissionPercent ?? 10);
+        const floor = Number(r.data.data.minBloggerCommissionPercent ?? 12);
+        const pFee = Number(r.data.data.platformFeePercent ?? 4);
         setMinCommission(floor);
+        setPlatformFeePercent(pFee);
+        setBloggerCommissionPercent((prev) => (Number(prev) < floor ? String(floor) : prev));
       })
       .catch(() => {});
   };
@@ -215,6 +219,38 @@ export function DoctorServicesPage() {
               {lang === 'ar' ? 'مدة الانتظار المتوقعة في العيادة (بالدقائق)' : 'Expected Waiting Time (Minutes)'}
             </label>
             <input type="number" min="0" max="240" value={waitingTimeMinutes} onChange={(e) => setWaitingTimeMinutes(e.target.value)} placeholder="15" className="w-full sm:w-56 px-3.5 py-2 rounded-xl border border-slate-300" />
+          </div>
+
+          {/* Transparent Live Commission Breakdown & Blogger Motivation Tip */}
+          <div className="sm:col-span-2 lg:col-span-3 p-4 rounded-2xl bg-[#EAF4F6]/60 border border-[#0F4C5C]/20 space-y-2">
+            <p className="text-xs font-extrabold text-[#0F4C5C]">
+              {lang === 'ar'
+                ? `تفصيل العمولة الشفاف: عمولة المنصة ثابتة ${platformFeePercent}% + عمولة البلوجر (الحد الأدنى ${minCommission}%)`
+                : `Transparent Commission Breakdown: Platform fee ${platformFeePercent}% + Blogger commission (min ${minCommission}%)`}
+            </p>
+            <p className="text-[11px] font-bold text-amber-900 bg-amber-50 border border-amber-200 rounded-xl px-3 py-2">
+              {lang === 'ar'
+                ? `💡 نصيحة لزيادة حجوزاتك: أقل عمولة للبلوجر هي ${minCommission}%، وكل ما تزوّد النسبة أكتر هيكون فيه دافع قوي لعدد أكبر من البلوجرز إنهم يعملوا محتوى ويشيّروا عرضك ويجيبولك مرضى أكتر!`
+                : `💡 Growth Tip: Minimum blogger commission is ${minCommission}%. Offering a higher % motivates more creators to promote and share your offer!`}
+            </p>
+            {Number(offerPrice) > 0 && Number(bloggerCommissionPercent) > 0 && (
+              <div className="grid grid-cols-3 gap-2 pt-1 text-center text-xs">
+                <div className="p-2 rounded-xl bg-white border border-slate-200">
+                  <p className="text-[10px] text-slate-500 font-bold">{lang === 'ar' ? `عمولة المنصة (${platformFeePercent}%)` : `Platform (${platformFeePercent}%)`}</p>
+                  <p className="font-black text-[#0F4C5C]">{((Number(offerPrice) * platformFeePercent) / 100).toFixed(0)} {cur}</p>
+                </div>
+                <div className="p-2 rounded-xl bg-white border border-slate-200">
+                  <p className="text-[10px] text-slate-500 font-bold">{lang === 'ar' ? `عمولة البلوجر (${bloggerCommissionPercent}%)` : `Blogger (${bloggerCommissionPercent}%)`}</p>
+                  <p className="font-black text-amber-700">{((Number(offerPrice) * Number(bloggerCommissionPercent)) / 100).toFixed(0)} {cur}</p>
+                </div>
+                <div className="p-2 rounded-xl bg-emerald-50 border border-emerald-200">
+                  <p className="text-[10px] text-emerald-700 font-bold">{lang === 'ar' ? 'صافي العيادة' : 'Clinic Net'}</p>
+                  <p className="font-black text-emerald-800">
+                    {(Number(offerPrice) - (Number(offerPrice) * (platformFeePercent + Number(bloggerCommissionPercent))) / 100).toFixed(0)} {cur}
+                  </p>
+                </div>
+              </div>
+            )}
           </div>
         </div>
 

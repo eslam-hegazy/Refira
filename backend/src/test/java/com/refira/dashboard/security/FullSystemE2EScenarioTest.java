@@ -194,7 +194,7 @@ class FullSystemE2EScenarioTest {
                   "title": "كشف جلدية",
                   "specialty": "DERMATOLOGY",
                   "offerPrice": 1000,
-                  "bloggerCommissionPercent": 10,
+                  "bloggerCommissionPercent": 12,
                   "maxDailyBookings": 10
                 }
                 """, 201);

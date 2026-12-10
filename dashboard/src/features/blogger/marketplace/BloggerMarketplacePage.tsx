@@ -17,6 +17,7 @@ import { useLanguage } from '../../../app/providers/LanguageContext';
 import { SkeletonTileGrid } from '../../../components/ui/Skeleton';
 import { LoadingButton, Spinner } from '../../../components/ui/Spinner';
 import { Pagination } from '../../../components/ui/Pagination';
+import { SocialShareBar } from '../../../components/common/SocialShareBar';
 import { parseDoctors, parseSlots, tCurrency, tDay, tSpecialty } from '../../../lib/i18n/labels';
 import { api, extractErrorMessage } from '../../../services/api/client';
 import type {
@@ -65,7 +66,6 @@ export function BloggerMarketplacePage() {
       const res = await api.post<ApiResponse<AffiliateLinkSummary>>('/api/v1/blogger/links', { serviceId });
       setGenerated(res.data.data);
       setClinicProfile(null);
-      window.scrollTo({ top: 0, behavior: 'smooth' });
     } catch (err) {
       setError(extractErrorMessage(err));
     } finally {
@@ -103,28 +103,65 @@ export function BloggerMarketplacePage() {
       {error && <div className="p-3 rounded-xl bg-rose-50 text-rose-700 text-xs font-bold">{error}</div>}
 
       {generated && (
-        <div className="p-5 rounded-2xl bg-[#EAF4F6] border border-[#0F4C5C]/20 flex flex-wrap items-center justify-between gap-4">
-          <div>
-            <p className="text-xs font-bold text-[#0F4C5C]">
-              {lang === 'ar' ? `لينك الحجز المباشر لـ "${generated.serviceTitle}" جاهز:` : `Direct booking link for "${generated.serviceTitle}":`}
-            </p>
-            <p className="font-mono text-sm font-extrabold text-slate-900 mt-1 break-all" dir="ltr">{generated.shareUrl}</p>
-            <p className="text-xs text-slate-600 mt-0.5">
-              {lang === 'ar' ? 'كود الخصم:' : 'Promo Code:'} <strong className="font-mono">{generated.promoCode}</strong>
-            </p>
-          </div>
-          <button
-            type="button"
-            onClick={() => {
-              navigator.clipboard.writeText(generated.shareUrl);
-              setCopied(true);
-              setTimeout(() => setCopied(false), 1500);
-            }}
-            className="inline-flex items-center gap-1.5 px-4 py-2.5 rounded-xl bg-[#0F4C5C] text-white text-xs font-bold"
+        <div
+          className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-900/60"
+          onClick={() => setGenerated(null)}
+        >
+          <div
+            className="bg-white rounded-3xl max-w-lg w-full p-6 shadow-2xl space-y-4 rf-fade-in"
+            onClick={(e) => e.stopPropagation()}
           >
-            {copied ? <Check className="w-4 h-4" /> : <Copy className="w-4 h-4" />}
-            <span>{copied ? (lang === 'ar' ? 'تم النسخ' : 'Copied') : (lang === 'ar' ? 'نسخ اللينك' : 'Copy Link')}</span>
-          </button>
+            <div className="flex items-start justify-between gap-3">
+              <div>
+                <h3 className="text-base font-black text-[#0F4C5C] flex items-center gap-2">
+                  <Link2 className="w-5 h-5 text-[#F59E0B]" />
+                  <span>{lang === 'ar' ? 'رابط التسويق الخاص بك للعرض' : 'Your Permanent Offer Referral Link'}</span>
+                </h3>
+                <p className="text-xs text-slate-500 mt-0.5">{generated.serviceTitle}</p>
+              </div>
+              <button type="button" onClick={() => setGenerated(null)} className="text-slate-400 hover:text-slate-700">
+                <X className="w-5 h-5" />
+              </button>
+            </div>
+
+            <div className="p-3.5 rounded-2xl bg-[#EAF4F6] border border-[#0F4C5C]/20 space-y-2">
+              <p className="text-[11px] font-bold text-[#0F4C5C]">
+                {lang === 'ar'
+                  ? 'هذا اللينك ثابت خاص بك لهذه الخدمة (لا يتكرر مع كل ضغطة):'
+                  : 'This is your single permanent link for this service:'}
+              </p>
+              <div className="flex items-center gap-2">
+                <p className="flex-1 font-mono text-xs font-extrabold text-slate-900 bg-white px-3 py-2 rounded-xl border border-slate-200 break-all" dir="ltr">
+                  {generated.shareUrl}
+                </p>
+                <button
+                  type="button"
+                  onClick={() => {
+                    navigator.clipboard.writeText(generated.shareUrl);
+                    setCopied(true);
+                    setTimeout(() => setCopied(false), 1500);
+                  }}
+                  className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-[#0F4C5C] hover:bg-[#0A3743] text-white text-xs font-extrabold shrink-0"
+                >
+                  {copied ? <Check className="w-4 h-4" /> : <Copy className="w-4 h-4" />}
+                  <span>{copied ? (lang === 'ar' ? 'تم النسخ' : 'Copied') : (lang === 'ar' ? 'نسخ' : 'Copy')}</span>
+                </button>
+              </div>
+              <p className="text-xs text-slate-700">
+                {lang === 'ar' ? 'كود الخصم:' : 'Promo Code:'}{' '}
+                <strong className="font-mono bg-white px-2 py-0.5 rounded border border-slate-200">{generated.promoCode}</strong>
+              </p>
+            </div>
+
+            <SocialShareBar
+              url={generated.shareUrl}
+              shareText={
+                lang === 'ar'
+                  ? `عرض مميز: ${generated.serviceTitle} — احجز الآن بأفضل سعر عبر ريفيرا (كود: ${generated.promoCode}):`
+                  : `Special offer: ${generated.serviceTitle} — Book now on Refira (Code: ${generated.promoCode}):`
+              }
+            />
+          </div>
         </div>
       )}
 
