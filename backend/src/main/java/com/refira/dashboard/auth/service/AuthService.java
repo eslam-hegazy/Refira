@@ -167,6 +167,7 @@ public class AuthService {
             clinic.setPhone(req.whatsappPhone().trim());
             clinic.setLicenseNumber(req.licenseNumber());
             clinic.setVerificationDocUrl(!isBlank(req.verificationDocUrl()) ? req.verificationDocUrl().trim() : null);
+            clinic.setOwnerIdCardUrl(!isBlank(req.ownerIdCardUrl()) ? req.ownerIdCardUrl().trim() : null);
             clinic.setMultiDoctor(Boolean.TRUE.equals(req.isMultiDoctor()));
             clinic.setClinicDoctorsJson(!isBlank(req.clinicDoctorsJson()) ? req.clinicDoctorsJson().trim() : null);
             clinic.setCreditLimit(settingService.getDecimal(PlatformSettingService.DEFAULT_CREDIT_LIMIT, new BigDecimal("5000.00")));

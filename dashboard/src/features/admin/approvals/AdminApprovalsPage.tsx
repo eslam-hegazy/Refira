@@ -304,8 +304,8 @@ export function AdminApprovalsPage() {
                     </div>
                   )}
 
-                  {/* Doctor Verification Doc & Multi-Doctor Roster */}
-                  {u.role === 'DOCTOR' && (u.verificationDocUrl || u.isMultiDoctor) && (
+                  {/* Doctor Verification Doc, Owner National ID & Multi-Doctor Roster */}
+                  {u.role === 'DOCTOR' && (u.verificationDocUrl || u.ownerIdCardUrl || u.isMultiDoctor) && (
                     <div className="p-3 rounded-xl bg-slate-50 border border-slate-100 space-y-2 text-xs">
                       {u.verificationDocUrl && (
                         <div className="space-y-1.5">
@@ -329,6 +329,21 @@ export function AdminApprovalsPage() {
                               <AuthImage src={u.verificationDocUrl} alt="Clinic verification document" className="w-full max-h-52 object-contain rounded-xl border border-slate-200 bg-white" />
                             </div>
                           )}
+                        </div>
+                      )}
+                      {u.ownerIdCardUrl && (
+                        <div className="space-y-1.5 pt-1">
+                          <p className="font-extrabold text-amber-800 inline-flex items-center gap-1">
+                            <FileCheck2 className="w-4 h-4" />
+                            <span>{lang === 'ar' ? 'البطاقة الشخصية لصاحب العيادة:' : 'Clinic Owner National ID Card:'}</span>
+                          </p>
+                          <div className="max-w-xs">
+                            <AuthImage
+                              src={u.ownerIdCardUrl}
+                              alt="Clinic owner national ID"
+                              className="w-full max-h-52 object-contain rounded-xl border border-amber-200 bg-white"
+                            />
+                          </div>
                         </div>
                       )}
                       {u.isMultiDoctor && (

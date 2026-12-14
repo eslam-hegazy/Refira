@@ -46,6 +46,9 @@ public class Clinic {
     @Column(name = "verification_doc_url", length = 500)
     private String verificationDocUrl;
 
+    @Column(name = "owner_id_card_url", length = 500)
+    private String ownerIdCardUrl;
+
     @Column(name = "is_multi_doctor", nullable = false)
     private boolean multiDoctor = false;
 
@@ -127,6 +130,8 @@ public class Clinic {
     public void setLicenseNumber(String licenseNumber) { this.licenseNumber = licenseNumber; }
     public String getVerificationDocUrl() { return verificationDocUrl; }
     public void setVerificationDocUrl(String verificationDocUrl) { this.verificationDocUrl = verificationDocUrl; }
+    public String getOwnerIdCardUrl() { return ownerIdCardUrl; }
+    public void setOwnerIdCardUrl(String ownerIdCardUrl) { this.ownerIdCardUrl = ownerIdCardUrl; }
     public boolean isMultiDoctor() { return multiDoctor; }
     public void setMultiDoctor(boolean multiDoctor) { this.multiDoctor = multiDoctor; }
     public String getClinicDoctorsJson() { return clinicDoctorsJson; }

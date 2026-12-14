@@ -276,6 +276,7 @@ export interface ParsedSlot {
 export interface ParsedDoctor {
   name: string;
   title: string;
+  idCardUrl?: string;
 }
 
 export function parseSlots(raw?: string): ParsedSlot[] {

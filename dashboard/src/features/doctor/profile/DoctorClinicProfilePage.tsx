@@ -38,7 +38,8 @@ export function DoctorClinicProfilePage() {
   const [extraPhones, setExtraPhones] = useState<string[]>([]);
   const [acceptingBookings, setAcceptingBookings] = useState(true);
   const [isMultiDoctor, setIsMultiDoctor] = useState(false);
-  const [clinicDoctors, setClinicDoctors] = useState<{ name: string; title: string }[]>([]);
+  const [clinicDoctors, setClinicDoctors] = useState<{ name: string; title: string; idCardUrl?: string }[]>([]);
+  const [uploadingDoctorIdIdx, setUploadingDoctorIdIdx] = useState<number | null>(null);
   const [socialLinks, setSocialLinks] = useState<SocialLinkItem[]>([{ platform: 'INSTAGRAM', url: '' }]);
   const [posts, setPosts] = useState<ClinicPostItem[]>([]);
   const [postTitle, setPostTitle] = useState('');
@@ -77,7 +78,11 @@ export function DoctorClinicProfilePage() {
         setAcceptingBookings(c.acceptingBookings);
         const parsedDocs = parseDoctors(c.clinicDoctorsJson);
         setIsMultiDoctor(Boolean(c.multiDoctor) || parsedDocs.length > 0);
-        setClinicDoctors(parsedDocs.length > 0 ? parsedDocs.map((d) => ({ name: d.name, title: d.title ?? '' })) : [{ name: '', title: '' }]);
+        setClinicDoctors(
+          parsedDocs.length > 0
+            ? parsedDocs.map((d) => ({ name: d.name, title: d.title ?? '', idCardUrl: d.idCardUrl ?? '' }))
+            : [{ name: '', title: '', idCardUrl: '' }]
+        );
         const parsedSocials = parseSocialLinks(c.socialLinksJson);
         setSocialLinks(parsedSocials.length > 0 ? parsedSocials : [{ platform: 'INSTAGRAM', url: '' }]);
       })
@@ -124,10 +129,27 @@ export function DoctorClinicProfilePage() {
     setExtraPhones((prev) => prev.map((p, i) => (i === idx ? val : p)));
   const removePhoneRow = (idx: number) => setExtraPhones((prev) => prev.filter((_, i) => i !== idx));
 
-  const addDoctorRow = () => setClinicDoctors((prev) => [...prev, { name: '', title: '' }]);
-  const updateDoctorRow = (idx: number, patch: { name?: string; title?: string }) =>
+  const addDoctorRow = () => setClinicDoctors((prev) => [...prev, { name: '', title: '', idCardUrl: '' }]);
+  const updateDoctorRow = (idx: number, patch: { name?: string; title?: string; idCardUrl?: string }) =>
     setClinicDoctors((prev) => prev.map((d, i) => (i === idx ? { ...d, ...patch } : d)));
   const removeDoctorRow = (idx: number) => setClinicDoctors((prev) => prev.filter((_, i) => i !== idx));
+
+  const uploadDoctorIdCard = async (idx: number, file: File | undefined) => {
+    if (!file) return;
+    setUploadingDoctorIdIdx(idx);
+    setMsg(null);
+    try {
+      const prepared = await compressImageForUpload(file);
+      const form = new FormData();
+      form.append('file', prepared);
+      const res = await api.post<ApiResponse<{ url: string }>>('/api/v1/uploads/verification-docs', form);
+      updateDoctorRow(idx, { idCardUrl: res.data.data.url });
+    } catch (err) {
+      setMsg({ type: 'err', text: extractErrorMessage(err) });
+    } finally {
+      setUploadingDoctorIdIdx(null);
+    }
+  };
 
   const addSocialRow = () => setSocialLinks((prev) => [...prev, { platform: 'FACEBOOK', url: '' }]);
   const updateSocialRow = (idx: number, patch: Partial<SocialLinkItem>) =>
@@ -202,8 +224,19 @@ export function DoctorClinicProfilePage() {
     try {
       const cleanedExtra = extraPhones.map((p) => p.trim()).filter(Boolean).join(',');
       const cleanedDoctors = clinicDoctors
-        .map((d) => ({ name: d.name.trim(), title: d.title.trim() }))
+        .map((d) => ({ name: d.name.trim(), title: d.title.trim(), idCardUrl: (d.idCardUrl ?? '').trim() }))
         .filter((d) => d.name.length > 0);
+      if (isMultiDoctor && cleanedDoctors.some((d) => !d.idCardUrl)) {
+        setSaving(false);
+        setMsg({
+          type: 'err',
+          text:
+            lang === 'ar'
+              ? 'يجب رفع صورة البطاقة الشخصية لكل دكتور يتم إضافته في العيادة قبل الحفظ'
+              : 'National ID card photo is required for every additional doctor before saving',
+        });
+        return;
+      }
       const cleanedSocials = socialLinks
         .map((s) => ({ platform: s.platform, url: s.url.trim() }))
         .filter((s) => s.url.length > 0);
@@ -475,33 +508,52 @@ export function DoctorClinicProfilePage() {
                 <div className="space-y-2 pt-1">
                   <p className="text-[11px] text-slate-600">
                     {lang === 'ar'
-                      ? 'أضف أسماء وتخصصات الأطباء العاملين في العيادة لتظهر للمرضى وفي عروضك:'
-                      : 'Add the doctors working at your clinic so patients can see them on your profile and offers:'}
+                      ? 'أضف أسماء وتخصصات الأطباء العاملين في العيادة (بشرط رفع صورة البطاقة الشخصية لكل دكتور مضاف):'
+                      : 'Add doctors working at your clinic (National ID card photo is required for each added doctor):'}
                   </p>
                   {clinicDoctors.map((doc, idx) => (
-                    <div key={idx} className="flex flex-col sm:flex-row gap-2">
-                      <input
-                        value={doc.name}
-                        onChange={(e) => updateDoctorRow(idx, { name: e.target.value })}
-                        placeholder={lang === 'ar' ? 'اسم الطبيب (مثال: د. سلمى طارق)' : 'Doctor name'}
-                        className="flex-1 px-3 py-2 rounded-xl border border-slate-300 bg-white text-xs"
-                      />
-                      <input
-                        value={doc.title}
-                        onChange={(e) => updateDoctorRow(idx, { title: e.target.value })}
-                        placeholder={lang === 'ar' ? 'التخصص / الدرجة' : 'Specialty / Title'}
-                        className="flex-1 px-3 py-2 rounded-xl border border-slate-300 bg-white text-xs"
-                      />
-                      {clinicDoctors.length > 1 && (
-                        <button
-                          type="button"
-                          onClick={() => removeDoctorRow(idx)}
-                          className="p-2 rounded-xl text-rose-600 hover:bg-rose-50 self-end sm:self-center"
-                          aria-label={lang === 'ar' ? 'حذف الطبيب' : 'Remove doctor'}
-                        >
-                          <Trash2 className="w-4 h-4" />
-                        </button>
-                      )}
+                    <div key={idx} className="p-3 rounded-xl bg-white border border-slate-200 space-y-2">
+                      <div className="flex flex-col sm:flex-row gap-2">
+                        <input
+                          value={doc.name}
+                          onChange={(e) => updateDoctorRow(idx, { name: e.target.value })}
+                          placeholder={lang === 'ar' ? 'اسم الطبيب (مثال: د. سلمى طارق)' : 'Doctor name'}
+                          className="flex-1 px-3 py-2 rounded-xl border border-slate-300 bg-white text-xs"
+                        />
+                        <input
+                          value={doc.title}
+                          onChange={(e) => updateDoctorRow(idx, { title: e.target.value })}
+                          placeholder={lang === 'ar' ? 'التخصص / الدرجة' : 'Specialty / Title'}
+                          className="flex-1 px-3 py-2 rounded-xl border border-slate-300 bg-white text-xs"
+                        />
+                        {clinicDoctors.length > 1 && (
+                          <button
+                            type="button"
+                            onClick={() => removeDoctorRow(idx)}
+                            className="p-2 rounded-xl text-rose-600 hover:bg-rose-50 self-end sm:self-center"
+                            aria-label={lang === 'ar' ? 'حذف الطبيب' : 'Remove doctor'}
+                          >
+                            <Trash2 className="w-4 h-4" />
+                          </button>
+                        )}
+                      </div>
+                      <label className="inline-flex items-center gap-2 px-3 py-2 rounded-xl border border-dashed border-amber-500/70 bg-amber-50/40 hover:bg-amber-50 text-xs font-bold text-amber-950 cursor-pointer">
+                        <ImagePlus className="w-4 h-4 text-amber-700" />
+                        <span>
+                          {uploadingDoctorIdIdx === idx
+                            ? (lang === 'ar' ? 'جاري رفع البطاقة...' : 'Uploading ID card...')
+                            : doc.idCardUrl
+                              ? (lang === 'ar' ? '✓ تم رفع صورة بطاقة الدكتور (اضغط للتغيير)' : '✓ Doctor ID card uploaded (Click to change)')
+                              : (lang === 'ar' ? 'رفع صورة البطاقة الشخصية للدكتور (مطلوب) *' : 'Upload Doctor National ID Card (Required) *')}
+                        </span>
+                        <input
+                          type="file"
+                          accept="image/*,application/pdf"
+                          disabled={uploadingDoctorIdIdx === idx}
+                          className="hidden"
+                          onChange={(e) => void uploadDoctorIdCard(idx, e.target.files?.[0])}
+                        />
+                      </label>
                     </div>
                   ))}
                   <button

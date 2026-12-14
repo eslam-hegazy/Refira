@@ -404,21 +404,44 @@ export function DoctorDetailsModal({
             lang={lang}
           />
 
-          {/* Multi-Doctor Roster */}
+          {/* Multi-Doctor Roster (with each added doctor's National ID card) */}
           {clinicDocs.length > 0 && (
-            <section className="space-y-2">
+            <section className="space-y-2.5">
               <h4 className="text-xs font-extrabold text-[#0F4C5C] flex items-center gap-1.5">
                 <Users className="w-4 h-4" />
-                <span>{ar ? `أطباء العيادة (${clinicDocs.length})` : `Clinic Doctors (${clinicDocs.length})`}</span>
+                <span>{ar ? `أطباء العيادة المضافين (${clinicDocs.length})` : `Added Clinic Doctors (${clinicDocs.length})`}</span>
               </h4>
-              <div className="flex flex-wrap gap-2">
+              <div className="grid sm:grid-cols-2 gap-3">
                 {clinicDocs.map((d, idx) => (
-                  <span key={idx} className="px-3 py-1.5 rounded-xl bg-[#EAF4F6] text-[#0F4C5C] text-xs font-bold">
-                    {d.name}
-                    {d.title ? ` — ${d.title}` : ''}
-                  </span>
+                  <div key={idx} className="p-3 rounded-xl bg-[#EAF4F6]/60 border border-[#0F4C5C]/15 space-y-2">
+                    <div>
+                      <p className="text-xs font-black text-[#0F4C5C]">{d.name}</p>
+                      {d.title && <p className="text-[11px] text-slate-600">{d.title}</p>}
+                    </div>
+                    {d.idCardUrl && (
+                      <AuthImage
+                        src={d.idCardUrl}
+                        alt={d.name}
+                        className="w-full h-32 object-contain rounded-lg border border-slate-200 bg-white"
+                      />
+                    )}
+                  </div>
                 ))}
               </div>
+            </section>
+          )}
+
+          {/* Clinic Owner National ID Card */}
+          {doctor.ownerIdCardUrl && (
+            <section className="space-y-2">
+              <h4 className="text-xs font-extrabold text-amber-900">
+                {ar ? 'البطاقة الشخصية لصاحب العيادة' : 'Clinic Owner National ID Card'}
+              </h4>
+              <AuthImage
+                src={doctor.ownerIdCardUrl}
+                alt={doctor.doctorName}
+                className="w-full max-h-64 object-contain rounded-xl border border-amber-200 bg-amber-50/30"
+              />
             </section>
           )}
 

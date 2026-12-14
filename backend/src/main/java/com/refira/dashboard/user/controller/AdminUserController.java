@@ -54,6 +54,7 @@ public class AdminUserController {
             String expectedMonthlyBookings,
             String contentBio,
             String verificationDocUrl,
+            String ownerIdCardUrl,
             Boolean isMultiDoctor,
             String clinicDoctorsJson
     ) {}
@@ -216,6 +217,7 @@ public class AdminUserController {
                 u.getInviteCode(), u.getReferredByUserId(),
                 u.getSocialAccounts(), u.getTotalFollowers(), u.getExpectedMonthlyBookings(), u.getContentBio(),
                 clinic != null ? clinic.getVerificationDocUrl() : null,
+                clinic != null ? clinic.getOwnerIdCardUrl() : null,
                 clinic != null ? clinic.isMultiDoctor() : null,
                 clinic != null ? clinic.getClinicDoctorsJson() : null
         );

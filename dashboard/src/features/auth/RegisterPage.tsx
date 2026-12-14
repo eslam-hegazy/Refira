@@ -37,6 +37,8 @@ export function RegisterPage() {
   const [licenseNumber, setLicenseNumber] = useState('');
   const [verificationDocUrl, setVerificationDocUrl] = useState('');
   const [uploadingDoc, setUploadingDoc] = useState(false);
+  const [ownerIdCardUrl, setOwnerIdCardUrl] = useState('');
+  const [uploadingOwnerId, setUploadingOwnerId] = useState(false);
 
   // Blogger fields
   const [socials, setSocials] = useState<SocialAccountRow[]>([{ platform: 'INSTAGRAM', url: '', followers: '' }]);
@@ -64,6 +66,23 @@ export function RegisterPage() {
     }
   };
 
+  const handleOwnerIdUpload = async (file: File | undefined) => {
+    if (!file || uploadingOwnerId) return;
+    setUploadingOwnerId(true);
+    setError('');
+    try {
+      const prepared = await compressImageForUpload(file);
+      const form = new FormData();
+      form.append('file', prepared);
+      const res = await api.post<ApiResponse<{ url: string }>>('/api/v1/uploads/verification-docs', form);
+      setOwnerIdCardUrl(res.data.data.url);
+    } catch (err) {
+      setError(extractErrorMessage(err));
+    } finally {
+      setUploadingOwnerId(false);
+    }
+  };
+
   const addSocialRow = () => setSocials((prev) => [...prev, { platform: 'TIKTOK', url: '', followers: '' }]);
   const removeSocialRow = (idx: number) => setSocials((prev) => prev.filter((_, i) => i !== idx));
   const updateSocial = (idx: number, patch: Partial<SocialAccountRow>) =>
@@ -79,6 +98,15 @@ export function RegisterPage() {
         lang === 'ar'
           ? 'يرجى رفع صورة أو ملف PDF لإثبات العيادة (الترخيص الطبي أو كارنيه النقابة) قبل التسجيل'
           : 'Please upload a clinic verification document (license or syndicate ID) before registering'
+      );
+      return;
+    }
+
+    if (accountType === 'DOCTOR' && !ownerIdCardUrl) {
+      setError(
+        lang === 'ar'
+          ? 'يرجى رفع صورة البطاقة الشخصية لصاحب العيادة (مطلوب للاعتماد) قبل التسجيل'
+          : 'Please upload the clinic owner National ID card photo before registering'
       );
       return;
     }
@@ -114,6 +142,7 @@ export function RegisterPage() {
               city,
               licenseNumber,
               verificationDocUrl,
+              ownerIdCardUrl,
             }
           : {
               socialAccounts: JSON.stringify(cleanedSocials),
@@ -328,6 +357,46 @@ export function RegisterPage() {
                           accept="image/*,application/pdf"
                           className="hidden"
                           onChange={(e) => void handleDocUpload(e.target.files?.[0])}
+                        />
+                      </label>
+                    </div>
+
+                    {/* Clinic Owner National ID Card Upload (Required) */}
+                    <div className="p-4 rounded-2xl bg-amber-50/50 border border-amber-200 space-y-2">
+                      <p className="text-xs font-extrabold text-amber-950">
+                        {lang === 'ar' ? 'صورة البطاقة الشخصية لصاحب العيادة (مطلوب للاعتماد) *' : 'Clinic Owner National ID Card (Required) *'}
+                      </p>
+                      <p className="text-[11px] text-amber-900/80">
+                        {lang === 'ar'
+                          ? 'ارفع صورة واضحة للبطاقة الشخصية لصاحب العيادة لاستكمال توثيق واعتماد الحساب.'
+                          : 'Upload a clear photo of the clinic owner National ID card to verify and approve the clinic.'}
+                      </p>
+                      <label
+                        aria-busy={uploadingOwnerId || undefined}
+                        className={`inline-flex items-center gap-2 px-4 py-2.5 rounded-xl border border-dashed border-amber-500/60 bg-white hover:bg-amber-50 text-xs font-bold text-amber-950 ${
+                          uploadingOwnerId ? 'opacity-70 cursor-not-allowed pointer-events-none' : 'cursor-pointer'
+                        }`}
+                      >
+                        {uploadingOwnerId ? (
+                          <Spinner className="w-4 h-4" />
+                        ) : ownerIdCardUrl ? (
+                          <FileCheck2 className="w-4 h-4 text-emerald-600" />
+                        ) : (
+                          <Upload className="w-4 h-4" />
+                        )}
+                        <span>
+                          {uploadingOwnerId
+                            ? lang === 'ar' ? 'جاري رفع صورة البطاقة...' : 'Uploading ID card...'
+                            : ownerIdCardUrl
+                              ? lang === 'ar' ? 'تم رفع البطاقة الشخصية لصاحب العيادة ✓ (اضغط للتغيير)' : 'Owner ID card uploaded ✓ (Click to replace)'
+                              : lang === 'ar' ? 'اختيار صورة البطاقة الشخصية لصاحب العيادة *' : 'Choose Owner National ID Photo *'}
+                        </span>
+                        <input
+                          type="file"
+                          disabled={uploadingOwnerId}
+                          accept="image/*,application/pdf"
+                          className="hidden"
+                          onChange={(e) => void handleOwnerIdUpload(e.target.files?.[0])}
                         />
                       </label>
                     </div>

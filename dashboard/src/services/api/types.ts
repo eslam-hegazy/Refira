@@ -37,6 +37,7 @@ export interface DoctorPerformanceRow {
   imageUrl?: string | null;
   licenseNumber?: string | null;
   verificationDocUrl?: string | null;
+  ownerIdCardUrl?: string | null;
   multiDoctor?: boolean;
   clinicDoctorsJson?: string | null;
   inviteCode?: string | null;
@@ -95,6 +96,7 @@ export interface UserProfile {
   expectedMonthlyBookings?: string;
   contentBio?: string;
   verificationDocUrl?: string;
+  ownerIdCardUrl?: string;
   isMultiDoctor?: boolean;
   clinicDoctorsJson?: string;
 }
@@ -139,6 +141,7 @@ export interface Clinic {
   additionalPhones?: string;
   licenseNumber?: string;
   verificationDocUrl?: string;
+  ownerIdCardUrl?: string;
   creditLimit: number;
   currentDebt: number;
   prepaidBalance: number;

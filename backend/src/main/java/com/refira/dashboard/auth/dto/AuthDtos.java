@@ -33,6 +33,7 @@ public final class AuthDtos {
             @Size(max = 300) String address,
             @Size(max = 100) String licenseNumber,
             @Size(max = 500) String verificationDocUrl,
+            @Size(max = 500) String ownerIdCardUrl,
             Boolean isMultiDoctor,
             @Size(max = 4000) String clinicDoctorsJson,
             // Blogger-only fields

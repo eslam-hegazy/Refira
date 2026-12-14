@@ -1,5 +1,7 @@
 package com.refira.dashboard.clinic.controller;
 
+import com.fasterxml.jackson.databind.JsonNode;
+import com.fasterxml.jackson.databind.ObjectMapper;
 import com.refira.dashboard.clinic.entity.Clinic;
 import com.refira.dashboard.clinic.entity.ClinicStatus;
 import com.refira.dashboard.clinic.repository.ClinicRepository;
@@ -37,7 +39,8 @@ public class ClinicController {
             Boolean acceptingBookings,
             Boolean isMultiDoctor,
             @Size(max = 4000) String clinicDoctorsJson,
-            @Size(max = 4000) String socialLinksJson
+            @Size(max = 4000) String socialLinksJson,
+            @Size(max = 500) String ownerIdCardUrl
     ) {}
 
     public record AdminUpdateClinicRequest(
@@ -49,10 +52,14 @@ public class ClinicController {
 
     private final ClinicRepository clinicRepository;
     private final PublicCatalogService publicCatalogService;
+    private final ObjectMapper objectMapper;
 
-    public ClinicController(ClinicRepository clinicRepository, PublicCatalogService publicCatalogService) {
+    public ClinicController(ClinicRepository clinicRepository,
+                            PublicCatalogService publicCatalogService,
+                            ObjectMapper objectMapper) {
         this.clinicRepository = clinicRepository;
         this.publicCatalogService = publicCatalogService;
+        this.objectMapper = objectMapper;
     }
 
     @GetMapping("/api/v1/doctor/clinic")
@@ -80,8 +87,20 @@ public class ClinicController {
         if (req.additionalPhones() != null) clinic.setAdditionalPhones(req.additionalPhones().trim());
         if (req.acceptingBookings() != null) clinic.setAcceptingBookings(req.acceptingBookings());
         if (req.isMultiDoctor() != null) clinic.setMultiDoctor(req.isMultiDoctor());
-        if (req.clinicDoctorsJson() != null) clinic.setClinicDoctorsJson(req.clinicDoctorsJson().trim());
+        if (req.clinicDoctorsJson() != null) {
+            String trimmedJson = req.clinicDoctorsJson().trim();
+            if (!trimmedJson.isEmpty()) {
+                if (clinic.getStatus() != ClinicStatus.ACTIVE) {
+                    throw new BusinessException(HttpStatus.FORBIDDEN, "Only verified active clinics can add additional doctors");
+                }
+                validateAdditionalDoctorsIdCards(trimmedJson);
+            }
+            clinic.setClinicDoctorsJson(trimmedJson);
+        }
         if (req.socialLinksJson() != null) clinic.setSocialLinksJson(req.socialLinksJson().trim());
+        if (req.ownerIdCardUrl() != null && !req.ownerIdCardUrl().isBlank()) {
+            clinic.setOwnerIdCardUrl(req.ownerIdCardUrl().trim());
+        }
         if (clinic.getImageUrl() == null || clinic.getImageUrl().isBlank()) {
             throw new BusinessException(HttpStatus.BAD_REQUEST, "Clinic photo is required");
         }
@@ -123,5 +142,28 @@ public class ClinicController {
         Clinic saved = clinicRepository.save(clinic);
         publicCatalogService.evictAll();
         return ApiResponse.ok("Clinic updated", saved);
+    }
+
+    private void validateAdditionalDoctorsIdCards(String doctorsJson) {
+        try {
+            JsonNode arr = objectMapper.readTree(doctorsJson);
+            if (!arr.isArray()) {
+                throw new BusinessException(HttpStatus.BAD_REQUEST, "Invalid clinic doctors list format");
+            }
+            for (JsonNode doc : arr) {
+                String docName = doc.path("name").asText("").trim();
+                String idCard = doc.path("idCardUrl").asText("").trim();
+                if (!docName.isEmpty() && idCard.isEmpty()) {
+                    throw new BusinessException(
+                            HttpStatus.BAD_REQUEST,
+                            "يجب رفع صورة البطاقة الشخصية لكل طبيب مضاف في العيادة (" + docName + ")"
+                    );
+                }
+            }
+        } catch (BusinessException ex) {
+            throw ex;
+        } catch (Exception ex) {
+            throw new BusinessException(HttpStatus.BAD_REQUEST, "Invalid clinic doctors JSON");
+        }
     }
 }
