@@ -8,10 +8,12 @@ import com.refira.website.common.util.PublicIdCipher;
 import com.refira.website.offer.entity.PublicService;
 import com.refira.website.offer.repository.PublicServiceRepository;
 import org.springframework.http.HttpStatus;
+import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 import java.math.BigDecimal;
+import java.sql.Timestamp;
 import java.time.Instant;
 import java.util.*;
 import java.util.concurrent.ConcurrentHashMap;
@@ -29,15 +31,42 @@ public class PublicCatalogService {
     }
 
     private volatile CacheEntry<List<PublicOfferView>> allOffersCache;
+    private volatile CacheEntry<List<PublicClinicSummary>> allClinicsCache;
     private final Map<String, CacheEntry<PublicOfferView>> offerCache = new ConcurrentHashMap<>();
     private final Map<String, CacheEntry<PublicClinicView>> clinicCache = new ConcurrentHashMap<>();
 
     /** Immediately invalidates cached public catalog entries when clinics or services are modified. */
     public void evictAll() {
         allOffersCache = null;
+        allClinicsCache = null;
         offerCache.clear();
         clinicCache.clear();
     }
+
+    public record PublicClinicPostView(
+            Long id,
+            String title,
+            String description,
+            String specialty,
+            String beforeImageUrl,
+            String afterImageUrl,
+            Instant createdAt
+    ) {}
+
+    public record PublicClinicSummary(
+            String clinicToken,
+            String name,
+            String specialty,
+            List<String> specialties,
+            String city,
+            String address,
+            String imageUrl,
+            boolean verified,
+            String socialLinksJson,
+            int offersCount,
+            BigDecimal minPrice,
+            int postsCount
+    ) {}
 
     public record PublicOfferView(
             String offerToken,
@@ -58,7 +87,9 @@ public class PublicCatalogService {
             BigDecimal offerPrice,
             Integer waitingTimeMinutes,
             String availableSlots,
-            String performingDoctors
+            String performingDoctors,
+            String portfolioJson,
+            long bookingsCount
     ) {}
 
     public record PublicClinicView(
@@ -73,22 +104,103 @@ public class PublicCatalogService {
             String additionalPhones,
             String licenseNumber,
             boolean verified,
-            List<PublicOfferView> offers
+            String socialLinksJson,
+            List<PublicOfferView> offers,
+            List<PublicClinicPostView> posts
     ) {}
 
     private final PublicServiceRepository serviceRepository;
     private final PublicClinicRepository clinicRepository;
     private final AppProperties props;
     private final PublicIdCipher idCipher;
+    private final JdbcTemplate jdbc;
 
     public PublicCatalogService(PublicServiceRepository serviceRepository,
                                 PublicClinicRepository clinicRepository,
                                 AppProperties props,
-                                PublicIdCipher idCipher) {
+                                PublicIdCipher idCipher,
+                                JdbcTemplate jdbc) {
         this.serviceRepository = serviceRepository;
         this.clinicRepository = clinicRepository;
         this.props = props;
         this.idCipher = idCipher;
+        this.jdbc = jdbc;
+    }
+
+    @Transactional(readOnly = true)
+    public List<PublicClinicSummary> listClinics(String specialty, String city, String q) {
+        List<PublicClinicSummary> all = loadAllEligibleClinicsCached();
+        String specFilter = specialty != null && !specialty.isBlank() ? specialty.trim().toUpperCase() : null;
+        String cityFilter = city != null && !city.isBlank() ? city.trim().toLowerCase() : null;
+        String query = q != null && !q.isBlank() ? q.trim().toLowerCase() : null;
+
+        return all.stream()
+                .filter(c -> specFilter == null
+                        || c.specialty().equalsIgnoreCase(specFilter)
+                        || c.specialties().stream().anyMatch(s -> s.equalsIgnoreCase(specFilter)))
+                .filter(c -> cityFilter == null || (c.city() != null && c.city().toLowerCase().contains(cityFilter)))
+                .filter(c -> query == null
+                        || c.name().toLowerCase().contains(query)
+                        || (c.city() != null && c.city().toLowerCase().contains(query))
+                        || (c.address() != null && c.address().toLowerCase().contains(query)))
+                .toList();
+    }
+
+    private List<PublicClinicSummary> loadAllEligibleClinicsCached() {
+        CacheEntry<List<PublicClinicSummary>> cached = allClinicsCache;
+        if (cached != null && cached.isValid()) {
+            return cached.value();
+        }
+        List<PublicClinic> eligibleClinics = clinicRepository.findAll().stream()
+                .filter(PublicClinic::isEligibleForBookings)
+                .toList();
+        if (eligibleClinics.isEmpty()) {
+            allClinicsCache = new CacheEntry<>(List.of(), System.currentTimeMillis() + CACHE_TTL_MILLIS);
+            return List.of();
+        }
+
+        List<PublicService> allServices = serviceRepository.findAllEligibleOffers();
+        Map<Long, List<PublicService>> servicesByClinic = allServices.stream()
+                .collect(Collectors.groupingBy(PublicService::getClinicId));
+
+        Map<Long, Integer> postsCountByClinic = new HashMap<>();
+        jdbc.queryForList("SELECT clinic_id, COUNT(*) AS cnt FROM clinic_posts GROUP BY clinic_id")
+                .forEach(r -> postsCountByClinic.put(((Number) r.get("clinic_id")).longValue(), ((Number) r.get("cnt")).intValue()));
+
+        List<PublicClinicSummary> summaries = eligibleClinics.stream()
+                .map(c -> {
+                    List<PublicService> cServices = servicesByClinic.getOrDefault(c.getId(), List.of());
+                    Set<String> specs = new LinkedHashSet<>();
+                    if (c.getSpecialty() != null && !c.getSpecialty().isBlank()) specs.add(c.getSpecialty());
+                    cServices.forEach(s -> {
+                        if (s.getSpecialty() != null && !s.getSpecialty().isBlank()) specs.add(s.getSpecialty());
+                    });
+                    BigDecimal minPrice = cServices.stream()
+                            .map(PublicService::getOfferPrice)
+                            .filter(Objects::nonNull)
+                            .min(Comparator.naturalOrder())
+                            .orElse(null);
+                    return new PublicClinicSummary(
+                            idCipher.encodeClinicId(c.getId()),
+                            c.getName(),
+                            c.getSpecialty(),
+                            new ArrayList<>(specs),
+                            c.getCity(),
+                            c.getAddress(),
+                            resolveMediaUrl(c.getImageUrl()),
+                            c.getVerifiedAt() != null,
+                            c.getSocialLinksJson(),
+                            cServices.size(),
+                            minPrice,
+                            postsCountByClinic.getOrDefault(c.getId(), 0)
+                    );
+                })
+                .sorted(Comparator.comparingInt(PublicClinicSummary::offersCount).reversed()
+                        .thenComparingInt(PublicClinicSummary::postsCount).reversed())
+                .toList();
+
+        allClinicsCache = new CacheEntry<>(summaries, System.currentTimeMillis() + CACHE_TTL_MILLIS);
+        return summaries;
     }
 
     @Transactional(readOnly = true)
@@ -108,6 +220,9 @@ public class PublicCatalogService {
                         || o.clinicName().toLowerCase().contains(query))
                 .toList();
 
+        if ("popular".equalsIgnoreCase(sort)) {
+            return list.stream().sorted(Comparator.comparingLong(PublicOfferView::bookingsCount).reversed()).toList();
+        }
         if ("price_asc".equalsIgnoreCase(sort)) {
             return list.stream().sorted(Comparator.comparing(PublicOfferView::offerPrice)).toList();
         }
@@ -123,17 +238,24 @@ public class PublicCatalogService {
             return cached.value();
         }
         List<PublicService> all = serviceRepository.findAllEligibleOffers();
-        // Batch-fetch all clinics in a single IN query (eliminates N+1 queries)
+        // Batch-fetch all clinics & booking counts in 2 queries (eliminates N+1 queries)
         Set<Long> clinicIds = all.stream().map(PublicService::getClinicId).collect(Collectors.toSet());
         Map<Long, PublicClinic> clinics = clinicIds.isEmpty()
                 ? Collections.emptyMap()
                 : clinicRepository.findAllById(clinicIds).stream()
                         .collect(Collectors.toMap(PublicClinic::getId, Function.identity()));
+        Map<Long, Long> bookingCounts = new HashMap<>();
+        jdbc.queryForList("SELECT service_id, COUNT(*) AS cnt FROM bookings GROUP BY service_id")
+                .forEach(r -> {
+                    if (r.get("service_id") != null) {
+                        bookingCounts.put(((Number) r.get("service_id")).longValue(), ((Number) r.get("cnt")).longValue());
+                    }
+                });
 
         List<PublicOfferView> views = all.stream()
                 .map(s -> {
                     PublicClinic c = clinics.get(s.getClinicId());
-                    return c != null ? toOfferView(s, c) : null;
+                    return c != null ? toOfferView(s, c, bookingCounts.getOrDefault(s.getId(), 0L)) : null;
                 })
                 .filter(Objects::nonNull)
                 .toList();
@@ -158,7 +280,7 @@ public class PublicCatalogService {
         if (!c.isEligibleForBookings()) {
             throw new BusinessException(HttpStatus.NOT_FOUND, "Clinic is not currently accepting bookings");
         }
-        PublicOfferView view = toOfferView(s, c);
+        PublicOfferView view = toOfferView(s, c, 0L);
         if (offerCache.size() > MAX_CACHE_ENTRIES) offerCache.clear();
         offerCache.put(offerToken, new CacheEntry<>(view, System.currentTimeMillis() + CACHE_TTL_MILLIS));
         return view;
@@ -178,20 +300,37 @@ public class PublicCatalogService {
         }
         List<PublicOfferView> offers = serviceRepository.findApprovedActiveByClinicId(clinicId)
                 .stream()
-                .map(s -> toOfferView(s, c))
+                .map(s -> toOfferView(s, c, 0L))
+                .toList();
+        List<PublicClinicPostView> posts = jdbc.queryForList(
+                        "SELECT id, title, description, specialty, before_image_url, after_image_url, created_at FROM clinic_posts WHERE clinic_id = ? ORDER BY created_at DESC",
+                        clinicId
+                ).stream()
+                .map(r -> {
+                    Timestamp ts = (Timestamp) r.get("created_at");
+                    return new PublicClinicPostView(
+                            ((Number) r.get("id")).longValue(),
+                            (String) r.get("title"),
+                            (String) r.get("description"),
+                            (String) r.get("specialty"),
+                            resolveMediaUrl((String) r.get("before_image_url")),
+                            resolveMediaUrl((String) r.get("after_image_url")),
+                            ts != null ? ts.toInstant() : null
+                    );
+                })
                 .toList();
         PublicClinicView view = new PublicClinicView(
                 idCipher.encodeClinicId(c.getId()), c.getName(), c.getSpecialty(), c.getCity(),
                 c.getAddress(), c.getLocationUrl(), resolveMediaUrl(c.getImageUrl()),
                 c.getPhone(), c.getAdditionalPhones(), c.getLicenseNumber(),
-                c.getVerifiedAt() != null, offers
+                c.getVerifiedAt() != null, c.getSocialLinksJson(), offers, posts
         );
         if (clinicCache.size() > MAX_CACHE_ENTRIES) clinicCache.clear();
         clinicCache.put(clinicToken, new CacheEntry<>(view, System.currentTimeMillis() + CACHE_TTL_MILLIS));
         return view;
     }
 
-    private PublicOfferView toOfferView(PublicService s, PublicClinic c) {
+    private PublicOfferView toOfferView(PublicService s, PublicClinic c, long bookingsCount) {
         return new PublicOfferView(
                 idCipher.encodeOfferId(s.getId()), idCipher.encodeClinicId(c.getId()),
                 c.getName(), resolveMediaUrl(c.getImageUrl()),
@@ -199,7 +338,8 @@ public class PublicCatalogService {
                 c.getLicenseNumber(), c.getVerifiedAt() != null, c.getCity(),
                 s.getTitle(), s.getDescription(), s.getSpecialty(),
                 s.getOriginalPrice(), s.getOfferPrice(),
-                s.getWaitingTimeMinutes(), s.getAvailableSlots(), s.getPerformingDoctors()
+                s.getWaitingTimeMinutes(), s.getAvailableSlots(), s.getPerformingDoctors(),
+                s.getPortfolioJson(), bookingsCount
         );
     }
 

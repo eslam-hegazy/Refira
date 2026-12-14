@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react';
 import { Link, useParams } from 'react-router-dom';
-import { Building2, CheckCircle2, ExternalLink, MapPin, Phone } from 'lucide-react';
+import { Building2, CheckCircle2, ExternalLink, Images, MapPin, Phone, Share2 } from 'lucide-react';
 import { WebsiteLayout } from '../../components/layout/WebsiteLayout';
 import { Skeleton, SkeletonGroup, SkeletonTileGrid } from '../../components/ui/Skeleton';
 import { OfferCard } from '../offers/OfferCard';
@@ -78,6 +78,18 @@ export function ClinicProfilePage() {
     ...(clinic.additionalPhones ? clinic.additionalPhones.split(',').map((p) => p.trim()) : []),
   ].filter(Boolean) as string[];
 
+  const socialLinks: { platform: string; url: string }[] = (() => {
+    if (!clinic.socialLinksJson) return [];
+    try {
+      const arr = JSON.parse(clinic.socialLinksJson);
+      return Array.isArray(arr) ? arr : [];
+    } catch {
+      return [];
+    }
+  })();
+
+  const posts = clinic.posts ?? [];
+
   return (
     <WebsiteLayout>
       <div className="max-w-6xl mx-auto px-4 sm:px-6 py-8 space-y-8 rf-fade-in">
@@ -125,9 +137,60 @@ export function ClinicProfilePage() {
                   {p}
                 </a>
               ))}
+              {socialLinks.map((sl, i) => (
+                <a
+                  key={`soc-${i}`}
+                  href={sl.url}
+                  target="_blank"
+                  rel="noreferrer"
+                  className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-[#EAF4F6] hover:bg-[#D6EAEF] text-[#0F4C5C] text-xs font-extrabold transition"
+                >
+                  <Share2 className="w-3.5 h-3.5" />
+                  <span>{sl.platform}</span>
+                  <ExternalLink className="w-3 h-3" />
+                </a>
+              ))}
             </div>
           </div>
         </div>
+
+        {/* Clinic Before & After Posts Gallery */}
+        {posts.length > 0 && (
+          <section className="space-y-4">
+            <div className="flex items-center gap-2">
+              <Images className="w-5 h-5 text-[#F59E0B]" />
+              <h2 className="text-xl font-black text-slate-900">
+                {lang === 'ar' ? `حالات قبل وبعد وأعمال العيادة (${posts.length})` : `Before & After Results (${posts.length})`}
+              </h2>
+            </div>
+            <div className="grid sm:grid-cols-2 lg:grid-cols-3 gap-5">
+              {posts.map((p) => (
+                <div key={p.id} className="bg-white rounded-2xl border border-slate-200 overflow-hidden shadow-xs flex flex-col">
+                  <div className={`grid ${p.beforeImageUrl ? 'grid-cols-2' : 'grid-cols-1'} gap-0.5 bg-slate-100 h-52`}>
+                    {p.beforeImageUrl && (
+                      <div className="relative h-full overflow-hidden">
+                        <img src={p.beforeImageUrl} alt="Before" className="w-full h-full object-cover" />
+                        <span className="absolute top-2 start-2 px-2 py-0.5 rounded-md bg-slate-900/75 text-white text-[11px] font-bold">
+                          {lang === 'ar' ? 'قبل' : 'Before'}
+                        </span>
+                      </div>
+                    )}
+                    <div className="relative h-full overflow-hidden">
+                      <img src={p.afterImageUrl} alt={p.title} className="w-full h-full object-cover" />
+                      <span className="absolute top-2 start-2 px-2 py-0.5 rounded-md bg-emerald-600/90 text-white text-[11px] font-bold">
+                        {p.beforeImageUrl ? (lang === 'ar' ? 'بعد' : 'After') : lang === 'ar' ? 'النتيجة' : 'Result'}
+                      </span>
+                    </div>
+                  </div>
+                  <div className="p-4 space-y-1">
+                    <h3 className="text-sm font-black text-slate-900">{p.title}</h3>
+                    {p.description && <p className="text-xs text-slate-600 leading-relaxed">{p.description}</p>}
+                  </div>
+                </div>
+              ))}
+            </div>
+          </section>
+        )}
 
         <section className="space-y-4">
           <h2 className="text-xl font-black text-slate-900">

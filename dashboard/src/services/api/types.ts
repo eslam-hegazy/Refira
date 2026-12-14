@@ -147,6 +147,18 @@ export interface Clinic {
   acceptingBookings: boolean;
   multiDoctor?: boolean;
   clinicDoctorsJson?: string;
+  socialLinksJson?: string;
+}
+
+export interface ClinicPostItem {
+  id: number;
+  clinicId: number;
+  title: string;
+  description?: string | null;
+  specialty?: string | null;
+  beforeImageUrl?: string | null;
+  afterImageUrl: string;
+  createdAt: string;
 }
 
 export interface ClinicServiceItem {
@@ -162,6 +174,7 @@ export interface ClinicServiceItem {
   waitingTimeMinutes?: number;
   availableSlots?: string;
   performingDoctors?: string;
+  portfolioJson?: string;
   approvalStatus: 'PENDING_REVIEW' | 'APPROVED' | 'REJECTED';
   status: 'ACTIVE' | 'PAUSED' | 'ARCHIVED';
   rejectionReason?: string;
@@ -268,7 +281,9 @@ export interface BloggerClinicProfile {
 
 export interface AffiliateLinkSummary {
   id: number;
-  serviceId: number;
+  serviceId?: number | null;
+  clinicId?: number;
+  linkType?: 'SERVICE' | 'CLINIC' | string;
   serviceTitle: string;
   clinicName: string;
   refCode: string;

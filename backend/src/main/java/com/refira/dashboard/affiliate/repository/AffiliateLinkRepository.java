@@ -9,6 +9,7 @@ import java.util.Optional;
 
 public interface AffiliateLinkRepository extends JpaRepository<AffiliateLink, Long> {
     Optional<AffiliateLink> findByBloggerUserIdAndServiceId(Long bloggerUserId, Long serviceId);
+    Optional<AffiliateLink> findFirstByBloggerUserIdAndClinicIdAndLinkType(Long bloggerUserId, Long clinicId, String linkType);
     Optional<AffiliateLink> findByIdAndBloggerUserId(Long id, Long bloggerUserId);
     Optional<AffiliateLink> findByRefCode(String refCode);
     List<AffiliateLink> findByBloggerUserIdAndStatusNotOrderByCreatedAtDesc(Long bloggerUserId, AffiliateLinkStatus excluded);

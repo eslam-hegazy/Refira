@@ -21,6 +21,7 @@ import { DoctorClinicProfilePage } from '../../features/doctor/profile/DoctorCli
 import { ReceptionistLayout } from '../../features/receptionist/ReceptionistLayout';
 import { ClinicBookingsPage } from '../../features/receptionist/bookings-queue/ClinicBookingsPage';
 import { BloggerLayout } from '../../features/blogger/BloggerLayout';
+import { BloggerOverviewPage } from '../../features/blogger/overview/BloggerOverviewPage';
 import { BloggerMarketplacePage } from '../../features/blogger/marketplace/BloggerMarketplacePage';
 import { BloggerReferralsPage } from '../../features/blogger/referrals/BloggerReferralsPage';
 import { BloggerWalletPage } from '../../features/blogger/wallet/BloggerWalletPage';
@@ -80,7 +81,8 @@ export function AppRouter() {
         {/* Blogger Workspace */}
         <Route element={<ProtectedRoute allowedRoles={['BLOGGER']} />}>
           <Route path="/blogger" element={<BloggerLayout />}>
-            <Route index element={<BloggerMarketplacePage />} />
+            <Route index element={<BloggerOverviewPage />} />
+            <Route path="marketplace" element={<BloggerMarketplacePage />} />
             <Route path="links" element={<BloggerReferralsPage />} />
             <Route path="wallet" element={<BloggerWalletPage />} />
             <Route path="partner-referrals" element={<PartnerReferralsPage />} />

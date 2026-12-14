@@ -36,7 +36,8 @@ public class ClinicOfferService {
             @Min(1) Integer maxDailyBookings,
             @Min(0) @Max(240) Integer waitingTimeMinutes,
             @Size(max = 2000) String availableSlots,
-            @Size(max = 1000) String performingDoctors
+            @Size(max = 1000) String performingDoctors,
+            @Size(max = 8000) String portfolioJson
     ) {}
 
     public record ReviewServiceRequest(
@@ -87,6 +88,7 @@ public class ClinicOfferService {
         s.setWaitingTimeMinutes(req.waitingTimeMinutes());
         s.setAvailableSlots(req.availableSlots());
         s.setPerformingDoctors(req.performingDoctors());
+        s.setPortfolioJson(req.portfolioJson());
         s.setApprovalStatus(ServiceApprovalStatus.PENDING_REVIEW);
         s.setStatus(ServiceStatus.ACTIVE);
         return repository.save(s);
@@ -112,6 +114,9 @@ public class ClinicOfferService {
         s.setWaitingTimeMinutes(req.waitingTimeMinutes());
         s.setAvailableSlots(req.availableSlots());
         s.setPerformingDoctors(req.performingDoctors());
+        if (req.portfolioJson() != null) {
+            s.setPortfolioJson(req.portfolioJson());
+        }
 
         // Prevent fake price inflation: any price/commission change requires Admin re-approval
         if (priceOrCommissionChanged) {

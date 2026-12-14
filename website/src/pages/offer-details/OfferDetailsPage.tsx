@@ -15,7 +15,7 @@ import {
 import { WebsiteLayout } from '../../components/layout/WebsiteLayout';
 import { Skeleton, SkeletonGroup, SkeletonText } from '../../components/ui/Skeleton';
 import { LoadingButton } from '../../components/ui/Spinner';
-import { getAttribution, saveAttribution } from '../../features/affiliate-tracking/attribution';
+import { getAttribution, getClinicAttribution, saveAttribution } from '../../features/affiliate-tracking/attribution';
 import { useLanguage } from '../../app/providers/LanguageContext';
 import { discountPercent, parseDoctors, parseSlots, tCity, tCurrency, tDay, tSpecialty } from '../../lib/utils/labels';
 import { api, extractErrorMessage } from '../../services/api/client';
@@ -75,7 +75,7 @@ export function OfferDetailsPage() {
     setError('');
     setSubmitting(true);
     try {
-      const storedRef = refFromUrl || getAttribution(offer.offerToken);
+      const storedRef = refFromUrl || getAttribution(offer.offerToken) || getClinicAttribution(offer.clinicToken);
       const res = await api.post<ApiResponse<BookingConfirmation>>('/api/v1/public/bookings', {
         offerToken: offer.offerToken,
         patientName,
@@ -270,6 +270,38 @@ export function OfferDetailsPage() {
                   </div>
                 </div>
               )}
+
+              {/* Service Portfolio Gallery (Past Work / Trust Proof) */}
+              {(() => {
+                if (!offer.portfolioJson) return null;
+                let items: { imageUrl: string; caption?: string }[] = [];
+                try {
+                  const parsed = JSON.parse(offer.portfolioJson);
+                  if (Array.isArray(parsed)) items = parsed;
+                } catch {
+                  items = [];
+                }
+                if (items.length === 0) return null;
+                return (
+                  <div className="space-y-2.5">
+                    <h2 className="text-sm font-extrabold text-[#0F4C5C]">
+                      {lang === 'ar' ? 'بورتفوليو وصور أعمال سابقة لهذه الخدمة' : 'Past Work & Service Portfolio'}
+                    </h2>
+                    <div className="grid grid-cols-2 sm:grid-cols-3 gap-3">
+                      {items.map((item, i) => (
+                        <div key={i} className="rounded-xl overflow-hidden border border-slate-200 bg-slate-50">
+                          <img src={item.imageUrl} alt={item.caption || offer.title} className="w-full h-32 object-cover" />
+                          {item.caption && (
+                            <p className="px-2.5 py-1.5 text-[11px] font-bold text-slate-700 bg-white border-t border-slate-100">
+                              {item.caption}
+                            </p>
+                          )}
+                        </div>
+                      ))}
+                    </div>
+                  </div>
+                );
+              })()}
 
               {/* Clinic Card */}
               <div className="p-4 rounded-2xl bg-slate-50 border border-slate-200/80 space-y-2.5">

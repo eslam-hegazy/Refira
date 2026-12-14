@@ -46,6 +46,9 @@ public class ClinicService {
     @Column(name = "performing_doctors", length = 1000)
     private String performingDoctors;
 
+    @Column(name = "portfolio_json", columnDefinition = "TEXT")
+    private String portfolioJson;
+
     @Enumerated(EnumType.STRING)
     @Column(name = "approval_status", nullable = false, length = 30)
     private ServiceApprovalStatus approvalStatus = ServiceApprovalStatus.PENDING_REVIEW;
@@ -98,6 +101,8 @@ public class ClinicService {
     public void setAvailableSlots(String availableSlots) { this.availableSlots = availableSlots; }
     public String getPerformingDoctors() { return performingDoctors; }
     public void setPerformingDoctors(String performingDoctors) { this.performingDoctors = performingDoctors; }
+    public String getPortfolioJson() { return portfolioJson; }
+    public void setPortfolioJson(String portfolioJson) { this.portfolioJson = portfolioJson; }
     public ServiceApprovalStatus getApprovalStatus() { return approvalStatus; }
     public void setApprovalStatus(ServiceApprovalStatus approvalStatus) { this.approvalStatus = approvalStatus; }
     public ServiceStatus getStatus() { return status; }

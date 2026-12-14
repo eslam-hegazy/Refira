@@ -44,6 +44,7 @@ public class AffiliateLinkService {
     private static final Set<BookingStatus> PENDING_STATUSES = Set.of(BookingStatus.NEW, BookingStatus.CONTACTED, BookingStatus.CONFIRMED);
 
     public record GenerateLinkRequest(@NotNull Long serviceId) {}
+    public record GenerateClinicLinkRequest(@NotNull Long clinicId) {}
 
     public record MarketplaceOfferView(
             Long serviceId,
@@ -81,6 +82,8 @@ public class AffiliateLinkService {
     public record AffiliateLinkSummary(
             Long id,
             Long serviceId,
+            Long clinicId,
+            String linkType,
             String serviceTitle,
             String clinicName,
             String refCode,
@@ -202,6 +205,7 @@ public class AffiliateLinkService {
                     created.setBloggerUserId(blogger.userId());
                     created.setServiceId(serviceId);
                     created.setClinicId(c.getId());
+                    created.setLinkType("SERVICE");
                     created.setRefCode(CryptoUtil.randomCode("rf", 8).toLowerCase());
                     created.setPromoCode(CryptoUtil.randomCode("REF", 5));
                     created.setStatus(AffiliateLinkStatus.ACTIVE);
@@ -211,19 +215,46 @@ public class AffiliateLinkService {
         return buildSummary(link, s, c);
     }
 
+    @Transactional
+    public AffiliateLinkSummary generateForClinic(AuthenticatedUser blogger, Long clinicId) {
+        Clinic c = clinicRepository.findById(clinicId)
+                .orElseThrow(() -> new BusinessException(HttpStatus.NOT_FOUND, "Clinic not found"));
+        if (!c.isEligibleForBookings()) {
+            throw new BusinessException(HttpStatus.BAD_REQUEST, "Clinic is not currently accepting bookings");
+        }
+
+        // Idempotent: 1 permanent clinic-level link per (blogger, clinic)
+        AffiliateLink link = linkRepository.findFirstByBloggerUserIdAndClinicIdAndLinkType(blogger.userId(), clinicId, "CLINIC")
+                .orElseGet(() -> {
+                    AffiliateLink created = new AffiliateLink();
+                    created.setBloggerUserId(blogger.userId());
+                    created.setServiceId(null);
+                    created.setClinicId(c.getId());
+                    created.setLinkType("CLINIC");
+                    created.setRefCode(CryptoUtil.randomCode("rc", 8).toLowerCase());
+                    created.setPromoCode(CryptoUtil.randomCode("CLN", 5));
+                    created.setStatus(AffiliateLinkStatus.ACTIVE);
+                    return linkRepository.save(created);
+                });
+
+        return buildSummary(link, null, c);
+    }
+
     @Transactional(readOnly = true)
     public List<AffiliateLinkSummary> listMyLinks(AuthenticatedUser blogger) {
         List<AffiliateLink> links = linkRepository.findByBloggerUserIdAndStatusNotOrderByCreatedAtDesc(blogger.userId(), AffiliateLinkStatus.ARCHIVED);
         if (links.isEmpty()) return List.of();
-        Set<Long> serviceIds = links.stream().map(AffiliateLink::getServiceId).collect(Collectors.toSet());
+        Set<Long> serviceIds = links.stream().map(AffiliateLink::getServiceId).filter(java.util.Objects::nonNull).collect(Collectors.toSet());
         Set<Long> clinicIds = links.stream().map(AffiliateLink::getClinicId).collect(Collectors.toSet());
-        Map<Long, ClinicService> services = serviceRepository.findAllById(serviceIds).stream()
-                .collect(Collectors.toMap(ClinicService::getId, Function.identity()));
+        Map<Long, ClinicService> services = serviceIds.isEmpty()
+                ? Collections.emptyMap()
+                : serviceRepository.findAllById(serviceIds).stream()
+                        .collect(Collectors.toMap(ClinicService::getId, Function.identity()));
         Map<Long, Clinic> clinics = clinicRepository.findAllById(clinicIds).stream()
                 .collect(Collectors.toMap(Clinic::getId, Function.identity()));
         return links.stream()
-                .filter(link -> services.containsKey(link.getServiceId()) && clinics.containsKey(link.getClinicId()))
-                .map(link -> buildSummary(link, services.get(link.getServiceId()), clinics.get(link.getClinicId())))
+                .filter(link -> clinics.containsKey(link.getClinicId()) && (link.getServiceId() == null || services.containsKey(link.getServiceId())))
+                .map(link -> buildSummary(link, link.getServiceId() != null ? services.get(link.getServiceId()) : null, clinics.get(link.getClinicId())))
                 .toList();
     }
 
@@ -231,7 +262,7 @@ public class AffiliateLinkService {
     public AffiliateLinkDetails getLinkDetails(AuthenticatedUser blogger, Long linkId) {
         AffiliateLink link = linkRepository.findByIdAndBloggerUserId(linkId, blogger.userId())
                 .orElseThrow(() -> new BusinessException(HttpStatus.NOT_FOUND, "Referral link not found"));
-        ClinicService s = serviceRepository.findById(link.getServiceId()).orElseThrow();
+        ClinicService s = link.getServiceId() != null ? serviceRepository.findById(link.getServiceId()).orElse(null) : null;
         Clinic c = clinicRepository.findById(link.getClinicId()).orElseThrow();
 
         List<Booking> bookings = bookingRepository.findByAffiliateLinkIdOrderByCreatedAtDesc(link.getId());
@@ -263,8 +294,11 @@ public class AffiliateLinkService {
         String base = props.websiteBaseUrl() != null ? props.websiteBaseUrl().replaceAll("/$", "") : "";
         String shareUrl = base + "/r/" + link.getRefCode();
 
+        String linkType = link.getLinkType() != null ? link.getLinkType() : (s == null ? "CLINIC" : "SERVICE");
+        String title = s != null ? s.getTitle() : "كل خدمات العيادة (" + c.getName() + ")";
+
         return new AffiliateLinkSummary(
-                link.getId(), s.getId(), s.getTitle(), c.getName(),
+                link.getId(), s != null ? s.getId() : null, c.getId(), linkType, title, c.getName(),
                 link.getRefCode(), link.getPromoCode(), shareUrl,
                 link.getStatus(), link.getClicksCount(),
                 total, pending, completed, convRate, earned, link.getCreatedAt()

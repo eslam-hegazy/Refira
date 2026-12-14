@@ -15,11 +15,14 @@ public class AffiliateLink {
     @Column(name = "blogger_user_id", nullable = false)
     private Long bloggerUserId;
 
-    @Column(name = "service_id", nullable = false)
+    @Column(name = "service_id")
     private Long serviceId;
 
     @Column(name = "clinic_id", nullable = false)
     private Long clinicId;
+
+    @Column(name = "link_type", nullable = false, length = 20)
+    private String linkType = "SERVICE";
 
     @Column(name = "ref_code", nullable = false, unique = true, length = 32)
     private String refCode;
@@ -49,6 +52,8 @@ public class AffiliateLink {
     public void setServiceId(Long serviceId) { this.serviceId = serviceId; }
     public Long getClinicId() { return clinicId; }
     public void setClinicId(Long clinicId) { this.clinicId = clinicId; }
+    public String getLinkType() { return linkType; }
+    public void setLinkType(String linkType) { this.linkType = linkType; }
     public String getRefCode() { return refCode; }
     public void setRefCode(String refCode) { this.refCode = refCode; }
     public String getPromoCode() { return promoCode; }

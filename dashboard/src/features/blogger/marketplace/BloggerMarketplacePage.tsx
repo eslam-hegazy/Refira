@@ -37,6 +37,7 @@ export function BloggerMarketplacePage() {
   const [totalElements, setTotalElements] = useState(0);
   const [loading, setLoading] = useState(true);
   const [generatingId, setGeneratingId] = useState<number | null>(null);
+  const [generatingClinicLinkId, setGeneratingClinicLinkId] = useState<number | null>(null);
   const [loadingClinicId, setLoadingClinicId] = useState<number | null>(null);
   const [generated, setGenerated] = useState<AffiliateLinkSummary | null>(null);
   const [clinicProfile, setClinicProfile] = useState<BloggerClinicProfile | null>(null);
@@ -70,6 +71,21 @@ export function BloggerMarketplacePage() {
       setError(extractErrorMessage(err));
     } finally {
       setGeneratingId(null);
+    }
+  };
+
+  const generateClinicLink = async (clinicId: number) => {
+    if (generatingClinicLinkId !== null) return;
+    setError('');
+    setGeneratingClinicLinkId(clinicId);
+    try {
+      const res = await api.post<ApiResponse<AffiliateLinkSummary>>('/api/v1/blogger/clinic-links', { clinicId });
+      setGenerated(res.data.data);
+      setClinicProfile(null);
+    } catch (err) {
+      setError(extractErrorMessage(err));
+    } finally {
+      setGeneratingClinicLinkId(null);
     }
   };
 
@@ -115,7 +131,11 @@ export function BloggerMarketplacePage() {
               <div>
                 <h3 className="text-base font-black text-[#0F4C5C] flex items-center gap-2">
                   <Link2 className="w-5 h-5 text-[#F59E0B]" />
-                  <span>{lang === 'ar' ? 'رابط التسويق الخاص بك للعرض' : 'Your Permanent Offer Referral Link'}</span>
+                  <span>
+                    {generated.linkType === 'CLINIC'
+                      ? (lang === 'ar' ? 'رابطك الدائم للعيادة بالكامل' : 'Your Permanent Full-Clinic Link')
+                      : (lang === 'ar' ? 'رابط التسويق الخاص بك للعرض' : 'Your Permanent Offer Referral Link')}
+                  </span>
                 </h3>
                 <p className="text-xs text-slate-500 mt-0.5">{generated.serviceTitle}</p>
               </div>
@@ -126,9 +146,13 @@ export function BloggerMarketplacePage() {
 
             <div className="p-3.5 rounded-2xl bg-[#EAF4F6] border border-[#0F4C5C]/20 space-y-2">
               <p className="text-[11px] font-bold text-[#0F4C5C]">
-                {lang === 'ar'
-                  ? 'هذا اللينك ثابت خاص بك لهذه الخدمة (لا يتكرر مع كل ضغطة):'
-                  : 'This is your single permanent link for this service:'}
+                {generated.linkType === 'CLINIC'
+                  ? (lang === 'ar'
+                      ? 'هذا اللينك ثابت للعيادة كلها — أي عميل يدخل منه ويحجز أي خدمة داخل العيادة تُحسب عمولتك تلقائياً:'
+                      : 'Permanent link for this entire clinic — any service booked by visitors from this link earns you commission:')
+                  : (lang === 'ar'
+                      ? 'هذا اللينك ثابت خاص بك لهذه الخدمة (لا يتكرر مع كل ضغطة):'
+                      : 'Permanent link for this service (never duplicates on click):')}
               </p>
               <div className="flex items-center gap-2">
                 <p className="flex-1 font-mono text-xs font-extrabold text-slate-900 bg-white px-3 py-2 rounded-xl border border-slate-200 break-all" dir="ltr">
@@ -254,12 +278,23 @@ export function BloggerMarketplacePage() {
                   </LoadingButton>
                   <LoadingButton
                     type="button"
+                    loading={generatingClinicLinkId === o.clinicId}
+                    disabled={generatingClinicLinkId !== null}
+                    onClick={() => void generateClinicLink(o.clinicId)}
+                    className="px-3 py-2.5 rounded-xl bg-indigo-50 hover:bg-indigo-100 text-indigo-800 font-extrabold text-xs"
+                    title={lang === 'ar' ? 'لينك للعيادة كلها' : 'Link for entire clinic'}
+                  >
+                    <Building2 className="w-4 h-4" />
+                    <span>{lang === 'ar' ? 'لينك العيادة' : 'Clinic Link'}</span>
+                  </LoadingButton>
+                  <LoadingButton
+                    type="button"
                     loading={loadingClinicId === o.clinicId}
                     disabled={loadingClinicId !== null}
                     onClick={() => void openClinicProfile(o.clinicId)}
                     className="px-3 py-2.5 rounded-xl bg-[#EAF4F6] text-[#0F4C5C] font-bold text-xs"
                   >
-                    {lang === 'ar' ? 'العيادة' : 'Clinic'}
+                    {lang === 'ar' ? 'التفاصيل' : 'Clinic'}
                   </LoadingButton>
                 </div>
               </div>
@@ -314,6 +349,27 @@ export function BloggerMarketplacePage() {
               <button type="button" onClick={() => setClinicProfile(null)} className="text-slate-400 hover:text-slate-700">
                 <X className="w-5 h-5" />
               </button>
+            </div>
+
+            {/* 1-Click Full Clinic Link Banner */}
+            <div className="flex flex-wrap items-center justify-between gap-3 p-3.5 rounded-2xl bg-indigo-50 border border-indigo-200">
+              <div className="text-xs text-indigo-950">
+                <p className="font-black">{lang === 'ar' ? 'روّج للعيادة بالكامل بلينك واحد!' : 'Promote this entire clinic with 1 link!'}</p>
+                <p className="text-[11px] text-indigo-800">
+                  {lang === 'ar'
+                    ? 'أي عميل يدخل من لينك العيادة ويحجز أي خدمة جواها، عمولتك بتتحسب تلقائياً.'
+                    : 'Any booking on any service at this clinic through your clinic link earns your commission.'}
+                </p>
+              </div>
+              <LoadingButton
+                type="button"
+                loading={generatingClinicLinkId === clinicProfile.id}
+                onClick={() => void generateClinicLink(clinicProfile.id)}
+                className="px-4 py-2 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-extrabold shrink-0"
+              >
+                <Link2 className="w-4 h-4" />
+                <span>{lang === 'ar' ? 'لينك العيادة كلها' : 'Get Full Clinic Link'}</span>
+              </LoadingButton>
             </div>
 
             {/* Address, Map & Phones */}

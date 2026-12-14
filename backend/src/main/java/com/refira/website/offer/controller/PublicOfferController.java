@@ -36,6 +36,14 @@ public class PublicOfferController {
         return ResponseEntity.ok().cacheControl(PUBLIC_CACHE).body(ApiResponse.ok(catalog.getOffer(offerToken)));
     }
 
+    @GetMapping("/clinics")
+    public ResponseEntity<ApiResponse<List<PublicClinicSummary>>> listClinics(
+            @RequestParam(required = false) String specialty,
+            @RequestParam(required = false) String city,
+            @RequestParam(required = false) String q) {
+        return ResponseEntity.ok().cacheControl(PUBLIC_CACHE).body(ApiResponse.ok(catalog.listClinics(specialty, city, q)));
+    }
+
     @GetMapping("/clinics/{clinicToken}")
     public ResponseEntity<ApiResponse<PublicClinicView>> getClinic(@PathVariable String clinicToken) {
         return ResponseEntity.ok().cacheControl(PUBLIC_CACHE).body(ApiResponse.ok(catalog.getClinic(clinicToken)));

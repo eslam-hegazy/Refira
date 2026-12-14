@@ -1,11 +1,31 @@
 export type Lang = 'ar' | 'en';
 
 export const SPECIALTIES = [
-  { key: 'DERMATOLOGY', ar: 'جلدية وليزر', en: 'Dermatology & Laser' },
+  { key: 'DERMATOLOGY', ar: 'جلدية وبشرة', en: 'Dermatology & Skin' },
+  { key: 'COSMETICS', ar: 'تجميل وعناية', en: 'Aesthetics & Cosmetics' },
+  { key: 'LASER', ar: 'ليزر وإزالة شعر', en: 'Laser & Hair Removal' },
   { key: 'DENTAL', ar: 'أسنان وتجميل', en: 'Dental & Cosmetic' },
   { key: 'PLASTIC_SURGERY', ar: 'جراحة تجميل', en: 'Plastic Surgery' },
-  { key: 'NUTRITION', ar: 'تغذية وعلاج السمنة', en: 'Nutrition' },
+  { key: 'HAIR_TRANSPLANT', ar: 'زراعة وعلاج الشعر', en: 'Hair Transplant' },
+  { key: 'NUTRITION', ar: 'تغذية وعلاج السمنة', en: 'Nutrition & Slimming' },
+  { key: 'OPHTHALMOLOGY', ar: 'عيون وليزك', en: 'Ophthalmology & LASIK' },
+  { key: 'OBGYN', ar: 'نساء وتوليد', en: 'OB/GYN' },
+  { key: 'ORTHOPEDICS', ar: 'عظام وعلاج طبيعي', en: 'Orthopedics & Physio' },
+  { key: 'ENT', ar: 'أنف وأذن وحنجرة', en: 'ENT' },
   { key: 'MULTI_SPECIALTY', ar: 'مركز متعدد التخصصات', en: 'Multi-Specialty Center' },
+] as const;
+
+export const CITIES_LIST = [
+  { key: 'Cairo', ar: 'القاهرة', en: 'Cairo' },
+  { key: 'Giza', ar: 'الجيزة', en: 'Giza' },
+  { key: 'Alexandria', ar: 'الإسكندرية', en: 'Alexandria' },
+  { key: 'New Cairo', ar: 'القاهرة الجديدة', en: 'New Cairo' },
+  { key: 'Nasr City', ar: 'مدينة نصر', en: 'Nasr City' },
+  { key: 'Maadi', ar: 'المعادي', en: 'Maadi' },
+  { key: 'Sheikh Zayed', ar: 'الشيخ زايد', en: 'Sheikh Zayed' },
+  { key: '6th of October', ar: '6 أكتوبر', en: '6th of October' },
+  { key: 'Mansoura', ar: 'المنصورة', en: 'Mansoura' },
+  { key: 'Tanta', ar: 'طنطا', en: 'Tanta' },
 ] as const;
 
 const CITIES: Record<string, { ar: string; en: string }> = {

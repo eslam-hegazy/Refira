@@ -52,6 +52,9 @@ public class Clinic {
     @Column(name = "clinic_doctors_json", columnDefinition = "TEXT")
     private String clinicDoctorsJson;
 
+    @Column(name = "social_links_json", columnDefinition = "TEXT")
+    private String socialLinksJson;
+
     @Column(name = "verified_at")
     private Instant verifiedAt;
 
@@ -128,6 +131,8 @@ public class Clinic {
     public void setMultiDoctor(boolean multiDoctor) { this.multiDoctor = multiDoctor; }
     public String getClinicDoctorsJson() { return clinicDoctorsJson; }
     public void setClinicDoctorsJson(String clinicDoctorsJson) { this.clinicDoctorsJson = clinicDoctorsJson; }
+    public String getSocialLinksJson() { return socialLinksJson; }
+    public void setSocialLinksJson(String socialLinksJson) { this.socialLinksJson = socialLinksJson; }
     public Instant getVerifiedAt() { return verifiedAt; }
     public void setVerifiedAt(Instant verifiedAt) { this.verifiedAt = verifiedAt; }
     public Long getVerifiedByAdminId() { return verifiedByAdminId; }

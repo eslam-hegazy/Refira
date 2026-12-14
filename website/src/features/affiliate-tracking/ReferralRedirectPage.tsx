@@ -3,7 +3,7 @@ import { Link, useNavigate, useParams } from 'react-router-dom';
 import { WebsiteLayout } from '../../components/layout/WebsiteLayout';
 import { Skeleton, SkeletonGroup } from '../../components/ui/Skeleton';
 import { Spinner } from '../../components/ui/Spinner';
-import { saveAttribution } from './attribution';
+import { saveAttribution, saveClinicAttribution } from './attribution';
 import { useLanguage } from '../../app/providers/LanguageContext';
 import { api, extractErrorMessage } from '../../services/api/client';
 import type { ApiResponse, ResolveReferral } from '../../services/api/types';
@@ -24,9 +24,19 @@ export function ReferralRedirectPage() {
       .get<ApiResponse<ResolveReferral>>(`/api/v1/public/r/${encodeURIComponent(refCode)}`)
       .then((res) => {
         const d = res.data.data;
-        saveAttribution(d.offerToken, d.refCode, d.attributionWindowDays || 14);
-        // Strictly navigate to clean, encrypted internal offer path (no raw IDs, no open redirect)
-        navigate(`/offers/${encodeURIComponent(d.offerToken)}`, { replace: true });
+        if (d.linkType === 'CLINIC' || (!d.offerToken && d.clinicToken)) {
+          if (d.clinicToken) {
+            saveClinicAttribution(d.clinicToken, d.refCode, d.attributionWindowDays || 14);
+            navigate(`/clinics/${encodeURIComponent(d.clinicToken)}`, { replace: true });
+            return;
+          }
+        }
+        if (d.offerToken) {
+          saveAttribution(d.offerToken, d.refCode, d.attributionWindowDays || 14);
+          navigate(`/offers/${encodeURIComponent(d.offerToken)}`, { replace: true });
+          return;
+        }
+        navigate('/offers', { replace: true });
       })
       .catch((err) => {
         setError(extractErrorMessage(err, lang === 'ar' ? 'رابط الإحالة غير صالح أو منتهي' : 'Referral link is invalid or expired'));

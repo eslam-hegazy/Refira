@@ -27,6 +27,8 @@ public class PublicAffiliateService {
 
     public record ResolveReferralResponse(
             String offerToken,
+            String clinicToken,
+            String linkType,
             String refCode,
             String promoCode,
             String redirectPath,
@@ -67,16 +69,20 @@ public class PublicAffiliateService {
             throw new BusinessException(HttpStatus.GONE, "Referral partner is not active");
         }
 
-        // Verify service and clinic are still eligible
-        PublicService service = serviceRepository.findById(link.getServiceId())
-                .orElseThrow(() -> new BusinessException(HttpStatus.NOT_FOUND, "Offer not found"));
-        if (!service.isPubliclyAvailable()) {
-            throw new BusinessException(HttpStatus.GONE, "Offer is currently unavailable");
-        }
         PublicClinic clinic = clinicRepository.findById(link.getClinicId())
                 .orElseThrow(() -> new BusinessException(HttpStatus.NOT_FOUND, "Clinic not found"));
         if (!clinic.isEligibleForBookings()) {
             throw new BusinessException(HttpStatus.GONE, "Clinic is not currently accepting bookings");
+        }
+
+        // For service-specific links, verify the service is still eligible
+        PublicService service = null;
+        if (link.getServiceId() != null) {
+            service = serviceRepository.findById(link.getServiceId())
+                    .orElseThrow(() -> new BusinessException(HttpStatus.NOT_FOUND, "Offer not found"));
+            if (!service.isPubliclyAvailable()) {
+                throw new BusinessException(HttpStatus.GONE, "Offer is currently unavailable");
+            }
         }
 
         // 30-minute click deduplication per (IP + User-Agent + affiliate_link_id)
@@ -92,9 +98,13 @@ public class PublicAffiliateService {
         }
 
         int windowDays = readIntSetting("attribution_window_days", 14);
+        String clinicToken = idCipher.encodeClinicId(clinic.getId());
+        if (service == null) {
+            return new ResolveReferralResponse(null, clinicToken, "CLINIC", link.getRefCode(), link.getPromoCode(), "/clinics/" + clinicToken, windowDays);
+        }
         String offerToken = idCipher.encodeOfferId(service.getId());
         String internalPath = "/offers/" + offerToken;
-        return new ResolveReferralResponse(offerToken, link.getRefCode(), link.getPromoCode(), internalPath, windowDays);
+        return new ResolveReferralResponse(offerToken, clinicToken, "SERVICE", link.getRefCode(), link.getPromoCode(), internalPath, windowDays);
     }
 
     private int readIntSetting(String key, int fallback) {

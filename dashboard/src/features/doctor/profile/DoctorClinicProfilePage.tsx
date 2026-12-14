@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import { Building2, CheckCircle2, ExternalLink, ImagePlus, MapPin, Phone, Plus, Trash2, Users } from 'lucide-react';
+import { Building2, CheckCircle2, ExternalLink, ImagePlus, Images, MapPin, Phone, Plus, Share2, Trash2, Users } from 'lucide-react';
 import { StatusBadge } from '../../../components/ui/StatusBadge';
 import { Skeleton, SkeletonGroup } from '../../../components/ui/Skeleton';
 import { LoadingButton, Spinner } from '../../../components/ui/Spinner';
@@ -8,7 +8,22 @@ import { useLanguage } from '../../../app/providers/LanguageContext';
 import { parseDoctors, tCurrency, tSpecialty } from '../../../lib/i18n/labels';
 import { compressImageForUpload } from '../../../lib/utils/imageCompress';
 import { api, extractErrorMessage } from '../../../services/api/client';
-import type { ApiResponse, Clinic } from '../../../services/api/types';
+import type { ApiResponse, Clinic, ClinicPostItem } from '../../../services/api/types';
+
+interface SocialLinkItem {
+  platform: string;
+  url: string;
+}
+
+function parseSocialLinks(raw?: string): SocialLinkItem[] {
+  if (!raw) return [];
+  try {
+    const arr = JSON.parse(raw);
+    return Array.isArray(arr) ? arr : [];
+  } catch {
+    return [];
+  }
+}
 
 export function DoctorClinicProfilePage() {
   const { lang } = useLanguage();
@@ -24,6 +39,15 @@ export function DoctorClinicProfilePage() {
   const [acceptingBookings, setAcceptingBookings] = useState(true);
   const [isMultiDoctor, setIsMultiDoctor] = useState(false);
   const [clinicDoctors, setClinicDoctors] = useState<{ name: string; title: string }[]>([]);
+  const [socialLinks, setSocialLinks] = useState<SocialLinkItem[]>([{ platform: 'INSTAGRAM', url: '' }]);
+  const [posts, setPosts] = useState<ClinicPostItem[]>([]);
+  const [postTitle, setPostTitle] = useState('');
+  const [postDesc, setPostDesc] = useState('');
+  const [postBeforeUrl, setPostBeforeUrl] = useState('');
+  const [postAfterUrl, setPostAfterUrl] = useState('');
+  const [uploadingPostImg, setUploadingPostImg] = useState<'before' | 'after' | null>(null);
+  const [publishingPost, setPublishingPost] = useState(false);
+  const [postMsg, setPostMsg] = useState<{ type: 'ok' | 'err'; text: string } | null>(null);
   const [uploadingPhoto, setUploadingPhoto] = useState(false);
   const [saving, setSaving] = useState(false);
   const [msg, setMsg] = useState<{ type: 'ok' | 'err'; text: string } | null>(null);
@@ -54,6 +78,8 @@ export function DoctorClinicProfilePage() {
         const parsedDocs = parseDoctors(c.clinicDoctorsJson);
         setIsMultiDoctor(Boolean(c.multiDoctor) || parsedDocs.length > 0);
         setClinicDoctors(parsedDocs.length > 0 ? parsedDocs.map((d) => ({ name: d.name, title: d.title ?? '' })) : [{ name: '', title: '' }]);
+        const parsedSocials = parseSocialLinks(c.socialLinksJson);
+        setSocialLinks(parsedSocials.length > 0 ? parsedSocials : [{ platform: 'INSTAGRAM', url: '' }]);
       })
       .catch((err) => {
         if (!cancelled) setMsg({ type: 'err', text: extractErrorMessage(err) });
@@ -61,6 +87,12 @@ export function DoctorClinicProfilePage() {
       .finally(() => {
         if (!cancelled) setLoading(false);
       });
+    api
+      .get<ApiResponse<ClinicPostItem[]>>('/api/v1/doctor/clinic/posts')
+      .then((r) => {
+        if (!cancelled) setPosts(r.data.data);
+      })
+      .catch(() => {});
     return () => {
       cancelled = true;
     };
@@ -97,6 +129,64 @@ export function DoctorClinicProfilePage() {
     setClinicDoctors((prev) => prev.map((d, i) => (i === idx ? { ...d, ...patch } : d)));
   const removeDoctorRow = (idx: number) => setClinicDoctors((prev) => prev.filter((_, i) => i !== idx));
 
+  const addSocialRow = () => setSocialLinks((prev) => [...prev, { platform: 'FACEBOOK', url: '' }]);
+  const updateSocialRow = (idx: number, patch: Partial<SocialLinkItem>) =>
+    setSocialLinks((prev) => prev.map((s, i) => (i === idx ? { ...s, ...patch } : s)));
+  const removeSocialRow = (idx: number) => setSocialLinks((prev) => prev.filter((_, i) => i !== idx));
+
+  const uploadPostImage = async (which: 'before' | 'after', file: File | undefined) => {
+    if (!file) return;
+    setUploadingPostImg(which);
+    setPostMsg(null);
+    try {
+      const prepared = await compressImageForUpload(file);
+      const form = new FormData();
+      form.append('file', prepared);
+      const res = await api.post<ApiResponse<{ url: string }>>('/api/v1/uploads/clinic-photos', form);
+      if (which === 'before') setPostBeforeUrl(res.data.data.url);
+      else setPostAfterUrl(res.data.data.url);
+    } catch (err) {
+      setPostMsg({ type: 'err', text: extractErrorMessage(err) });
+    } finally {
+      setUploadingPostImg(null);
+    }
+  };
+
+  const handlePublishPost = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (publishingPost || !postTitle.trim() || !postAfterUrl.trim()) return;
+    setPublishingPost(true);
+    setPostMsg(null);
+    try {
+      const res = await api.post<ApiResponse<ClinicPostItem>>('/api/v1/doctor/clinic/posts', {
+        title: postTitle.trim(),
+        description: postDesc.trim() || undefined,
+        specialty: clinic?.specialty,
+        beforeImageUrl: postBeforeUrl.trim() || undefined,
+        afterImageUrl: postAfterUrl.trim(),
+      });
+      setPosts((prev) => [res.data.data, ...prev]);
+      setPostTitle('');
+      setPostDesc('');
+      setPostBeforeUrl('');
+      setPostAfterUrl('');
+      setPostMsg({ type: 'ok', text: lang === 'ar' ? 'تم نشر الحالة في معرض العيادة بنجاح ✓' : 'Before/After post published ✓' });
+    } catch (err) {
+      setPostMsg({ type: 'err', text: extractErrorMessage(err) });
+    } finally {
+      setPublishingPost(false);
+    }
+  };
+
+  const handleDeletePost = async (postId: number) => {
+    try {
+      await api.delete(`/api/v1/doctor/clinic/posts/${postId}`);
+      setPosts((prev) => prev.filter((p) => p.id !== postId));
+    } catch (err) {
+      setPostMsg({ type: 'err', text: extractErrorMessage(err) });
+    }
+  };
+
   const handleSave = async (e: React.FormEvent) => {
     e.preventDefault();
     if (saving || uploadingPhoto) return;
@@ -114,6 +204,9 @@ export function DoctorClinicProfilePage() {
       const cleanedDoctors = clinicDoctors
         .map((d) => ({ name: d.name.trim(), title: d.title.trim() }))
         .filter((d) => d.name.length > 0);
+      const cleanedSocials = socialLinks
+        .map((s) => ({ platform: s.platform, url: s.url.trim() }))
+        .filter((s) => s.url.length > 0);
       const res = await api.patch<ApiResponse<Clinic>>('/api/v1/doctor/clinic', {
         name,
         address,
@@ -124,6 +217,7 @@ export function DoctorClinicProfilePage() {
         acceptingBookings,
         isMultiDoctor: isMultiDoctor && cleanedDoctors.length > 0,
         clinicDoctorsJson: isMultiDoctor && cleanedDoctors.length > 0 ? JSON.stringify(cleanedDoctors) : '',
+        socialLinksJson: cleanedSocials.length > 0 ? JSON.stringify(cleanedSocials) : '',
       });
       setClinic(res.data.data);
       setMsg({ type: 'ok', text: lang === 'ar' ? 'تم حفظ بيانات العيادة بنجاح' : 'Clinic profile updated!' });
@@ -422,6 +516,57 @@ export function DoctorClinicProfilePage() {
               )}
             </div>
 
+            {/* Clinic Social Media Accounts */}
+            <div className="p-4 rounded-xl bg-slate-50 border border-slate-200 space-y-3">
+              <div className="flex items-center justify-between">
+                <div className="flex items-center gap-2 text-sm font-extrabold text-[#0F4C5C]">
+                  <Share2 className="w-4 h-4" />
+                  <span>{lang === 'ar' ? 'حسابات السوشيال ميديا للعيادة (تظهر للمرضى لزيادة الثقة)' : 'Clinic Social Media Links'}</span>
+                </div>
+                <button
+                  type="button"
+                  onClick={addSocialRow}
+                  className="inline-flex items-center gap-1 text-xs font-extrabold text-[#0F4C5C] hover:underline"
+                >
+                  <Plus className="w-3.5 h-3.5" />
+                  <span>{lang === 'ar' ? 'إضافة حساب' : 'Add Account'}</span>
+                </button>
+              </div>
+              <div className="space-y-2">
+                {socialLinks.map((sl, idx) => (
+                  <div key={idx} className="flex flex-col sm:flex-row gap-2">
+                    <select
+                      value={sl.platform}
+                      onChange={(e) => updateSocialRow(idx, { platform: e.target.value })}
+                      className="sm:w-40 px-3 py-2 rounded-xl border border-slate-300 bg-white text-xs font-bold"
+                    >
+                      <option value="INSTAGRAM">Instagram</option>
+                      <option value="FACEBOOK">Facebook</option>
+                      <option value="TIKTOK">TikTok</option>
+                      <option value="YOUTUBE">YouTube</option>
+                      <option value="WEBSITE">{lang === 'ar' ? 'موقع إلكتروني' : 'Website'}</option>
+                    </select>
+                    <input
+                      value={sl.url}
+                      onChange={(e) => updateSocialRow(idx, { url: e.target.value })}
+                      placeholder="https://instagram.com/yourclinic"
+                      dir="ltr"
+                      className="flex-1 px-3 py-2 rounded-xl border border-slate-300 bg-white text-xs"
+                    />
+                    {socialLinks.length > 1 && (
+                      <button
+                        type="button"
+                        onClick={() => removeSocialRow(idx)}
+                        className="p-2 rounded-xl text-rose-600 hover:bg-rose-50 self-end sm:self-center"
+                      >
+                        <Trash2 className="w-4 h-4" />
+                      </button>
+                    )}
+                  </div>
+                ))}
+              </div>
+            </div>
+
             <label className="flex items-center gap-3 p-3.5 rounded-xl bg-slate-50 border border-slate-200 cursor-pointer">
               <input
                 type="checkbox"
@@ -458,6 +603,129 @@ export function DoctorClinicProfilePage() {
               {lang === 'ar' ? 'حفظ التغييرات' : 'Save Changes'}
             </LoadingButton>
           </form>
+
+          {/* Clinic Before & After Posts / Showcase Gallery */}
+          <div className="bg-white rounded-2xl border border-slate-200 p-6 space-y-5">
+            <div className="flex items-center gap-2.5">
+              <div className="w-9 h-9 rounded-xl bg-amber-50 text-amber-700 flex items-center justify-center">
+                <Images className="w-5 h-5" />
+              </div>
+              <div>
+                <h2 className="text-base font-black text-slate-900">
+                  {lang === 'ar' ? 'بوستات وحالات قبل وبعد (معرض أعمال العيادة)' : 'Clinic Before & After Posts Gallery'}
+                </h2>
+                <p className="text-xs text-slate-500">
+                  {lang === 'ar'
+                    ? 'ارفع صور لحالاتك السابقة (قبل وبعد أو صورة النتيجة) لتظهر في صفحة عيادتك وتبني ثقة فورية مع المريض'
+                    : 'Upload real before & after results to showcase on your public clinic page and boost patient trust'}
+                </p>
+              </div>
+            </div>
+
+            <form onSubmit={handlePublishPost} className="p-4 rounded-2xl bg-slate-50 border border-slate-200 space-y-3 text-sm">
+              <div className="grid sm:grid-cols-2 gap-3">
+                <input
+                  required
+                  value={postTitle}
+                  onChange={(e) => setPostTitle(e.target.value)}
+                  placeholder={lang === 'ar' ? 'عنوان الحالة (مثلاً: نتيجة جلسة فراكشنال ليزر بعد 3 أسابيع)' : 'Case title'}
+                  className="px-3.5 py-2.5 rounded-xl border border-slate-300 bg-white text-xs font-bold"
+                />
+                <input
+                  value={postDesc}
+                  onChange={(e) => setPostDesc(e.target.value)}
+                  placeholder={lang === 'ar' ? 'وصف مختصر للحالة (اختياري)' : 'Short description (optional)'}
+                  className="px-3.5 py-2.5 rounded-xl border border-slate-300 bg-white text-xs"
+                />
+              </div>
+
+              <div className="grid sm:grid-cols-2 gap-3">
+                <label className="flex items-center justify-between gap-2 p-3 rounded-xl border border-dashed border-slate-300 bg-white cursor-pointer hover:border-[#0F4C5C]">
+                  <span className="text-xs font-bold text-slate-700">
+                    {uploadingPostImg === 'before'
+                      ? (lang === 'ar' ? 'جاري رفع صورة قبل...' : 'Uploading before...')
+                      : postBeforeUrl
+                        ? (lang === 'ar' ? '✓ تم رفع صورة قبل (اضغط للتغيير)' : '✓ Before photo uploaded')
+                        : (lang === 'ar' ? 'رفع صورة "قبل" (اختياري)' : 'Upload "Before" photo (optional)')}
+                  </span>
+                  <ImagePlus className="w-4 h-4 text-[#0F4C5C]" />
+                  <input type="file" accept="image/*" className="hidden" onChange={(e) => void uploadPostImage('before', e.target.files?.[0])} />
+                </label>
+
+                <label className="flex items-center justify-between gap-2 p-3 rounded-xl border border-dashed border-amber-400 bg-amber-50/40 cursor-pointer hover:border-amber-600">
+                  <span className="text-xs font-bold text-amber-950">
+                    {uploadingPostImg === 'after'
+                      ? (lang === 'ar' ? 'جاري رفع صورة النتيجة...' : 'Uploading after...')
+                      : postAfterUrl
+                        ? (lang === 'ar' ? '✓ تم رفع صورة "بعد" / النتيجة' : '✓ After photo uploaded')
+                        : (lang === 'ar' ? 'رفع صورة "بعد" / النتيجة *' : 'Upload "After" / Result photo *')}
+                  </span>
+                  <ImagePlus className="w-4 h-4 text-amber-700" />
+                  <input type="file" accept="image/*" className="hidden" onChange={(e) => void uploadPostImage('after', e.target.files?.[0])} />
+                </label>
+              </div>
+
+              {postMsg && (
+                <p className={`text-xs font-bold ${postMsg.type === 'ok' ? 'text-emerald-700' : 'text-rose-600'}`}>
+                  {postMsg.text}
+                </p>
+              )}
+
+              <LoadingButton
+                type="submit"
+                loading={publishingPost}
+                disabled={!postTitle.trim() || !postAfterUrl.trim() || uploadingPostImg != null}
+                loadingText={lang === 'ar' ? 'جاري النشر...' : 'Publishing...'}
+                className="px-5 py-2 rounded-xl bg-[#F59E0B] hover:bg-[#D97706] text-slate-950 font-extrabold text-xs"
+              >
+                <Plus className="w-4 h-4" />
+                <span>{lang === 'ar' ? 'نشر الحالة في معرض العيادة' : 'Publish Before/After Post'}</span>
+              </LoadingButton>
+            </form>
+
+            {posts.length === 0 ? (
+              <p className="text-xs text-slate-500 text-center py-6">
+                {lang === 'ar' ? 'لم تقم بنشر أي حالات قبل وبعد حتى الآن.' : 'No before/after posts published yet.'}
+              </p>
+            ) : (
+              <div className="grid sm:grid-cols-2 lg:grid-cols-3 gap-4">
+                {posts.map((p) => (
+                  <div key={p.id} className="rounded-2xl border border-slate-200 overflow-hidden bg-white flex flex-col">
+                    <div className={`grid ${p.beforeImageUrl ? 'grid-cols-2' : 'grid-cols-1'} gap-0.5 bg-slate-100 h-40`}>
+                      {p.beforeImageUrl && (
+                        <div className="relative h-full overflow-hidden">
+                          <img src={p.beforeImageUrl} alt="Before" className="w-full h-full object-cover" />
+                          <span className="absolute top-1.5 start-1.5 px-2 py-0.5 rounded-md bg-slate-900/75 text-white text-[10px] font-bold">
+                            {lang === 'ar' ? 'قبل' : 'Before'}
+                          </span>
+                        </div>
+                      )}
+                      <div className="relative h-full overflow-hidden">
+                        <img src={p.afterImageUrl} alt={p.title} className="w-full h-full object-cover" />
+                        <span className="absolute top-1.5 start-1.5 px-2 py-0.5 rounded-md bg-emerald-600/90 text-white text-[10px] font-bold">
+                          {p.beforeImageUrl ? (lang === 'ar' ? 'بعد' : 'After') : (lang === 'ar' ? 'النتيجة' : 'Result')}
+                        </span>
+                      </div>
+                    </div>
+                    <div className="p-3 flex items-start justify-between gap-2">
+                      <div className="min-w-0">
+                        <p className="text-xs font-extrabold text-slate-900 truncate">{p.title}</p>
+                        {p.description && <p className="text-[11px] text-slate-500 line-clamp-2 mt-0.5">{p.description}</p>}
+                      </div>
+                      <button
+                        type="button"
+                        onClick={() => void handleDeletePost(p.id)}
+                        className="p-1.5 rounded-lg text-rose-600 hover:bg-rose-50 shrink-0"
+                        title={lang === 'ar' ? 'حذف الحالة' : 'Delete post'}
+                      >
+                        <Trash2 className="w-3.5 h-3.5" />
+                      </button>
+                    </div>
+                  </div>
+                ))}
+              </div>
+            )}
+          </div>
         </>
       )}
 

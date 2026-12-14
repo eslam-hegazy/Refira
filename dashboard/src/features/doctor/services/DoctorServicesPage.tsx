@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import { CalendarClock, Clock, Pencil, Plus, Stethoscope, Trash2, X } from 'lucide-react';
+import { CalendarClock, Clock, ImagePlus, Images, Pencil, Plus, Stethoscope, Trash2, X } from 'lucide-react';
 import { StatusBadge } from '../../../components/ui/StatusBadge';
 import { Pagination, paginateSlice } from '../../../components/ui/Pagination';
 import { SkeletonList } from '../../../components/ui/Skeleton';
@@ -15,8 +15,24 @@ import {
   type ParsedDoctor,
   type ParsedSlot,
 } from '../../../lib/i18n/labels';
+import { compressImageForUpload } from '../../../lib/utils/imageCompress';
 import { api, extractErrorMessage } from '../../../services/api/client';
 import type { ApiResponse, ClinicServiceItem } from '../../../services/api/types';
+
+interface PortfolioItem {
+  imageUrl: string;
+  caption?: string;
+}
+
+function parsePortfolio(raw?: string): PortfolioItem[] {
+  if (!raw) return [];
+  try {
+    const arr = JSON.parse(raw);
+    return Array.isArray(arr) ? arr : [];
+  } catch {
+    return [];
+  }
+}
 
 export function DoctorServicesPage() {
   const { lang } = useLanguage();
@@ -38,6 +54,8 @@ export function DoctorServicesPage() {
   const [waitingTimeMinutes, setWaitingTimeMinutes] = useState('15');
   const [slots, setSlots] = useState<ParsedSlot[]>([{ day: 'SAT', from: '14:00', to: '20:00', slotMinutes: 30 }]);
   const [doctors, setDoctors] = useState<ParsedDoctor[]>([{ name: '', title: '' }]);
+  const [portfolio, setPortfolio] = useState<PortfolioItem[]>([]);
+  const [uploadingPortfolio, setUploadingPortfolio] = useState(false);
   const [description, setDescription] = useState('');
   const [error, setError] = useState('');
   const [msg, setMsg] = useState('');
@@ -76,6 +94,7 @@ export function DoctorServicesPage() {
     setWaitingTimeMinutes('15');
     setSlots([{ day: 'SAT', from: '14:00', to: '20:00', slotMinutes: 30 }]);
     setDoctors([{ name: '', title: '' }]);
+    setPortfolio([]);
     setDescription('');
     setError('');
   };
@@ -93,6 +112,7 @@ export function DoctorServicesPage() {
     setSlots(parsedSlots.length > 0 ? parsedSlots : [{ day: 'SAT', from: '14:00', to: '20:00', slotMinutes: 30 }]);
     const parsedDocs = parseDoctors(s.performingDoctors);
     setDoctors(parsedDocs.length > 0 ? parsedDocs : [{ name: '', title: '' }]);
+    setPortfolio(parsePortfolio(s.portfolioJson));
     setDescription(s.description ?? '');
     setError('');
     setMsg('');
@@ -108,6 +128,26 @@ export function DoctorServicesPage() {
   const updateDoctor = (idx: number, patch: Partial<ParsedDoctor>) =>
     setDoctors((p) => p.map((d, i) => (i === idx ? { ...d, ...patch } : d)));
   const removeDoctor = (idx: number) => setDoctors((p) => p.filter((_, i) => i !== idx));
+
+  const uploadPortfolioPhoto = async (file: File | undefined) => {
+    if (!file) return;
+    setUploadingPortfolio(true);
+    setError('');
+    try {
+      const prepared = await compressImageForUpload(file);
+      const form = new FormData();
+      form.append('file', prepared);
+      const res = await api.post<ApiResponse<{ url: string }>>('/api/v1/uploads/clinic-photos', form);
+      setPortfolio((prev) => [...prev, { imageUrl: res.data.data.url, caption: '' }]);
+    } catch (err) {
+      setError(extractErrorMessage(err));
+    } finally {
+      setUploadingPortfolio(false);
+    }
+  };
+  const updatePortfolioCaption = (idx: number, caption: string) =>
+    setPortfolio((prev) => prev.map((it, i) => (i === idx ? { ...it, caption } : it)));
+  const removePortfolioItem = (idx: number) => setPortfolio((prev) => prev.filter((_, i) => i !== idx));
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -126,6 +166,7 @@ export function DoctorServicesPage() {
       waitingTimeMinutes: waitingTimeMinutes ? Number(waitingTimeMinutes) : undefined,
       availableSlots: validSlots.length > 0 ? JSON.stringify(validSlots) : undefined,
       performingDoctors: validDoctors.length > 0 ? JSON.stringify(validDoctors) : undefined,
+      portfolioJson: portfolio.length > 0 ? JSON.stringify(portfolio) : '',
       description,
     };
     setSubmitting(true);
@@ -205,10 +246,18 @@ export function DoctorServicesPage() {
         <div className="grid sm:grid-cols-2 lg:grid-cols-3 gap-4">
           <input required value={title} onChange={(e) => setTitle(e.target.value)} placeholder={lang === 'ar' ? 'اسم الخدمة (مثلاً: جلسة هيدرافيشل) *' : 'Service Title *'} className="px-3.5 py-2.5 rounded-xl border border-slate-300" />
           <select value={specialty} onChange={(e) => setSpecialty(e.target.value)} className="px-3.5 py-2.5 rounded-xl border border-slate-300 bg-white">
-            <option value="DERMATOLOGY">{lang === 'ar' ? 'جلدية وليزر' : 'Dermatology'}</option>
-            <option value="DENTAL">{lang === 'ar' ? 'أسنان وتجميل' : 'Dental'}</option>
+            <option value="DERMATOLOGY">{lang === 'ar' ? 'جلدية وبشرة' : 'Dermatology & Skin'}</option>
+            <option value="COSMETICS">{lang === 'ar' ? 'تجميل وعناية' : 'Aesthetics & Cosmetics'}</option>
+            <option value="LASER">{lang === 'ar' ? 'ليزر وإزالة شعر' : 'Laser & Hair Removal'}</option>
+            <option value="DENTAL">{lang === 'ar' ? 'أسنان وتجميل' : 'Dental & Cosmetic'}</option>
             <option value="PLASTIC_SURGERY">{lang === 'ar' ? 'جراحة تجميل' : 'Plastic Surgery'}</option>
-            <option value="NUTRITION">{lang === 'ar' ? 'تغذية' : 'Nutrition'}</option>
+            <option value="HAIR_TRANSPLANT">{lang === 'ar' ? 'زراعة وعلاج الشعر' : 'Hair Transplant'}</option>
+            <option value="NUTRITION">{lang === 'ar' ? 'تغذية وعلاج السمنة' : 'Nutrition & Slimming'}</option>
+            <option value="OPHTHALMOLOGY">{lang === 'ar' ? 'عيون وليزك' : 'Ophthalmology & LASIK'}</option>
+            <option value="OBGYN">{lang === 'ar' ? 'نساء وتوليد' : 'OB/GYN'}</option>
+            <option value="ORTHOPEDICS">{lang === 'ar' ? 'عظام وعلاج طبيعي' : 'Orthopedics & Physio'}</option>
+            <option value="ENT">{lang === 'ar' ? 'أنف وأذن وحنجرة' : 'ENT'}</option>
+            <option value="MULTI_SPECIALTY">{lang === 'ar' ? 'مركز متعدد التخصصات' : 'Multi-Specialty Center'}</option>
           </select>
           <input type="number" value={originalPrice} onChange={(e) => setOriginalPrice(e.target.value)} placeholder={lang === 'ar' ? `السعر الأصلي (${cur} — اختياري)` : `Original Price (${cur})`} className="px-3.5 py-2.5 rounded-xl border border-slate-300" />
           <input type="number" required min="1" value={offerPrice} onChange={(e) => setOfferPrice(e.target.value)} placeholder={lang === 'ar' ? `سعر العرض (${cur}) *` : `Offer Price (${cur}) *`} className="px-3.5 py-2.5 rounded-xl border border-slate-300" />
@@ -324,6 +373,45 @@ export function DoctorServicesPage() {
               </div>
             ))}
           </div>
+        </div>
+
+        {/* Service Portfolio Gallery (Past Work / Before & After) */}
+        <div className="space-y-2.5 pt-2 border-t border-slate-100">
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <label className="text-xs font-extrabold text-[#0F4C5C] flex items-center gap-1.5">
+              <Images className="w-4 h-4" />
+              <span>{lang === 'ar' ? 'بورتفوليو الخدمة (صور شغل سابق / قبل وبعد لبناء ثقة المريض)' : 'Service Portfolio (Past Work / Before & After Photos)'}</span>
+            </label>
+            <label className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-[#EAF4F6] hover:bg-[#D8ECEF] text-[#0F4C5C] text-xs font-extrabold cursor-pointer">
+              <ImagePlus className="w-3.5 h-3.5" />
+              <span>{uploadingPortfolio ? (lang === 'ar' ? 'جاري الرفع...' : 'Uploading...') : (lang === 'ar' ? 'إضافة صورة للبورتفوليو' : 'Add Portfolio Photo')}</span>
+              <input type="file" accept="image/*" className="hidden" disabled={uploadingPortfolio} onChange={(e) => void uploadPortfolioPhoto(e.target.files?.[0])} />
+            </label>
+          </div>
+          {portfolio.length > 0 && (
+            <div className="grid grid-cols-2 sm:grid-cols-3 gap-3">
+              {portfolio.map((item, idx) => (
+                <div key={idx} className="rounded-xl border border-slate-200 bg-slate-50 overflow-hidden flex flex-col">
+                  <div className="relative h-28 bg-slate-200">
+                    <img src={item.imageUrl} alt={item.caption || 'Portfolio'} className="w-full h-full object-cover" />
+                    <button
+                      type="button"
+                      onClick={() => removePortfolioItem(idx)}
+                      className="absolute top-1.5 end-1.5 p-1 rounded-lg bg-rose-600 text-white hover:bg-rose-700"
+                    >
+                      <X className="w-3.5 h-3.5" />
+                    </button>
+                  </div>
+                  <input
+                    value={item.caption ?? ''}
+                    onChange={(e) => updatePortfolioCaption(idx, e.target.value)}
+                    placeholder={lang === 'ar' ? 'وصف الصورة (اختياري)' : 'Caption (optional)'}
+                    className="px-2.5 py-1.5 text-[11px] bg-white border-t border-slate-200"
+                  />
+                </div>
+              ))}
+            </div>
+          )}
         </div>
 
         <textarea value={description} onChange={(e) => setDescription(e.target.value)} rows={2} placeholder={lang === 'ar' ? 'وصف العرض والتفاصيل...' : 'Service description...'} className="w-full px-3.5 py-2.5 rounded-xl border border-slate-300" />

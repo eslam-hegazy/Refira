@@ -36,7 +36,8 @@ public class ClinicController {
             @Size(max = 300) String additionalPhones,
             Boolean acceptingBookings,
             Boolean isMultiDoctor,
-            @Size(max = 4000) String clinicDoctorsJson
+            @Size(max = 4000) String clinicDoctorsJson,
+            @Size(max = 4000) String socialLinksJson
     ) {}
 
     public record AdminUpdateClinicRequest(
@@ -80,6 +81,7 @@ public class ClinicController {
         if (req.acceptingBookings() != null) clinic.setAcceptingBookings(req.acceptingBookings());
         if (req.isMultiDoctor() != null) clinic.setMultiDoctor(req.isMultiDoctor());
         if (req.clinicDoctorsJson() != null) clinic.setClinicDoctorsJson(req.clinicDoctorsJson().trim());
+        if (req.socialLinksJson() != null) clinic.setSocialLinksJson(req.socialLinksJson().trim());
         if (clinic.getImageUrl() == null || clinic.getImageUrl().isBlank()) {
             throw new BusinessException(HttpStatus.BAD_REQUEST, "Clinic photo is required");
         }

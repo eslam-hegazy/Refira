@@ -5,6 +5,31 @@ export interface ApiResponse<T> {
   errors?: Record<string, string>;
 }
 
+export interface PublicClinicPost {
+  id: number;
+  title: string;
+  description?: string | null;
+  specialty?: string | null;
+  beforeImageUrl?: string | null;
+  afterImageUrl: string;
+  createdAt?: string;
+}
+
+export interface PublicClinicSummary {
+  clinicToken: string;
+  name: string;
+  specialty: string;
+  specialties: string[];
+  city: string;
+  address?: string;
+  imageUrl?: string;
+  verified: boolean;
+  socialLinksJson?: string;
+  offersCount: number;
+  minPrice?: number | null;
+  postsCount: number;
+}
+
 export interface PublicOffer {
   offerToken: string;
   clinicToken: string;
@@ -25,6 +50,8 @@ export interface PublicOffer {
   waitingTimeMinutes?: number;
   availableSlots?: string;
   performingDoctors?: string;
+  portfolioJson?: string;
+  bookingsCount?: number;
 }
 
 export interface PublicClinic {
@@ -39,11 +66,15 @@ export interface PublicClinic {
   additionalPhones?: string;
   licenseNumber?: string;
   verified: boolean;
+  socialLinksJson?: string;
   offers: PublicOffer[];
+  posts?: PublicClinicPost[];
 }
 
 export interface ResolveReferral {
-  offerToken: string;
+  offerToken?: string | null;
+  clinicToken?: string | null;
+  linkType?: 'SERVICE' | 'CLINIC' | string;
   refCode: string;
   promoCode?: string;
   redirectPath: string;

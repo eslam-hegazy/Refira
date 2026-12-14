@@ -125,7 +125,7 @@ public class PublicBookingService {
         }
 
         // Server-side attribution resolution: manual promoCode takes priority over refCode
-        PublicAffiliateLink attributedLink = resolveEligibleLink(req, service.getId());
+        PublicAffiliateLink attributedLink = resolveEligibleLink(req, service.getId(), clinic.getId());
 
         // Fraud guard: self-referral phone block & repeat-patient commission cooldown
         Long bloggerId = null;
@@ -240,22 +240,29 @@ public class PublicBookingService {
         );
     }
 
-    private PublicAffiliateLink resolveEligibleLink(CreatePublicBookingRequest req, Long serviceId) {
+    private PublicAffiliateLink resolveEligibleLink(CreatePublicBookingRequest req, Long serviceId, Long clinicId) {
         if (req.promoCode() != null && !req.promoCode().isBlank()) {
             var byPromo = linkRepository.findByPromoCodeIgnoreCase(req.promoCode().trim());
-            if (byPromo.isPresent() && "ACTIVE".equals(byPromo.get().getStatus())
-                    && byPromo.get().getServiceId().equals(serviceId)) {
+            if (byPromo.isPresent() && linkMatchesService(byPromo.get(), serviceId, clinicId)) {
                 return byPromo.get();
             }
         }
         if (req.refCode() != null && !req.refCode().isBlank()) {
             var byRef = linkRepository.findByRefCodeIgnoreCase(req.refCode().trim());
-            if (byRef.isPresent() && "ACTIVE".equals(byRef.get().getStatus())
-                    && byRef.get().getServiceId().equals(serviceId)) {
+            if (byRef.isPresent() && linkMatchesService(byRef.get(), serviceId, clinicId)) {
                 return byRef.get();
             }
         }
         return null;
+    }
+
+    private boolean linkMatchesService(PublicAffiliateLink link, Long serviceId, Long clinicId) {
+        if (!"ACTIVE".equals(link.getStatus())) return false;
+        if (link.getServiceId() != null) {
+            return link.getServiceId().equals(serviceId);
+        }
+        // Clinic-level affiliate link attributes bookings on ANY service of that clinic
+        return clinicId != null && clinicId.equals(link.getClinicId());
     }
 
     private String generateUniqueBookingCode() {

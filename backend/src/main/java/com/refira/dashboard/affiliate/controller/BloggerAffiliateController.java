@@ -48,6 +48,14 @@ public class BloggerAffiliateController {
                 .body(ApiResponse.ok("Referral link ready", service.generateForService(blogger, req.serviceId())));
     }
 
+    @PostMapping("/clinic-links")
+    @PreAuthorize("hasAuthority('AFFILIATE_MANAGE')")
+    public ResponseEntity<ApiResponse<AffiliateLinkSummary>> generateClinicLink(@AuthenticationPrincipal AuthenticatedUser blogger,
+                                                                                @Valid @RequestBody GenerateClinicLinkRequest req) {
+        return ResponseEntity.status(HttpStatus.CREATED)
+                .body(ApiResponse.ok("Clinic referral link ready", service.generateForClinic(blogger, req.clinicId())));
+    }
+
     @GetMapping("/links")
     @PreAuthorize("hasAuthority('AFFILIATE_MANAGE')")
     public ApiResponse<List<AffiliateLinkSummary>> myLinks(@AuthenticationPrincipal AuthenticatedUser blogger) {

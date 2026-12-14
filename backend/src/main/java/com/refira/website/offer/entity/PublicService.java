@@ -46,6 +46,9 @@ public class PublicService {
     @Column(name = "performing_doctors", length = 1000)
     private String performingDoctors;
 
+    @Column(name = "portfolio_json", columnDefinition = "TEXT")
+    private String portfolioJson;
+
     @Column(name = "approval_status", nullable = false, length = 30)
     private String approvalStatus;
 
@@ -71,6 +74,7 @@ public class PublicService {
     public Integer getWaitingTimeMinutes() { return waitingTimeMinutes; }
     public String getAvailableSlots() { return availableSlots; }
     public String getPerformingDoctors() { return performingDoctors; }
+    public String getPortfolioJson() { return portfolioJson; }
     public String getApprovalStatus() { return approvalStatus; }
     public String getStatus() { return status; }
     public Instant getCreatedAt() { return createdAt; }

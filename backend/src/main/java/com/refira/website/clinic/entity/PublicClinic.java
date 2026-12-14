@@ -40,6 +40,9 @@ public class PublicClinic {
     @Column(name = "additional_phones", length = 300)
     private String additionalPhones;
 
+    @Column(name = "social_links_json", columnDefinition = "TEXT")
+    private String socialLinksJson;
+
     @Column(name = "license_number", length = 100)
     private String licenseNumber;
 
@@ -74,6 +77,7 @@ public class PublicClinic {
     public String getImageUrl() { return imageUrl; }
     public String getPhone() { return phone; }
     public String getAdditionalPhones() { return additionalPhones; }
+    public String getSocialLinksJson() { return socialLinksJson; }
     public String getLicenseNumber() { return licenseNumber; }
     public Instant getVerifiedAt() { return verifiedAt; }
     public BigDecimal getCreditLimit() { return creditLimit; }

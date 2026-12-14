@@ -33,10 +33,17 @@ const ROLE_LABELS: Record<string, { ar: string; en: string }> = {
 };
 
 const SPECIALTY_LABELS: Record<string, { ar: string; en: string }> = {
-  DERMATOLOGY: { ar: 'جلدية وليزر', en: 'Dermatology & Laser' },
+  DERMATOLOGY: { ar: 'جلدية وبشرة', en: 'Dermatology & Skin' },
+  COSMETICS: { ar: 'تجميل وعناية', en: 'Aesthetics & Cosmetics' },
+  LASER: { ar: 'ليزر وإزالة شعر', en: 'Laser & Hair Removal' },
   DENTAL: { ar: 'أسنان وتجميل', en: 'Dental & Cosmetic' },
   PLASTIC_SURGERY: { ar: 'جراحة تجميل', en: 'Plastic Surgery' },
-  NUTRITION: { ar: 'تغذية وعلاج السمنة', en: 'Nutrition' },
+  HAIR_TRANSPLANT: { ar: 'زراعة وعلاج الشعر', en: 'Hair Transplant' },
+  NUTRITION: { ar: 'تغذية وعلاج السمنة', en: 'Nutrition & Slimming' },
+  OPHTHALMOLOGY: { ar: 'عيون وليزك', en: 'Ophthalmology & LASIK' },
+  OBGYN: { ar: 'نساء وتوليد', en: 'OB/GYN' },
+  ORTHOPEDICS: { ar: 'عظام وعلاج طبيعي', en: 'Orthopedics & Physio' },
+  ENT: { ar: 'أنف وأذن وحنجرة', en: 'ENT' },
   MULTI_SPECIALTY: { ar: 'مركز متعدد التخصصات', en: 'Multi-Specialty Center' },
   GENERAL: { ar: 'عام', en: 'General' },
   BEAUTY: { ar: 'جمال وعناية', en: 'Beauty & Care' },
