@@ -89,20 +89,24 @@ public class ClinicOfferService {
         s.setAvailableSlots(req.availableSlots());
         s.setPerformingDoctors(req.performingDoctors());
         s.setPortfolioJson(req.portfolioJson());
-        s.setApprovalStatus(ServiceApprovalStatus.PENDING_REVIEW);
+        // Verified/ACTIVE clinics publish services immediately without waiting for Admin approval
+        s.setApprovalStatus(ServiceApprovalStatus.APPROVED);
         s.setStatus(ServiceStatus.ACTIVE);
-        return repository.save(s);
+        ClinicService saved = repository.save(s);
+        publicCatalogService.evictAll();
+        return saved;
     }
 
     @Transactional
     public ClinicService update(AuthenticatedUser doctor, Long serviceId, UpsertServiceRequest req) {
+        Clinic clinic = clinicRepository.findById(doctor.requireClinicId())
+                .orElseThrow(() -> new BusinessException(HttpStatus.NOT_FOUND, "Clinic not found"));
+        if (clinic.getStatus() != ClinicStatus.ACTIVE) {
+            throw new BusinessException(HttpStatus.FORBIDDEN, "Your clinic must be verified and active before updating services");
+        }
         validateCommissionFloor(req.bloggerCommissionPercent());
         ClinicService s = repository.findByIdAndClinicId(serviceId, doctor.requireClinicId())
                 .orElseThrow(() -> new BusinessException(HttpStatus.NOT_FOUND, "Service not found in your clinic"));
-
-        boolean priceOrCommissionChanged =
-                s.getOfferPrice().compareTo(req.offerPrice()) != 0
-                        || s.getBloggerCommissionPercent().compareTo(req.bloggerCommissionPercent()) != 0;
 
         s.setTitle(req.title().trim());
         s.setDescription(req.description());
@@ -118,11 +122,9 @@ public class ClinicOfferService {
             s.setPortfolioJson(req.portfolioJson());
         }
 
-        // Prevent fake price inflation: any price/commission change requires Admin re-approval
-        if (priceOrCommissionChanged) {
-            s.setApprovalStatus(ServiceApprovalStatus.PENDING_REVIEW);
-            s.setRejectionReason(null);
-        }
+        // Verified/ACTIVE clinics publish updates immediately
+        s.setApprovalStatus(ServiceApprovalStatus.APPROVED);
+        s.setRejectionReason(null);
         ClinicService saved = repository.save(s);
         publicCatalogService.evictAll();
         return saved;

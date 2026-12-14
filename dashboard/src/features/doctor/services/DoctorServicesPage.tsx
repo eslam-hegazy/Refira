@@ -175,12 +175,16 @@ export function DoctorServicesPage() {
         await api.put(`/api/v1/doctor/services/${editingId}`, payload);
         setMsg(
           lang === 'ar'
-            ? 'تم تحديث العرض (في حالة تعديل السعر أو العمولة سيتم إرساله لمراجعة الإدارة)'
-            : 'Service updated (price/commission edits trigger Admin re-approval)'
+            ? 'تم تحديث ونشر الخدمة مباشرة بنجاح ✓'
+            : 'Service updated and published immediately ✓'
         );
       } else {
         await api.post('/api/v1/doctor/services', payload);
-        setMsg(lang === 'ar' ? 'تم إرسال العرض للموافقة بنجاح' : 'Service submitted for approval');
+        setMsg(
+          lang === 'ar'
+            ? 'تم نشر الخدمة بنجاح وظهرت الآن مباشرة للمرضى والبلوجرز ✓'
+            : 'Service published immediately and is now live for patients & bloggers ✓'
+        );
       }
       resetForm();
       load();
@@ -436,8 +440,8 @@ export function DoctorServicesPage() {
               ? 'حفظ التعديلات'
               : 'Save Changes'
             : lang === 'ar'
-              ? 'إرسال العرض للموافقة'
-              : 'Submit Service'}
+              ? 'نشر الخدمة فوراً'
+              : 'Publish Service Now'}
         </LoadingButton>
       </form>
 
