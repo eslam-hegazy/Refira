@@ -39,7 +39,8 @@ export function DoctorClinicProfilePage() {
   const [acceptingBookings, setAcceptingBookings] = useState(true);
   const [isMultiDoctor, setIsMultiDoctor] = useState(false);
   const [clinicDoctors, setClinicDoctors] = useState<ParsedDoctor[]>([]);
-  const [uploadingDoctorIdIdx, setUploadingDoctorIdIdx] = useState<number | null>(null);
+  const [uploadingDoctorId, setUploadingDoctorId] = useState<{ idx: number; side: 'front' | 'back' } | null>(null);
+  const [doctorIdPreviews, setDoctorIdPreviews] = useState<Record<string, string>>({});
   const [uploadingDoctorPhotoIdx, setUploadingDoctorPhotoIdx] = useState<number | null>(null);
   const [localClinicPreview, setLocalClinicPreview] = useState<string>('');
   const [socialLinks, setSocialLinks] = useState<SocialLinkItem[]>([{ platform: 'INSTAGRAM', url: '' }]);
@@ -135,7 +136,10 @@ export function DoctorClinicProfilePage() {
   const removePhoneRow = (idx: number) => setExtraPhones((prev) => prev.filter((_, i) => i !== idx));
 
   const addDoctorRow = () =>
-    setClinicDoctors((prev) => [...prev, { name: '', title: '', specialty: clinic?.specialty || 'DERMATOLOGY', photoUrl: '', idCardUrl: '' }]);
+    setClinicDoctors((prev) => [
+      ...prev,
+      { name: '', title: '', specialty: clinic?.specialty || 'DERMATOLOGY', photoUrl: '', idCardUrl: '', idCardBackUrl: '' },
+    ]);
   const updateDoctorRow = (idx: number, patch: Partial<ParsedDoctor>) =>
     setClinicDoctors((prev) => prev.map((d, i) => (i === idx ? { ...d, ...patch } : d)));
   const removeDoctorRow = (idx: number) => setClinicDoctors((prev) => prev.filter((_, i) => i !== idx));
@@ -157,20 +161,30 @@ export function DoctorClinicProfilePage() {
     }
   };
 
-  const uploadDoctorIdCard = async (idx: number, file: File | undefined) => {
+  const uploadDoctorIdCard = async (idx: number, side: 'front' | 'back', file: File | undefined) => {
     if (!file) return;
-    setUploadingDoctorIdIdx(idx);
+    const previewKey = `${idx}-${side}`;
+    if (file.type.startsWith('image/')) {
+      setDoctorIdPreviews((prev) => ({ ...prev, [previewKey]: URL.createObjectURL(file) }));
+    }
+    setUploadingDoctorId({ idx, side });
     setMsg(null);
     try {
       const prepared = await compressImageForUpload(file);
       const form = new FormData();
       form.append('file', prepared);
       const res = await api.post<ApiResponse<{ url: string }>>('/api/v1/uploads/verification-docs', form);
-      updateDoctorRow(idx, { idCardUrl: res.data.data.url });
+      if (side === 'front') updateDoctorRow(idx, { idCardUrl: res.data.data.url });
+      else updateDoctorRow(idx, { idCardBackUrl: res.data.data.url });
     } catch (err) {
+      setDoctorIdPreviews((prev) => {
+        const next = { ...prev };
+        delete next[previewKey];
+        return next;
+      });
       setMsg({ type: 'err', text: extractErrorMessage(err) });
     } finally {
-      setUploadingDoctorIdIdx(null);
+      setUploadingDoctorId(null);
     }
   };
 
@@ -253,16 +267,17 @@ export function DoctorClinicProfilePage() {
           specialty: (d.specialty ?? '').trim() || clinic?.specialty || 'DERMATOLOGY',
           photoUrl: (d.photoUrl ?? '').trim() || undefined,
           idCardUrl: (d.idCardUrl ?? '').trim(),
+          idCardBackUrl: (d.idCardBackUrl ?? '').trim(),
         }))
         .filter((d) => d.name.length > 0);
-      if (isMultiDoctor && cleanedDoctors.some((d) => !d.idCardUrl)) {
+      if (isMultiDoctor && cleanedDoctors.some((d) => !d.idCardUrl || !d.idCardBackUrl)) {
         setSaving(false);
         setMsg({
           type: 'err',
           text:
             lang === 'ar'
-              ? 'يجب رفع صورة البطاقة الشخصية لكل دكتور يتم إضافته في العيادة قبل الحفظ'
-              : 'National ID card photo is required for every additional doctor before saving',
+              ? 'يجب رفع صورة البطاقة الشخصية (وش وضهر) لكل دكتور يتم إضافته في العيادة قبل الحفظ'
+              : 'National ID card photos (front & back) are required for every additional doctor before saving',
         });
         return;
       }
@@ -537,8 +552,8 @@ export function DoctorClinicProfilePage() {
                 <div className="space-y-2 pt-1">
                   <p className="text-[11px] text-slate-600">
                     {lang === 'ar'
-                      ? 'أضف أسماء وتخصصات الأطباء العاملين في العيادة (بشرط رفع صورة البطاقة الشخصية لكل دكتور مضاف):'
-                      : 'Add doctors working at your clinic (National ID card photo is required for each added doctor):'}
+                      ? 'أضف أسماء وتخصصات الأطباء العاملين في العيادة (بشرط رفع صورة البطاقة الشخصية وش وضهر لكل دكتور مضاف):'
+                      : 'Add doctors working at your clinic (National ID card front & back photos are required for each added doctor):'}
                   </p>
                   {clinicDoctors.map((doc, idx) => (
                     <div key={idx} className="p-3 rounded-xl bg-white border border-slate-200 space-y-2">
@@ -605,23 +620,61 @@ export function DoctorClinicProfilePage() {
                           />
                         </label>
 
-                        <label className="inline-flex items-center gap-2 px-3 py-2 rounded-xl border border-dashed border-amber-500/70 bg-amber-50/40 hover:bg-amber-50 text-xs font-bold text-amber-950 cursor-pointer">
-                          <ImagePlus className="w-4 h-4 text-amber-700" />
-                          <span>
-                            {uploadingDoctorIdIdx === idx
-                              ? (lang === 'ar' ? 'جاري رفع البطاقة...' : 'Uploading ID card...')
-                              : doc.idCardUrl
-                                ? (lang === 'ar' ? '✓ تم رفع صورة بطاقة الدكتور (اضغط للتغيير)' : '✓ Doctor ID card uploaded (Click to change)')
-                                : (lang === 'ar' ? 'رفع صورة البطاقة الشخصية للدكتور (مطلوب) *' : 'Upload Doctor National ID Card (Required) *')}
-                          </span>
-                          <input
-                            type="file"
-                            accept="image/*,application/pdf"
-                            disabled={uploadingDoctorIdIdx === idx}
-                            className="hidden"
-                            onChange={(e) => void uploadDoctorIdCard(idx, e.target.files?.[0])}
-                          />
-                        </label>
+                        <div className="w-full grid sm:grid-cols-2 gap-2 pt-1">
+                          <div className="space-y-1.5">
+                            <label className="flex items-center justify-center gap-2 px-3 py-2 rounded-xl border border-dashed border-amber-500/70 bg-amber-50/40 hover:bg-amber-50 text-xs font-bold text-amber-950 cursor-pointer">
+                              <ImagePlus className="w-4 h-4 text-amber-700 shrink-0" />
+                              <span>
+                                {uploadingDoctorId?.idx === idx && uploadingDoctorId.side === 'front'
+                                  ? (lang === 'ar' ? 'جاري رفع وش البطاقة...' : 'Uploading ID front...')
+                                  : doc.idCardUrl
+                                    ? (lang === 'ar' ? '✓ تم رفع وش البطاقة (تغيير)' : '✓ ID Front uploaded')
+                                    : (lang === 'ar' ? 'رفع وش البطاقة للدكتور (مطلوب) *' : 'Upload Doctor ID Front *')}
+                              </span>
+                              <input
+                                type="file"
+                                accept="image/*,application/pdf"
+                                disabled={uploadingDoctorId !== null}
+                                className="hidden"
+                                onChange={(e) => void uploadDoctorIdCard(idx, 'front', e.target.files?.[0])}
+                              />
+                            </label>
+                            {doctorIdPreviews[`${idx}-front`] && (
+                              <img
+                                src={doctorIdPreviews[`${idx}-front`]}
+                                alt="Doctor ID Front"
+                                className="w-full h-24 object-cover rounded-lg border border-amber-200 bg-white"
+                              />
+                            )}
+                          </div>
+
+                          <div className="space-y-1.5">
+                            <label className="flex items-center justify-center gap-2 px-3 py-2 rounded-xl border border-dashed border-amber-500/70 bg-amber-50/40 hover:bg-amber-50 text-xs font-bold text-amber-950 cursor-pointer">
+                              <ImagePlus className="w-4 h-4 text-amber-700 shrink-0" />
+                              <span>
+                                {uploadingDoctorId?.idx === idx && uploadingDoctorId.side === 'back'
+                                  ? (lang === 'ar' ? 'جاري رفع ضهر البطاقة...' : 'Uploading ID back...')
+                                  : doc.idCardBackUrl
+                                    ? (lang === 'ar' ? '✓ تم رفع ضهر البطاقة (تغيير)' : '✓ ID Back uploaded')
+                                    : (lang === 'ar' ? 'رفع ضهر البطاقة للدكتور (مطلوب) *' : 'Upload Doctor ID Back *')}
+                              </span>
+                              <input
+                                type="file"
+                                accept="image/*,application/pdf"
+                                disabled={uploadingDoctorId !== null}
+                                className="hidden"
+                                onChange={(e) => void uploadDoctorIdCard(idx, 'back', e.target.files?.[0])}
+                              />
+                            </label>
+                            {doctorIdPreviews[`${idx}-back`] && (
+                              <img
+                                src={doctorIdPreviews[`${idx}-back`]}
+                                alt="Doctor ID Back"
+                                className="w-full h-24 object-cover rounded-lg border border-amber-200 bg-white"
+                              />
+                            )}
+                          </div>
+                        </div>
                       </div>
                     </div>
                   ))}

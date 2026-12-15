@@ -294,6 +294,7 @@ export interface ParsedDoctor {
   specialty?: string;
   photoUrl?: string;
   idCardUrl?: string;
+  idCardBackUrl?: string;
 }
 
 export function parseSlots(raw?: string): ParsedSlot[] {

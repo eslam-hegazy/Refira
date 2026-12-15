@@ -502,12 +502,29 @@ export function DoctorDetailsModal({
                         {d.title && <p className="text-[11px] text-slate-600">{d.title}</p>}
                       </div>
                     </div>
-                    {d.idCardUrl && (
-                      <AuthImage
-                        src={d.idCardUrl}
-                        alt={d.name}
-                        className="w-full h-32 object-contain rounded-lg border border-slate-200 bg-white"
-                      />
+                    {(d.idCardUrl || d.idCardBackUrl) && (
+                      <div className="grid grid-cols-2 gap-2">
+                        {d.idCardUrl && (
+                          <div className="space-y-1">
+                            <span className="text-[10px] font-bold text-slate-500">{ar ? 'وش البطاقة' : 'ID Front'}</span>
+                            <AuthImage
+                              src={d.idCardUrl}
+                              alt={`${d.name} ID Front`}
+                              className="w-full h-28 object-contain rounded-lg border border-slate-200 bg-white"
+                            />
+                          </div>
+                        )}
+                        {d.idCardBackUrl && (
+                          <div className="space-y-1">
+                            <span className="text-[10px] font-bold text-slate-500">{ar ? 'ضهر البطاقة' : 'ID Back'}</span>
+                            <AuthImage
+                              src={d.idCardBackUrl}
+                              alt={`${d.name} ID Back`}
+                              className="w-full h-28 object-contain rounded-lg border border-slate-200 bg-white"
+                            />
+                          </div>
+                        )}
+                      </div>
                     )}
                   </div>
                 ))}

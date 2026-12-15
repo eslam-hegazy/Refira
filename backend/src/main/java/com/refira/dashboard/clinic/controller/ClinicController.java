@@ -174,11 +174,12 @@ public class ClinicController {
             }
             for (JsonNode doc : arr) {
                 String docName = doc.path("name").asText("").trim();
-                String idCard = doc.path("idCardUrl").asText("").trim();
-                if (!docName.isEmpty() && idCard.isEmpty()) {
+                String idCardFront = doc.path("idCardUrl").asText("").trim();
+                String idCardBack = doc.path("idCardBackUrl").asText("").trim();
+                if (!docName.isEmpty() && (idCardFront.isEmpty() || idCardBack.isEmpty())) {
                     throw new BusinessException(
                             HttpStatus.BAD_REQUEST,
-                            "يجب رفع صورة البطاقة الشخصية لكل طبيب مضاف في العيادة (" + docName + ")"
+                            "يجب رفع صورة البطاقة الشخصية (وش وضهر) لكل طبيب مضاف في العيادة (" + docName + ")"
                     );
                 }
             }
