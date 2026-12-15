@@ -112,8 +112,19 @@ public class AuthService {
             throw new BusinessException(HttpStatus.BAD_REQUEST, "Only DOCTOR or BLOGGER can self-register");
         }
         String email = req.email().trim().toLowerCase();
-        if (userRepository.existsByEmailIgnoreCase(email)) {
-            throw new BusinessException(HttpStatus.CONFLICT, "Email is already registered");
+        var existingUserOpt = userRepository.findByEmailIgnoreCase(email);
+        if (existingUserOpt.isPresent()) {
+            User existing = existingUserOpt.get();
+            if (existing.getDeletedAt() == null) {
+                throw new BusinessException(HttpStatus.CONFLICT, "Email is already registered");
+            }
+            // Previously soft-deleted row still holding this email -> archive its email so the user can re-register fresh
+            String suffix = ".deleted." + existing.getId() + "." + Instant.now().getEpochSecond();
+            int maxBase = Math.max(1, 150 - suffix.length());
+            String base = existing.getEmail().length() > maxBase ? existing.getEmail().substring(0, maxBase) : existing.getEmail();
+            existing.setEmail(base + suffix);
+            existing.setInviteCode(null);
+            userRepository.saveAndFlush(existing);
         }
         if (req.accountType() == Role.DOCTOR) {
             if (isBlank(req.clinicName()) || isBlank(req.specialty()) || isBlank(req.city())
