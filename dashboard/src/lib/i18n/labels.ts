@@ -276,6 +276,7 @@ export interface ParsedSlot {
 export interface ParsedDoctor {
   name: string;
   title: string;
+  photoUrl?: string;
   idCardUrl?: string;
 }
 

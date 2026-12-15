@@ -80,6 +80,7 @@ export interface ParsedSlot {
 export interface ParsedDoctor {
   name: string;
   title: string;
+  photoUrl?: string;
 }
 
 export function parseSlots(raw?: string): ParsedSlot[] {

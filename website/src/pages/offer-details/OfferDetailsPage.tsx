@@ -262,9 +262,18 @@ export function OfferDetailsPage() {
                   </h2>
                   <div className="grid sm:grid-cols-2 gap-2.5">
                     {docs.map((d, i) => (
-                      <div key={i} className="p-3 rounded-xl bg-slate-50 border border-slate-200/80">
-                        <p className="font-extrabold text-sm text-slate-900">{d.name}</p>
-                        {d.title && <p className="text-xs text-slate-500">{d.title}</p>}
+                      <div key={i} className="p-3 rounded-xl bg-slate-50 border border-slate-200/80 flex items-center gap-2.5">
+                        {d.photoUrl && (
+                          <img
+                            src={resolveMediaUrl(d.photoUrl)}
+                            alt={d.name}
+                            className="w-10 h-10 rounded-full object-cover border border-slate-200 shrink-0"
+                          />
+                        )}
+                        <div>
+                          <p className="font-extrabold text-sm text-slate-900">{d.name}</p>
+                          {d.title && <p className="text-xs text-slate-500">{d.title}</p>}
+                        </div>
                       </div>
                     ))}
                   </div>

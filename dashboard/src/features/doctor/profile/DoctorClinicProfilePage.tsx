@@ -38,8 +38,10 @@ export function DoctorClinicProfilePage() {
   const [extraPhones, setExtraPhones] = useState<string[]>([]);
   const [acceptingBookings, setAcceptingBookings] = useState(true);
   const [isMultiDoctor, setIsMultiDoctor] = useState(false);
-  const [clinicDoctors, setClinicDoctors] = useState<{ name: string; title: string; idCardUrl?: string }[]>([]);
+  const [clinicDoctors, setClinicDoctors] = useState<{ name: string; title: string; photoUrl?: string; idCardUrl?: string }[]>([]);
   const [uploadingDoctorIdIdx, setUploadingDoctorIdIdx] = useState<number | null>(null);
+  const [uploadingDoctorPhotoIdx, setUploadingDoctorPhotoIdx] = useState<number | null>(null);
+  const [localClinicPreview, setLocalClinicPreview] = useState<string>('');
   const [socialLinks, setSocialLinks] = useState<SocialLinkItem[]>([{ platform: 'INSTAGRAM', url: '' }]);
   const [posts, setPosts] = useState<ClinicPostItem[]>([]);
   const [postTitle, setPostTitle] = useState('');
@@ -80,8 +82,8 @@ export function DoctorClinicProfilePage() {
         setIsMultiDoctor(Boolean(c.multiDoctor) || parsedDocs.length > 0);
         setClinicDoctors(
           parsedDocs.length > 0
-            ? parsedDocs.map((d) => ({ name: d.name, title: d.title ?? '', idCardUrl: d.idCardUrl ?? '' }))
-            : [{ name: '', title: '', idCardUrl: '' }]
+            ? parsedDocs.map((d) => ({ name: d.name, title: d.title ?? '', photoUrl: d.photoUrl ?? '', idCardUrl: d.idCardUrl ?? '' }))
+            : [{ name: '', title: '', photoUrl: '', idCardUrl: '' }]
         );
         const parsedSocials = parseSocialLinks(c.socialLinksJson);
         setSocialLinks(parsedSocials.length > 0 ? parsedSocials : [{ platform: 'INSTAGRAM', url: '' }]);
@@ -105,6 +107,7 @@ export function DoctorClinicProfilePage() {
 
   const handlePhotoUpload = async (file: File | undefined) => {
     if (!file) return;
+    setLocalClinicPreview(URL.createObjectURL(file));
     setUploadingPhoto(true);
     setMsg(null);
     try {
@@ -113,11 +116,13 @@ export function DoctorClinicProfilePage() {
       form.append('file', prepared);
       const res = await api.post<ApiResponse<{ url: string }>>('/api/v1/uploads/clinic-photos', form);
       setImageUrl(res.data.data.url);
+      setLocalClinicPreview('');
       setMsg({
         type: 'ok',
         text: lang === 'ar' ? 'تم رفع صورة العيادة بنجاح — اضغط حفظ التغييرات لتأكيدها' : 'Clinic photo uploaded — click Save Changes to apply',
       });
     } catch (err) {
+      setLocalClinicPreview('');
       setMsg({ type: 'err', text: extractErrorMessage(err) });
     } finally {
       setUploadingPhoto(false);
@@ -129,10 +134,27 @@ export function DoctorClinicProfilePage() {
     setExtraPhones((prev) => prev.map((p, i) => (i === idx ? val : p)));
   const removePhoneRow = (idx: number) => setExtraPhones((prev) => prev.filter((_, i) => i !== idx));
 
-  const addDoctorRow = () => setClinicDoctors((prev) => [...prev, { name: '', title: '', idCardUrl: '' }]);
-  const updateDoctorRow = (idx: number, patch: { name?: string; title?: string; idCardUrl?: string }) =>
+  const addDoctorRow = () => setClinicDoctors((prev) => [...prev, { name: '', title: '', photoUrl: '', idCardUrl: '' }]);
+  const updateDoctorRow = (idx: number, patch: { name?: string; title?: string; photoUrl?: string; idCardUrl?: string }) =>
     setClinicDoctors((prev) => prev.map((d, i) => (i === idx ? { ...d, ...patch } : d)));
   const removeDoctorRow = (idx: number) => setClinicDoctors((prev) => prev.filter((_, i) => i !== idx));
+
+  const uploadDoctorPhoto = async (idx: number, file: File | undefined) => {
+    if (!file) return;
+    setUploadingDoctorPhotoIdx(idx);
+    setMsg(null);
+    try {
+      const prepared = await compressImageForUpload(file);
+      const form = new FormData();
+      form.append('file', prepared);
+      const res = await api.post<ApiResponse<{ url: string }>>('/api/v1/uploads/clinic-photos', form);
+      updateDoctorRow(idx, { photoUrl: res.data.data.url });
+    } catch (err) {
+      setMsg({ type: 'err', text: extractErrorMessage(err) });
+    } finally {
+      setUploadingDoctorPhotoIdx(null);
+    }
+  };
 
   const uploadDoctorIdCard = async (idx: number, file: File | undefined) => {
     if (!file) return;
@@ -224,7 +246,12 @@ export function DoctorClinicProfilePage() {
     try {
       const cleanedExtra = extraPhones.map((p) => p.trim()).filter(Boolean).join(',');
       const cleanedDoctors = clinicDoctors
-        .map((d) => ({ name: d.name.trim(), title: d.title.trim(), idCardUrl: (d.idCardUrl ?? '').trim() }))
+        .map((d) => ({
+          name: d.name.trim(),
+          title: d.title.trim(),
+          photoUrl: (d.photoUrl ?? '').trim() || undefined,
+          idCardUrl: (d.idCardUrl ?? '').trim(),
+        }))
         .filter((d) => d.name.length > 0);
       if (isMultiDoctor && cleanedDoctors.some((d) => !d.idCardUrl)) {
         setSaving(false);
@@ -346,8 +373,8 @@ export function DoctorClinicProfilePage() {
                 {lang === 'ar' ? 'صورة العيادة (مطلوبة) *' : 'Clinic Photo (Required) *'}
               </label>
               <div className="flex flex-wrap items-center gap-4">
-                {imageUrl ? (
-                  <img src={resolveMediaUrl(imageUrl)} alt="Clinic" className="w-28 h-20 rounded-xl object-cover border border-slate-200 shadow-xs" />
+                {(localClinicPreview || imageUrl) ? (
+                  <img src={localClinicPreview || resolveMediaUrl(imageUrl)} alt="Clinic" className="w-28 h-20 rounded-xl object-cover border border-slate-200 shadow-xs" />
                 ) : (
                   <div className="w-28 h-20 rounded-xl bg-rose-50 border border-dashed border-rose-300 flex items-center justify-center text-rose-500 text-xs font-bold text-center px-2">
                     {lang === 'ar' ? 'لم تُرفع صورة' : 'No photo'}
@@ -537,23 +564,50 @@ export function DoctorClinicProfilePage() {
                           </button>
                         )}
                       </div>
-                      <label className="inline-flex items-center gap-2 px-3 py-2 rounded-xl border border-dashed border-amber-500/70 bg-amber-50/40 hover:bg-amber-50 text-xs font-bold text-amber-950 cursor-pointer">
-                        <ImagePlus className="w-4 h-4 text-amber-700" />
-                        <span>
-                          {uploadingDoctorIdIdx === idx
-                            ? (lang === 'ar' ? 'جاري رفع البطاقة...' : 'Uploading ID card...')
-                            : doc.idCardUrl
-                              ? (lang === 'ar' ? '✓ تم رفع صورة بطاقة الدكتور (اضغط للتغيير)' : '✓ Doctor ID card uploaded (Click to change)')
-                              : (lang === 'ar' ? 'رفع صورة البطاقة الشخصية للدكتور (مطلوب) *' : 'Upload Doctor National ID Card (Required) *')}
-                        </span>
-                        <input
-                          type="file"
-                          accept="image/*,application/pdf"
-                          disabled={uploadingDoctorIdIdx === idx}
-                          className="hidden"
-                          onChange={(e) => void uploadDoctorIdCard(idx, e.target.files?.[0])}
-                        />
-                      </label>
+                      <div className="flex flex-wrap items-center gap-2">
+                        {doc.photoUrl && (
+                          <img
+                            src={resolveMediaUrl(doc.photoUrl)}
+                            alt={doc.name || 'Doctor'}
+                            className="w-10 h-10 rounded-full object-cover border border-slate-200 shrink-0"
+                          />
+                        )}
+                        <label className="inline-flex items-center gap-2 px-3 py-2 rounded-xl border border-dashed border-[#0F4C5C]/50 bg-[#EAF4F6]/50 hover:bg-[#EAF4F6] text-xs font-bold text-[#0F4C5C] cursor-pointer">
+                          <ImagePlus className="w-4 h-4 text-[#0F4C5C]" />
+                          <span>
+                            {uploadingDoctorPhotoIdx === idx
+                              ? (lang === 'ar' ? 'جاري رفع صورة الدكتور...' : 'Uploading photo...')
+                              : doc.photoUrl
+                                ? (lang === 'ar' ? '✓ تم رفع صورة الدكتور (تغيير)' : '✓ Photo uploaded')
+                                : (lang === 'ar' ? 'رفع صورة الدكتور' : 'Upload Doctor Photo')}
+                          </span>
+                          <input
+                            type="file"
+                            accept="image/*"
+                            disabled={uploadingDoctorPhotoIdx === idx}
+                            className="hidden"
+                            onChange={(e) => void uploadDoctorPhoto(idx, e.target.files?.[0])}
+                          />
+                        </label>
+
+                        <label className="inline-flex items-center gap-2 px-3 py-2 rounded-xl border border-dashed border-amber-500/70 bg-amber-50/40 hover:bg-amber-50 text-xs font-bold text-amber-950 cursor-pointer">
+                          <ImagePlus className="w-4 h-4 text-amber-700" />
+                          <span>
+                            {uploadingDoctorIdIdx === idx
+                              ? (lang === 'ar' ? 'جاري رفع البطاقة...' : 'Uploading ID card...')
+                              : doc.idCardUrl
+                                ? (lang === 'ar' ? '✓ تم رفع صورة بطاقة الدكتور (اضغط للتغيير)' : '✓ Doctor ID card uploaded (Click to change)')
+                                : (lang === 'ar' ? 'رفع صورة البطاقة الشخصية للدكتور (مطلوب) *' : 'Upload Doctor National ID Card (Required) *')}
+                          </span>
+                          <input
+                            type="file"
+                            accept="image/*,application/pdf"
+                            disabled={uploadingDoctorIdIdx === idx}
+                            className="hidden"
+                            onChange={(e) => void uploadDoctorIdCard(idx, e.target.files?.[0])}
+                          />
+                        </label>
+                      </div>
                     </div>
                   ))}
                   <button

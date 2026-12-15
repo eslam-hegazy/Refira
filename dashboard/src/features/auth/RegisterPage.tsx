@@ -38,9 +38,12 @@ export function RegisterPage() {
   const [locationUrl, setLocationUrl] = useState('');
   const [licenseNumber, setLicenseNumber] = useState('');
   const [verificationDocUrl, setVerificationDocUrl] = useState('');
+  const [docPreviewUrl, setDocPreviewUrl] = useState('');
   const [uploadingDoc, setUploadingDoc] = useState(false);
   const [idCardFrontUrl, setIdCardFrontUrl] = useState('');
+  const [idFrontPreviewUrl, setIdFrontPreviewUrl] = useState('');
   const [idCardBackUrl, setIdCardBackUrl] = useState('');
+  const [idBackPreviewUrl, setIdBackPreviewUrl] = useState('');
   const [uploadingIdSide, setUploadingIdSide] = useState<'front' | 'back' | null>(null);
 
   // Blogger fields
@@ -54,6 +57,11 @@ export function RegisterPage() {
 
   const handleDocUpload = async (file: File | undefined) => {
     if (!file || uploadingDoc) return;
+    if (file.type.startsWith('image/')) {
+      setDocPreviewUrl(URL.createObjectURL(file));
+    } else {
+      setDocPreviewUrl('');
+    }
     setUploadingDoc(true);
     setError('');
     try {
@@ -63,6 +71,7 @@ export function RegisterPage() {
       const res = await api.post<ApiResponse<{ url: string }>>('/api/v1/uploads/verification-docs', form);
       setVerificationDocUrl(res.data.data.url);
     } catch (err) {
+      setDocPreviewUrl('');
       setError(extractErrorMessage(err));
     } finally {
       setUploadingDoc(false);
@@ -71,6 +80,9 @@ export function RegisterPage() {
 
   const handleIdCardUpload = async (side: 'front' | 'back', file: File | undefined) => {
     if (!file || uploadingIdSide !== null) return;
+    const localUrl = file.type.startsWith('image/') ? URL.createObjectURL(file) : '';
+    if (side === 'front') setIdFrontPreviewUrl(localUrl);
+    else setIdBackPreviewUrl(localUrl);
     setUploadingIdSide(side);
     setError('');
     try {
@@ -81,6 +93,8 @@ export function RegisterPage() {
       if (side === 'front') setIdCardFrontUrl(res.data.data.url);
       else setIdCardBackUrl(res.data.data.url);
     } catch (err) {
+      if (side === 'front') setIdFrontPreviewUrl('');
+      else setIdBackPreviewUrl('');
       setError(extractErrorMessage(err));
     } finally {
       setUploadingIdSide(null);
@@ -391,6 +405,13 @@ export function RegisterPage() {
                           onChange={(e) => void handleDocUpload(e.target.files?.[0])}
                         />
                       </label>
+                      {docPreviewUrl && (
+                        <img
+                          src={docPreviewUrl}
+                          alt="Clinic verification preview"
+                          className="w-40 h-28 object-cover rounded-xl border border-slate-200 bg-white mt-2"
+                        />
+                      )}
                     </div>
                   </div>
                 )}
@@ -502,63 +523,73 @@ export function RegisterPage() {
                     </p>
                   </div>
                   <div className="grid sm:grid-cols-2 gap-3">
-                    <label
-                      aria-busy={uploadingIdSide === 'front' || undefined}
-                      className={`flex items-center justify-center gap-2 px-4 py-3 rounded-xl border border-dashed border-amber-500/70 bg-white hover:bg-amber-50 text-xs font-bold text-amber-950 ${
-                        uploadingIdSide !== null ? 'opacity-70 cursor-not-allowed pointer-events-none' : 'cursor-pointer'
-                      }`}
-                    >
-                      {uploadingIdSide === 'front' ? (
-                        <Spinner className="w-4 h-4" />
-                      ) : idCardFrontUrl ? (
-                        <FileCheck2 className="w-4 h-4 text-emerald-600 shrink-0" />
-                      ) : (
-                        <Upload className="w-4 h-4 shrink-0" />
+                    <div className="space-y-2">
+                      <label
+                        aria-busy={uploadingIdSide === 'front' || undefined}
+                        className={`flex items-center justify-center gap-2 px-4 py-3 rounded-xl border border-dashed border-amber-500/70 bg-white hover:bg-amber-50 text-xs font-bold text-amber-950 ${
+                          uploadingIdSide !== null ? 'opacity-70 cursor-not-allowed pointer-events-none' : 'cursor-pointer'
+                        }`}
+                      >
+                        {uploadingIdSide === 'front' ? (
+                          <Spinner className="w-4 h-4" />
+                        ) : idCardFrontUrl ? (
+                          <FileCheck2 className="w-4 h-4 text-emerald-600 shrink-0" />
+                        ) : (
+                          <Upload className="w-4 h-4 shrink-0" />
+                        )}
+                        <span>
+                          {uploadingIdSide === 'front'
+                            ? lang === 'ar' ? 'جاري رفع وش البطاقة...' : 'Uploading front...'
+                            : idCardFrontUrl
+                              ? lang === 'ar' ? '✓ تم رفع وش البطاقة (تغيير)' : '✓ Front uploaded (Replace)'
+                              : lang === 'ar' ? 'رفع وش البطاقة (Front) *' : 'Upload ID Front *'}
+                        </span>
+                        <input
+                          type="file"
+                          disabled={uploadingIdSide !== null}
+                          accept="image/*,application/pdf"
+                          className="hidden"
+                          onChange={(e) => void handleIdCardUpload('front', e.target.files?.[0])}
+                        />
+                      </label>
+                      {idFrontPreviewUrl && (
+                        <img src={idFrontPreviewUrl} alt="ID Front Preview" className="w-full h-28 object-cover rounded-xl border border-amber-200 bg-white" />
                       )}
-                      <span>
-                        {uploadingIdSide === 'front'
-                          ? lang === 'ar' ? 'جاري رفع وش البطاقة...' : 'Uploading front...'
-                          : idCardFrontUrl
-                            ? lang === 'ar' ? '✓ تم رفع وش البطاقة (تغيير)' : '✓ Front uploaded (Replace)'
-                            : lang === 'ar' ? 'رفع وش البطاقة (Front) *' : 'Upload ID Front *'}
-                      </span>
-                      <input
-                        type="file"
-                        disabled={uploadingIdSide !== null}
-                        accept="image/*,application/pdf"
-                        className="hidden"
-                        onChange={(e) => void handleIdCardUpload('front', e.target.files?.[0])}
-                      />
-                    </label>
+                    </div>
 
-                    <label
-                      aria-busy={uploadingIdSide === 'back' || undefined}
-                      className={`flex items-center justify-center gap-2 px-4 py-3 rounded-xl border border-dashed border-amber-500/70 bg-white hover:bg-amber-50 text-xs font-bold text-amber-950 ${
-                        uploadingIdSide !== null ? 'opacity-70 cursor-not-allowed pointer-events-none' : 'cursor-pointer'
-                      }`}
-                    >
-                      {uploadingIdSide === 'back' ? (
-                        <Spinner className="w-4 h-4" />
-                      ) : idCardBackUrl ? (
-                        <FileCheck2 className="w-4 h-4 text-emerald-600 shrink-0" />
-                      ) : (
-                        <Upload className="w-4 h-4 shrink-0" />
+                    <div className="space-y-2">
+                      <label
+                        aria-busy={uploadingIdSide === 'back' || undefined}
+                        className={`flex items-center justify-center gap-2 px-4 py-3 rounded-xl border border-dashed border-amber-500/70 bg-white hover:bg-amber-50 text-xs font-bold text-amber-950 ${
+                          uploadingIdSide !== null ? 'opacity-70 cursor-not-allowed pointer-events-none' : 'cursor-pointer'
+                        }`}
+                      >
+                        {uploadingIdSide === 'back' ? (
+                          <Spinner className="w-4 h-4" />
+                        ) : idCardBackUrl ? (
+                          <FileCheck2 className="w-4 h-4 text-emerald-600 shrink-0" />
+                        ) : (
+                          <Upload className="w-4 h-4 shrink-0" />
+                        )}
+                        <span>
+                          {uploadingIdSide === 'back'
+                            ? lang === 'ar' ? 'جاري رفع ضهر البطاقة...' : 'Uploading back...'
+                            : idCardBackUrl
+                              ? lang === 'ar' ? '✓ تم رفع ضهر البطاقة (تغيير)' : '✓ Back uploaded (Replace)'
+                              : lang === 'ar' ? 'رفع ضهر البطاقة (Back) *' : 'Upload ID Back *'}
+                        </span>
+                        <input
+                          type="file"
+                          disabled={uploadingIdSide !== null}
+                          accept="image/*,application/pdf"
+                          className="hidden"
+                          onChange={(e) => void handleIdCardUpload('back', e.target.files?.[0])}
+                        />
+                      </label>
+                      {idBackPreviewUrl && (
+                        <img src={idBackPreviewUrl} alt="ID Back Preview" className="w-full h-28 object-cover rounded-xl border border-amber-200 bg-white" />
                       )}
-                      <span>
-                        {uploadingIdSide === 'back'
-                          ? lang === 'ar' ? 'جاري رفع ضهر البطاقة...' : 'Uploading back...'
-                          : idCardBackUrl
-                            ? lang === 'ar' ? '✓ تم رفع ضهر البطاقة (تغيير)' : '✓ Back uploaded (Replace)'
-                            : lang === 'ar' ? 'رفع ضهر البطاقة (Back) *' : 'Upload ID Back *'}
-                      </span>
-                      <input
-                        type="file"
-                        disabled={uploadingIdSide !== null}
-                        accept="image/*,application/pdf"
-                        className="hidden"
-                        onChange={(e) => void handleIdCardUpload('back', e.target.files?.[0])}
-                      />
-                    </label>
+                    </div>
                   </div>
                 </div>
 

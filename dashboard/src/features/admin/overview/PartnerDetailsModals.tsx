@@ -489,9 +489,18 @@ export function DoctorDetailsModal({
               <div className="grid sm:grid-cols-2 gap-3">
                 {clinicDocs.map((d, idx) => (
                   <div key={idx} className="p-3 rounded-xl bg-[#EAF4F6]/60 border border-[#0F4C5C]/15 space-y-2">
-                    <div>
-                      <p className="text-xs font-black text-[#0F4C5C]">{d.name}</p>
-                      {d.title && <p className="text-[11px] text-slate-600">{d.title}</p>}
+                    <div className="flex items-center gap-2.5">
+                      {d.photoUrl && (
+                        <img
+                          src={resolveMediaUrl(d.photoUrl)}
+                          alt={d.name}
+                          className="w-10 h-10 rounded-full object-cover border border-slate-200 shrink-0"
+                        />
+                      )}
+                      <div>
+                        <p className="text-xs font-black text-[#0F4C5C]">{d.name}</p>
+                        {d.title && <p className="text-[11px] text-slate-600">{d.title}</p>}
+                      </div>
                     </div>
                     {d.idCardUrl && (
                       <AuthImage
