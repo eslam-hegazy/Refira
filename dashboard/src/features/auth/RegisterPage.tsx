@@ -145,6 +145,15 @@ export function RegisterPage() {
       return;
     }
 
+    if (accountType === 'DOCTOR' && !clinicImageUrl) {
+      setError(
+        lang === 'ar'
+          ? 'يرجى رفع لوجو أو صورة العيادة قبل التسجيل'
+          : 'Please upload your clinic logo or photo before registering'
+      );
+      return;
+    }
+
     if (accountType === 'DOCTOR' && !verificationDocUrl) {
       setError(
         lang === 'ar'
@@ -353,10 +362,17 @@ export function RegisterPage() {
                       <div>
                         <label className="block text-xs font-bold text-slate-700 mb-1">{lang === 'ar' ? 'التخصص الرئيسي *' : 'Main Specialty *'}</label>
                         <select value={specialty} onChange={(e) => setSpecialty(e.target.value)} className="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 focus:border-[#0F4C5C] focus:outline-none bg-white">
-                          <option value="DERMATOLOGY">{lang === 'ar' ? 'جلدية وليزر' : 'Dermatology & Laser'}</option>
+                          <option value="DERMATOLOGY">{lang === 'ar' ? 'جلدية وبشرة' : 'Dermatology & Skin'}</option>
+                          <option value="COSMETICS">{lang === 'ar' ? 'تجميل وعناية' : 'Aesthetics & Cosmetics'}</option>
+                          <option value="LASER">{lang === 'ar' ? 'ليزر وإزالة شعر' : 'Laser & Hair Removal'}</option>
                           <option value="DENTAL">{lang === 'ar' ? 'أسنان وتجميل' : 'Dental & Cosmetic'}</option>
                           <option value="PLASTIC_SURGERY">{lang === 'ar' ? 'جراحة تجميل' : 'Plastic Surgery'}</option>
-                          <option value="NUTRITION">{lang === 'ar' ? 'تغذية وعلاج السمنة' : 'Nutrition'}</option>
+                          <option value="HAIR_TRANSPLANT">{lang === 'ar' ? 'زراعة وعلاج الشعر' : 'Hair Transplant'}</option>
+                          <option value="NUTRITION">{lang === 'ar' ? 'تغذية وعلاج السمنة' : 'Nutrition & Slimming'}</option>
+                          <option value="OPHTHALMOLOGY">{lang === 'ar' ? 'عيون وليزك' : 'Ophthalmology & LASIK'}</option>
+                          <option value="OBGYN">{lang === 'ar' ? 'نساء وتوليد' : 'OB/GYN'}</option>
+                          <option value="ORTHOPEDICS">{lang === 'ar' ? 'عظام وعلاج طبيعي' : 'Orthopedics & Physio'}</option>
+                          <option value="ENT">{lang === 'ar' ? 'أنف وأذن وحنجرة' : 'ENT'}</option>
                           <option value="MULTI_SPECIALTY">{lang === 'ar' ? 'مركز متعدد التخصصات' : 'Multi-Specialty Center'}</option>
                         </select>
                       </div>
@@ -407,7 +423,7 @@ export function RegisterPage() {
                     {/* Clinic Logo Upload */}
                     <div className="p-4 rounded-2xl bg-[#EAF4F6]/60 border border-[#0F4C5C]/20 space-y-2.5">
                       <p className="text-xs font-extrabold text-[#0F4C5C]">
-                        {lang === 'ar' ? 'لوجو / صورة العيادة (تظهر للمرضى والبلوجرز)' : 'Clinic Logo / Photo (Shown to Patients & Bloggers)'}
+                        {lang === 'ar' ? 'لوجو / صورة العيادة (مطلوب — يظهر للمرضى والبلوجرز) *' : 'Clinic Logo / Photo (Required — Shown to Patients & Bloggers) *'}
                       </p>
                       <p className="text-[11px] text-slate-600">
                         {lang === 'ar'
@@ -445,7 +461,7 @@ export function RegisterPage() {
                               ? lang === 'ar' ? 'جاري رفع لوجو العيادة...' : 'Uploading logo...'
                               : clinicImageUrl
                                 ? lang === 'ar' ? 'تم رفع لوجو العيادة بنجاح ✓ (اضغط للتغيير)' : 'Clinic logo uploaded ✓ (Click to replace)'
-                                : lang === 'ar' ? 'اختيار لوجو / صورة العيادة' : 'Choose Clinic Logo / Photo'}
+                                : lang === 'ar' ? 'اختيار لوجو / صورة العيادة *' : 'Choose Clinic Logo / Photo *'}
                           </span>
                           <input
                             type="file"

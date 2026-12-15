@@ -10,7 +10,7 @@ import { useAuth } from '../../../app/providers/AuthContext';
 import { useLanguage } from '../../../app/providers/LanguageContext';
 import { useAction } from '../../../lib/hooks/useAction';
 import { parseDoctors, tCurrency, tExpectedBookings, tPlatform, tRole, tSpecialty } from '../../../lib/i18n/labels';
-import { api, extractErrorMessage } from '../../../services/api/client';
+import { api, extractErrorMessage, resolveMediaUrl } from '../../../services/api/client';
 import type { ApiResponse, ClinicServiceItem, PageResponse, UserProfile } from '../../../services/api/types';
 
 export function AdminApprovalsPage() {
@@ -263,39 +263,48 @@ export function AdminApprovalsPage() {
               return (
                 <div key={u.id} className="bg-white rounded-2xl border border-slate-200 p-4 space-y-3">
                   <div className="flex flex-wrap items-start justify-between gap-4">
-                    <div className="space-y-1">
-                      <p className="font-extrabold text-slate-900">
-                        {u.fullName} <span className="text-xs text-[#0F4C5C]">({tRole(u.role, lang)})</span>
-                      </p>
-                      <p className="text-xs text-slate-500">{u.email} • {u.whatsappPhone}</p>
-                      {u.role === 'DOCTOR' && (u.clinicName || u.clinicAddress || u.clinicLocationUrl) && (
-                        <div className="flex flex-wrap items-center gap-2 text-xs text-slate-700 pt-0.5">
-                          {u.clinicName && <span className="font-bold text-[#0F4C5C]">{u.clinicName}</span>}
-                          {u.clinicAddress && (
-                            <span className="inline-flex items-center gap-1 text-slate-600">
-                              <MapPin className="w-3.5 h-3.5 text-[#0F4C5C]" />
-                              {u.clinicAddress}
-                            </span>
-                          )}
-                          {u.clinicLocationUrl && (
-                            <a
-                              href={u.clinicLocationUrl}
-                              target="_blank"
-                              rel="noreferrer"
-                              className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-lg bg-[#EAF4F6] text-[#0F4C5C] font-extrabold hover:underline"
-                            >
-                              <MapPin className="w-3.5 h-3.5" />
-                              <span>{lang === 'ar' ? 'فتح اللوكيشن على خرائط جوجل' : 'Open Clinic Map'}</span>
-                              <ExternalLink className="w-3 h-3" />
-                            </a>
-                          )}
-                        </div>
+                    <div className="flex items-start gap-3">
+                      {u.role === 'DOCTOR' && u.clinicImageUrl && (
+                        <img
+                          src={resolveMediaUrl(u.clinicImageUrl)}
+                          alt={u.clinicName || u.fullName}
+                          className="w-12 h-12 rounded-xl object-cover border border-slate-200 bg-slate-50 shrink-0"
+                        />
                       )}
-                      {u.referredByUserId && (
-                        <span className="inline-block px-2 py-0.5 rounded-md bg-amber-50 text-amber-800 border border-amber-200 text-[11px] font-bold">
-                          {lang === 'ar' ? `مسجّل عبر دعوة شريك (#${u.referredByUserId})` : `Invited by Partner #${u.referredByUserId}`}
-                        </span>
-                      )}
+                      <div className="space-y-1">
+                        <p className="font-extrabold text-slate-900">
+                          {u.fullName} <span className="text-xs text-[#0F4C5C]">({tRole(u.role, lang)})</span>
+                        </p>
+                        <p className="text-xs text-slate-500">{u.email} • {u.whatsappPhone}</p>
+                        {u.role === 'DOCTOR' && (u.clinicName || u.clinicAddress || u.clinicLocationUrl) && (
+                          <div className="flex flex-wrap items-center gap-2 text-xs text-slate-700 pt-0.5">
+                            {u.clinicName && <span className="font-bold text-[#0F4C5C]">{u.clinicName}</span>}
+                            {u.clinicAddress && (
+                              <span className="inline-flex items-center gap-1 text-slate-600">
+                                <MapPin className="w-3.5 h-3.5 text-[#0F4C5C]" />
+                                {u.clinicAddress}
+                              </span>
+                            )}
+                            {u.clinicLocationUrl && (
+                              <a
+                                href={u.clinicLocationUrl}
+                                target="_blank"
+                                rel="noreferrer"
+                                className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-lg bg-[#EAF4F6] text-[#0F4C5C] font-extrabold hover:underline"
+                              >
+                                <MapPin className="w-3.5 h-3.5" />
+                                <span>{lang === 'ar' ? 'فتح اللوكيشن على خرائط جوجل' : 'Open Clinic Map'}</span>
+                                <ExternalLink className="w-3 h-3" />
+                              </a>
+                            )}
+                          </div>
+                        )}
+                        {u.referredByUserId && (
+                          <span className="inline-block px-2 py-0.5 rounded-md bg-amber-50 text-amber-800 border border-amber-200 text-[11px] font-bold">
+                            {lang === 'ar' ? `مسجّل عبر دعوة شريك (#${u.referredByUserId})` : `Invited by Partner #${u.referredByUserId}`}
+                          </span>
+                        )}
+                      </div>
                     </div>
                     <div className="flex gap-2">
                       <LoadingButton

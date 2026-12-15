@@ -117,8 +117,8 @@ public class AuthService {
         }
         if (req.accountType() == Role.DOCTOR) {
             if (isBlank(req.clinicName()) || isBlank(req.specialty()) || isBlank(req.city())
-                    || isBlank(req.address()) || isBlank(req.locationUrl())) {
-                throw new BusinessException(HttpStatus.BAD_REQUEST, "clinicName, specialty, city, address, and locationUrl are required for doctors");
+                    || isBlank(req.address()) || isBlank(req.locationUrl()) || isBlank(req.clinicImageUrl())) {
+                throw new BusinessException(HttpStatus.BAD_REQUEST, "clinicName, specialty, city, address, locationUrl, and clinicImageUrl are required for doctors");
             }
         } else if (req.accountType() == Role.BLOGGER) {
             if (isBlank(req.socialAccounts())) {

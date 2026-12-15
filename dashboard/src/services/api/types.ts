@@ -106,6 +106,7 @@ export interface UserProfile {
   clinicName?: string;
   clinicAddress?: string;
   clinicLocationUrl?: string;
+  clinicImageUrl?: string;
   isMultiDoctor?: boolean;
   clinicDoctorsJson?: string;
 }

@@ -60,6 +60,7 @@ class FullSystemE2EScenarioTest {
                   "city": "Cairo",
                   "address": "15 Abbas El Akkad St, Nasr City",
                   "locationUrl": "https://maps.google.com/?q=30.0561,31.3301",
+                  "clinicImageUrl": "/api/v1/uploads/clinic-photos/e2e-logo-a.png",
                   "licenseNumber": "MED-5501",
                   "verificationDocUrl": "%s",
                   "isMultiDoctor": true,
@@ -103,6 +104,7 @@ class FullSystemE2EScenarioTest {
                   "city": "Giza",
                   "address": "20 Mohandessin St, Giza",
                   "locationUrl": "https://maps.google.com/?q=30.0609,31.2001",
+                  "clinicImageUrl": "/api/v1/uploads/clinic-photos/e2e-logo-c.png",
                   "licenseNumber": "MED-5502",
                   "verificationDocUrl": "%s"
                 }

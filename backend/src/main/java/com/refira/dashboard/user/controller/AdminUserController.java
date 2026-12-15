@@ -61,6 +61,7 @@ public class AdminUserController {
             String clinicName,
             String clinicAddress,
             String clinicLocationUrl,
+            String clinicImageUrl,
             Boolean isMultiDoctor,
             String clinicDoctorsJson
     ) {}
@@ -260,6 +261,7 @@ public class AdminUserController {
                 clinic != null ? clinic.getName() : null,
                 clinic != null ? clinic.getAddress() : null,
                 clinic != null ? clinic.getLocationUrl() : null,
+                clinic != null ? clinic.getImageUrl() : null,
                 clinic != null ? clinic.isMultiDoctor() : null,
                 clinic != null ? clinic.getClinicDoctorsJson() : null
         );
