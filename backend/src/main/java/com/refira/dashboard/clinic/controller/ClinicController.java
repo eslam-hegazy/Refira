@@ -126,7 +126,9 @@ public class ClinicController {
                                                  @RequestParam(defaultValue = "0") int page,
                                                  @RequestParam(defaultValue = "50") int size) {
         var pageable = PageRequest.of(Math.max(page, 0), Math.min(Math.max(size, 1), 100), Sort.by(Sort.Direction.DESC, "createdAt"));
-        Page<Clinic> result = (status != null) ? clinicRepository.findByStatus(status, pageable) : clinicRepository.findAll(pageable);
+        Page<Clinic> result = (status != null)
+                ? clinicRepository.findByStatus(status, pageable)
+                : clinicRepository.findByStatusNot(ClinicStatus.ARCHIVED, pageable);
         return ApiResponse.ok(result);
     }
 

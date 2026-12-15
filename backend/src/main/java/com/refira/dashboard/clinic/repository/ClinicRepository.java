@@ -19,5 +19,6 @@ public interface ClinicRepository extends JpaRepository<Clinic, Long> {
     Optional<Clinic> findByIdForUpdate(Long id);
 
     Page<Clinic> findByStatus(ClinicStatus status, Pageable pageable);
+    Page<Clinic> findByStatusNot(ClinicStatus status, Pageable pageable);
     long countByStatus(ClinicStatus status);
 }

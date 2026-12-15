@@ -6,6 +6,7 @@ import com.refira.dashboard.clinic.repository.ClinicRepository;
 import com.refira.dashboard.common.exception.BusinessException;
 import com.refira.dashboard.common.response.ApiResponse;
 import com.refira.dashboard.common.util.CryptoUtil;
+import com.refira.dashboard.config.CacheConfig;
 import com.refira.dashboard.config.settings.PlatformSettingService;
 import com.refira.dashboard.security.Role;
 import com.refira.dashboard.security.tenant.AuthenticatedUser;
@@ -20,6 +21,7 @@ import jakarta.validation.constraints.Min;
 import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.NotNull;
 import jakarta.validation.constraints.Size;
+import org.springframework.cache.annotation.CacheEvict;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.PageRequest;
 import org.springframework.data.domain.Sort;
@@ -202,6 +204,7 @@ public class AdminUserController {
     @DeleteMapping("/{userId}")
     @PreAuthorize("hasRole('SUPER_ADMIN')")
     @Transactional
+    @CacheEvict(value = {CacheConfig.CACHE_BLOGGER_CLINIC, CacheConfig.CACHE_ANALYTICS}, allEntries = true)
     public ApiResponse<Void> softDeleteUser(@PathVariable Long userId,
                                             @AuthenticationPrincipal AuthenticatedUser admin) {
         if (userId.equals(admin.userId())) {
@@ -209,8 +212,18 @@ public class AdminUserController {
         }
         User user = userRepository.findById(userId)
                 .orElseThrow(() -> new BusinessException(HttpStatus.NOT_FOUND, "User not found"));
-        user.setDeletedAt(Instant.now());
+        Instant now = Instant.now();
+        user.setDeletedAt(now);
         user.setStatus(UserStatus.INACTIVE);
+        // Free up the email & inviteCode so the user/clinic can re-register fresh with the exact same data
+        String suffix = ".deleted." + user.getId() + "." + now.getEpochSecond();
+        String baseEmail = user.getEmail() != null ? user.getEmail() : "user";
+        int maxBase = Math.max(1, 150 - suffix.length());
+        if (baseEmail.length() > maxBase) {
+            baseEmail = baseEmail.substring(0, maxBase);
+        }
+        user.setEmail(baseEmail + suffix);
+        user.setInviteCode(null);
         userRepository.save(user);
         refreshTokenRepository.revokeAllByUserId(user.getId());
 
