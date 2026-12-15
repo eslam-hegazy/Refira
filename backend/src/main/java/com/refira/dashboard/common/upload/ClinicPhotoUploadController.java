@@ -70,15 +70,24 @@ public class ClinicPhotoUploadController {
     }
 
     @GetMapping("/{filename}")
-    public ResponseEntity<Resource> getPhoto(@PathVariable String filename) {
+    public ResponseEntity<Resource> getPhoto(@PathVariable String filename,
+                                             @RequestHeader(value = HttpHeaders.IF_NONE_MATCH, required = false) String ifNoneMatch) {
         if (!SAFE_FILENAME.matcher(filename).matches()) {
             throw new BusinessException(HttpStatus.BAD_REQUEST, "Invalid filename");
+        }
+        String etag = "\"" + filename + "\"";
+        if (etag.equals(ifNoneMatch)) {
+            return ResponseEntity.status(HttpStatus.NOT_MODIFIED)
+                    .eTag(etag)
+                    .header(HttpHeaders.CACHE_CONTROL, "public, max-age=31536000, immutable")
+                    .build();
         }
         var stored = storage.find(CATEGORY, filename);
         if (stored.isPresent()) {
             return ResponseEntity.ok()
                     .contentType(MediaType.parseMediaType(stored.get().contentType()))
-                    .header(HttpHeaders.CACHE_CONTROL, "public, max-age=86400")
+                    .eTag(etag)
+                    .header(HttpHeaders.CACHE_CONTROL, "public, max-age=31536000, immutable")
                     .header(HttpHeaders.CONTENT_DISPOSITION, "inline; filename=\"" + filename + "\"")
                     .body(new ByteArrayResource(stored.get().data()));
         }
@@ -90,7 +99,8 @@ public class ClinicPhotoUploadController {
             Resource resource = new UrlResource(target.toUri());
             return ResponseEntity.ok()
                     .contentType(resolveMediaType(filename))
-                    .header(HttpHeaders.CACHE_CONTROL, "public, max-age=86400")
+                    .eTag(etag)
+                    .header(HttpHeaders.CACHE_CONTROL, "public, max-age=31536000, immutable")
                     .header(HttpHeaders.CONTENT_DISPOSITION, "inline; filename=\"" + filename + "\"")
                     .body(resource);
         } catch (IOException e) {

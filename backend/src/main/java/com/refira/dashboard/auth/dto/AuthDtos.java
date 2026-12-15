@@ -64,9 +64,16 @@ public final class AuthDtos {
             Long clinicId
     ) {}
 
+    public record RefreshTokenRequest(String refreshToken) {}
+
     public record AuthResponse(
             String accessToken,
             long expiresInSeconds,
-            UserProfileResponse user
-    ) {}
+            UserProfileResponse user,
+            String refreshToken
+    ) {
+        public AuthResponse(String accessToken, long expiresInSeconds, UserProfileResponse user) {
+            this(accessToken, expiresInSeconds, user, null);
+        }
+    }
 }

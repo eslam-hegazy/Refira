@@ -114,6 +114,7 @@ export interface AuthResponse {
   accessToken: string;
   expiresInSeconds: number;
   user: UserProfile;
+  refreshToken?: string;
 }
 
 export interface LandingLead {

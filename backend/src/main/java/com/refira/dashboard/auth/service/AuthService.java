@@ -227,7 +227,7 @@ public class AuthService {
         AuthenticatedUser principal = new AuthenticatedUser(user.getId(), user.getEmail(), user.getRole(), clinicId);
         String accessToken = jwtService.generateAccessToken(principal);
         return new AuthTokensResult(
-                new AuthResponse(accessToken, props.jwt().accessExpirationMinutes() * 60, toProfile(user, clinicId)),
+                new AuthResponse(accessToken, props.jwt().accessExpirationMinutes() * 60, toProfile(user, clinicId), nextRaw),
                 nextRaw
         );
     }
@@ -276,7 +276,7 @@ public class AuthService {
         refreshTokenRepository.save(rt);
 
         return new AuthTokensResult(
-                new AuthResponse(accessToken, props.jwt().accessExpirationMinutes() * 60, toProfile(user, clinicId)),
+                new AuthResponse(accessToken, props.jwt().accessExpirationMinutes() * 60, toProfile(user, clinicId), rawRefresh),
                 rawRefresh
         );
     }

@@ -50,18 +50,26 @@ public class AuthController {
 
     @PostMapping("/refresh")
     public ResponseEntity<ApiResponse<AuthResponse>> refresh(
-            @CookieValue(name = REFRESH_COOKIE, required = false) String refreshToken,
+            @CookieValue(name = REFRESH_COOKIE, required = false) String cookieRefreshToken,
+            @RequestBody(required = false) RefreshTokenRequest body,
             HttpServletResponse http) {
-        var result = authService.refresh(refreshToken);
+        String effectiveToken = (cookieRefreshToken != null && !cookieRefreshToken.isBlank())
+                ? cookieRefreshToken
+                : (body != null ? body.refreshToken() : null);
+        var result = authService.refresh(effectiveToken);
         addRefreshCookie(http, result.rawRefreshToken());
         return ResponseEntity.ok(ApiResponse.ok("Token refreshed", result.response()));
     }
 
     @PostMapping("/logout")
     public ResponseEntity<ApiResponse<Void>> logout(
-            @CookieValue(name = REFRESH_COOKIE, required = false) String refreshToken,
+            @CookieValue(name = REFRESH_COOKIE, required = false) String cookieRefreshToken,
+            @RequestBody(required = false) RefreshTokenRequest body,
             HttpServletResponse http) {
-        authService.logout(refreshToken);
+        String effectiveToken = (cookieRefreshToken != null && !cookieRefreshToken.isBlank())
+                ? cookieRefreshToken
+                : (body != null ? body.refreshToken() : null);
+        authService.logout(effectiveToken);
         clearRefreshCookie(http);
         return ResponseEntity.ok(ApiResponse.ok("Logged out", null));
     }
