@@ -37,6 +37,9 @@ export function RegisterPage() {
   const [address, setAddress] = useState('');
   const [locationUrl, setLocationUrl] = useState('');
   const [licenseNumber, setLicenseNumber] = useState('');
+  const [clinicImageUrl, setClinicImageUrl] = useState('');
+  const [clinicLogoPreviewUrl, setClinicLogoPreviewUrl] = useState('');
+  const [uploadingLogo, setUploadingLogo] = useState(false);
   const [verificationDocUrl, setVerificationDocUrl] = useState('');
   const [docPreviewUrl, setDocPreviewUrl] = useState('');
   const [uploadingDoc, setUploadingDoc] = useState(false);
@@ -55,6 +58,27 @@ export function RegisterPage() {
   const [success, setSuccess] = useState(false);
   const [submitting, setSubmitting] = useState(false);
   const [lightboxSrc, setLightboxSrc] = useState<string | null>(null);
+
+  const handleLogoUpload = async (file: File | undefined) => {
+    if (!file || uploadingLogo) return;
+    if (file.type.startsWith('image/')) {
+      setClinicLogoPreviewUrl(URL.createObjectURL(file));
+    }
+    setUploadingLogo(true);
+    setError('');
+    try {
+      const prepared = await compressImageForUpload(file);
+      const form = new FormData();
+      form.append('file', prepared);
+      const res = await api.post<ApiResponse<{ url: string }>>('/api/v1/uploads/clinic-photos/public-logo', form);
+      setClinicImageUrl(res.data.data.url);
+    } catch (err) {
+      setClinicLogoPreviewUrl('');
+      setError(extractErrorMessage(err));
+    } finally {
+      setUploadingLogo(false);
+    }
+  };
 
   const handleDocUpload = async (file: File | undefined) => {
     if (!file || uploadingDoc) return;
@@ -109,7 +133,7 @@ export function RegisterPage() {
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (submitting || uploadingDoc) return;
+    if (submitting || uploadingDoc || uploadingLogo) return;
     setError('');
 
     if (accountType === 'DOCTOR' && (!address.trim() || !locationUrl.trim())) {
@@ -172,6 +196,7 @@ export function RegisterPage() {
               city,
               address: address.trim() || undefined,
               locationUrl: locationUrl.trim() || undefined,
+              clinicImageUrl: clinicImageUrl || undefined,
               licenseNumber,
               verificationDocUrl,
               ownerIdCardUrl: idCardFrontUrl,
@@ -376,6 +401,60 @@ export function RegisterPage() {
                           dir="ltr"
                           className="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 focus:border-[#0F4C5C] focus:outline-none"
                         />
+                      </div>
+                    </div>
+
+                    {/* Clinic Logo Upload */}
+                    <div className="p-4 rounded-2xl bg-[#EAF4F6]/60 border border-[#0F4C5C]/20 space-y-2.5">
+                      <p className="text-xs font-extrabold text-[#0F4C5C]">
+                        {lang === 'ar' ? 'لوجو / صورة العيادة (تظهر للمرضى والبلوجرز)' : 'Clinic Logo / Photo (Shown to Patients & Bloggers)'}
+                      </p>
+                      <p className="text-[11px] text-slate-600">
+                        {lang === 'ar'
+                          ? 'ارفع لوجو العيادة أو صورة واضحة للعيادة بصيغة JPG أو PNG أو WebP.'
+                          : 'Upload your clinic logo or main photo (JPG, PNG, or WebP).'}
+                      </p>
+                      <div className="flex flex-wrap items-center gap-3">
+                        {clinicLogoPreviewUrl && (
+                          <button
+                            type="button"
+                            onClick={() => setLightboxSrc(clinicLogoPreviewUrl)}
+                            className="group relative w-20 h-20 rounded-2xl overflow-hidden border border-[#0F4C5C]/30 bg-white shrink-0"
+                          >
+                            <img src={clinicLogoPreviewUrl} alt="Clinic logo preview" className="w-full h-full object-cover" />
+                            <span className="absolute inset-0 bg-slate-900/40 opacity-0 group-hover:opacity-100 transition-opacity flex items-center justify-center text-white">
+                              <Eye className="w-4 h-4" />
+                            </span>
+                          </button>
+                        )}
+                        <label
+                          aria-busy={uploadingLogo || undefined}
+                          className={`inline-flex items-center gap-2 px-4 py-2.5 rounded-xl border border-dashed border-[#0F4C5C]/50 bg-white hover:bg-[#EAF4F6] text-xs font-bold text-[#0F4C5C] ${
+                            uploadingLogo ? 'opacity-70 cursor-not-allowed pointer-events-none' : 'cursor-pointer'
+                          }`}
+                        >
+                          {uploadingLogo ? (
+                            <Spinner className="w-4 h-4" />
+                          ) : clinicImageUrl ? (
+                            <FileCheck2 className="w-4 h-4 text-emerald-600" />
+                          ) : (
+                            <Upload className="w-4 h-4" />
+                          )}
+                          <span>
+                            {uploadingLogo
+                              ? lang === 'ar' ? 'جاري رفع لوجو العيادة...' : 'Uploading logo...'
+                              : clinicImageUrl
+                                ? lang === 'ar' ? 'تم رفع لوجو العيادة بنجاح ✓ (اضغط للتغيير)' : 'Clinic logo uploaded ✓ (Click to replace)'
+                                : lang === 'ar' ? 'اختيار لوجو / صورة العيادة' : 'Choose Clinic Logo / Photo'}
+                          </span>
+                          <input
+                            type="file"
+                            disabled={uploadingLogo}
+                            accept="image/jpeg,image/png,image/webp"
+                            className="hidden"
+                            onChange={(e) => void handleLogoUpload(e.target.files?.[0])}
+                          />
+                        </label>
                       </div>
                     </div>
 
@@ -650,7 +729,7 @@ export function RegisterPage() {
                 <LoadingButton
                   type="submit"
                   loading={submitting}
-                  disabled={uploadingDoc || uploadingIdSide !== null}
+                  disabled={uploadingDoc || uploadingLogo || uploadingIdSide !== null}
                   loadingText={lang === 'ar' ? 'جاري إنشاء الحساب...' : 'Submitting...'}
                   className="w-full py-3 rounded-xl bg-[#F59E0B] hover:bg-[#D97706] text-slate-950 font-extrabold text-sm shadow-sm transition-colors min-h-[46px]"
                 >

@@ -43,6 +43,16 @@ public class ClinicPhotoUploadController {
     @PostMapping(consumes = MediaType.MULTIPART_FORM_DATA_VALUE)
     @PreAuthorize("hasAnyAuthority('CLINIC_MANAGE', 'ADMIN_CLINICS')")
     public ResponseEntity<ApiResponse<Map<String, String>>> upload(@RequestParam("file") MultipartFile file) {
+        return handleUpload(file);
+    }
+
+    /** Public endpoint for doctors uploading their clinic logo during self-registration (rate-limited + magic-byte validated). */
+    @PostMapping(value = "/public-logo", consumes = MediaType.MULTIPART_FORM_DATA_VALUE)
+    public ResponseEntity<ApiResponse<Map<String, String>>> uploadPublicLogo(@RequestParam("file") MultipartFile file) {
+        return handleUpload(file);
+    }
+
+    private ResponseEntity<ApiResponse<Map<String, String>>> handleUpload(MultipartFile file) {
         if (file == null || file.isEmpty()) {
             throw new BusinessException(HttpStatus.BAD_REQUEST, "Clinic photo file is required");
         }
