@@ -6,6 +6,7 @@ import { SkeletonList, SkeletonStatGrid } from '../../../components/ui/Skeleton'
 import { LoadingButton } from '../../../components/ui/Spinner';
 import { Pagination, paginateSlice } from '../../../components/ui/Pagination';
 import { SupportBanner } from '../../../components/common/SupportBanner';
+import { SavedWalletDropdown, SavedWalletsManager, useSavedWallets } from '../../../components/common/SavedWalletsSection';
 import { useAuth } from '../../../app/providers/AuthContext';
 import { useLanguage } from '../../../app/providers/LanguageContext';
 import { tCurrency, tPaymentMethod, tTxType } from '../../../lib/i18n/labels';
@@ -17,6 +18,7 @@ export function BloggerWalletPage() {
   const { user } = useAuth();
   const { lang } = useLanguage();
   const { supportWhatsappPhone } = usePublicPlatformConfig();
+  const { wallets: savedWallets, persist: saveWallets } = useSavedWallets();
   const cur = tCurrency(lang);
   const [wallet, setWallet] = useState<Wallet | null>(null);
   const [loadingWallet, setLoadingWallet] = useState(true);
@@ -153,15 +155,24 @@ export function BloggerWalletPage() {
       </div>
       )}
 
+      <SavedWalletsManager wallets={savedWallets} onSave={saveWallets} />
+
       <form onSubmit={requestPayout} className="bg-white rounded-2xl border border-slate-200 p-5 space-y-4">
         <h2 className="font-extrabold text-[#0F4C5C]">
           {lang === 'ar' ? 'طلب سحب رصيد (كلي أو جزئي)' : 'Request Partial or Full Withdrawal'}
         </h2>
+        <SavedWalletDropdown
+          wallets={savedWallets}
+          onSelect={(w) => {
+            setPaymentMethod(w.method);
+            setDestinationAccount(w.account);
+          }}
+        />
         <div className="grid sm:grid-cols-3 gap-3">
           <input type="number" required min="1" value={amount} onChange={(e) => setAmount(e.target.value)} placeholder={lang === 'ar' ? 'المبلغ المطلوب سحبه (جنيه)' : 'Amount (EGP)'} className="px-3.5 py-2.5 rounded-xl border border-slate-300" />
           <select value={paymentMethod} onChange={(e) => setPaymentMethod(e.target.value as 'INSTAPAY' | 'E_WALLET')} className="px-3.5 py-2.5 rounded-xl border border-slate-300 bg-white">
-            <option value="INSTAPAY">{lang === 'ar' ? 'إنستاباي' : 'InstaPay'}</option>
-            <option value="E_WALLET">{lang === 'ar' ? 'محفظة إلكترونية' : 'E-Wallet'}</option>
+            <option value="INSTAPAY">{lang === 'ar' ? 'إنستاباي (InstaPay)' : 'InstaPay'}</option>
+            <option value="E_WALLET">{lang === 'ar' ? 'فودافون كاش / محفظة إلكترونية' : 'Vodafone Cash / E-Wallet'}</option>
           </select>
           <input required value={destinationAccount} onChange={(e) => setDestinationAccount(e.target.value)} placeholder={lang === 'ar' ? 'عنوان InstaPay أو رقم المحفظة' : 'InstaPay IPA or Wallet Number'} className="px-3.5 py-2.5 rounded-xl border border-slate-300" />
         </div>

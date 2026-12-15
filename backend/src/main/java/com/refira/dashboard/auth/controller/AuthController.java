@@ -79,6 +79,17 @@ public class AuthController {
         return ApiResponse.ok(authService.me(user));
     }
 
+    @GetMapping("/saved-wallets")
+    public ApiResponse<String> getSavedWallets(@AuthenticationPrincipal AuthenticatedUser user) {
+        return ApiResponse.ok(authService.getSavedWallets(user));
+    }
+
+    @PutMapping("/saved-wallets")
+    public ApiResponse<String> updateSavedWallets(@AuthenticationPrincipal AuthenticatedUser user,
+                                                  @Valid @RequestBody SavedWalletsRequest req) {
+        return ApiResponse.ok("Saved wallets updated", authService.updateSavedWallets(user, req.walletsJson()));
+    }
+
     @PostMapping("/change-password")
     public ResponseEntity<ApiResponse<AuthResponse>> changePassword(@AuthenticationPrincipal AuthenticatedUser user,
                                                                     @Valid @RequestBody ChangePasswordRequest req,

@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react';
 import { Eye, Image as ImageIcon, MessageCircle, Upload, X } from 'lucide-react';
 import { AuthImage } from '../../../components/common/AuthImage';
 import { SupportBanner } from '../../../components/common/SupportBanner';
+import { SavedWalletDropdown, SavedWalletsManager, useSavedWallets } from '../../../components/common/SavedWalletsSection';
 import { StatusBadge } from '../../../components/ui/StatusBadge';
 import { Pagination, paginateSlice } from '../../../components/ui/Pagination';
 import { Skeleton, SkeletonGroup } from '../../../components/ui/Skeleton';
@@ -26,6 +27,7 @@ export function DoctorBillingPage() {
   const { user } = useAuth();
   const { lang } = useLanguage();
   const { supportWhatsappPhone } = usePublicPlatformConfig();
+  const { wallets: savedWallets, persist: saveWallets } = useSavedWallets();
   const cur = tCurrency(lang);
   const [info, setInfo] = useState<Instructions | null>(null);
   const [loadingInfo, setLoadingInfo] = useState(true);
@@ -167,15 +169,24 @@ export function DoctorBillingPage() {
         </div>
       ) : null}
 
+      <SavedWalletsManager wallets={savedWallets} onSave={saveWallets} />
+
       <form onSubmit={submit} className="bg-white rounded-2xl border border-slate-200 p-5 space-y-4">
         <h2 className="font-extrabold text-[#0F4C5C]">
           {lang === 'ar' ? 'تسجيل تحويل جديد (إرفاق الإيصال مطلوب)' : 'Submit Transfer Proof (Receipt Required)'}
         </h2>
+        <SavedWalletDropdown
+          wallets={savedWallets}
+          onSelect={(w) => {
+            setPaymentMethod(w.method);
+            setSenderAccount(w.account);
+          }}
+        />
         <div className="grid sm:grid-cols-2 lg:grid-cols-3 gap-3">
           <input type="number" required min="1" value={amount} onChange={(e) => setAmount(e.target.value)} placeholder={lang === 'ar' ? 'المبلغ المحوّل (ج.م) *' : 'Transfer Amount (EGP) *'} className="px-3.5 py-2.5 rounded-xl border border-slate-300" />
           <select value={paymentMethod} onChange={(e) => setPaymentMethod(e.target.value as 'INSTAPAY' | 'E_WALLET')} className="px-3.5 py-2.5 rounded-xl border border-slate-300 bg-white">
-            <option value="INSTAPAY">{lang === 'ar' ? 'إنستاباي' : 'InstaPay'}</option>
-            <option value="E_WALLET">{lang === 'ar' ? 'محفظة إلكترونية' : 'E-Wallet'}</option>
+            <option value="INSTAPAY">{lang === 'ar' ? 'إنستاباي (InstaPay)' : 'InstaPay'}</option>
+            <option value="E_WALLET">{lang === 'ar' ? 'فودافون كاش / محفظة إلكترونية' : 'Vodafone Cash / E-Wallet'}</option>
           </select>
           <select value={settlementType} onChange={(e) => setSettlementType(e.target.value as 'DEBT_PAYMENT' | 'PREPAID_TOPUP')} className="px-3.5 py-2.5 rounded-xl border border-slate-300 bg-white">
             <option value="DEBT_PAYMENT">{lang === 'ar' ? 'سداد عمولات' : 'Debt Payment'}</option>

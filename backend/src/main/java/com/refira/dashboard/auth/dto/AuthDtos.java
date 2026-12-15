@@ -67,6 +67,8 @@ public final class AuthDtos {
 
     public record RefreshTokenRequest(String refreshToken) {}
 
+    public record SavedWalletsRequest(@Size(max = 4000) String walletsJson) {}
+
     public record AuthResponse(
             String accessToken,
             long expiresInSeconds,

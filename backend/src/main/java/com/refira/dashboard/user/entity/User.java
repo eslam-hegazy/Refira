@@ -72,6 +72,9 @@ public class User {
     @Column(name = "id_card_back_url", length = 500)
     private String idCardBackUrl;
 
+    @Column(name = "saved_wallets_json", columnDefinition = "TEXT")
+    private String savedWalletsJson;
+
     @Column(name = "deleted_at")
     private Instant deletedAt;
 
@@ -132,6 +135,8 @@ public class User {
     public void setIdCardFrontUrl(String idCardFrontUrl) { this.idCardFrontUrl = idCardFrontUrl; }
     public String getIdCardBackUrl() { return idCardBackUrl; }
     public void setIdCardBackUrl(String idCardBackUrl) { this.idCardBackUrl = idCardBackUrl; }
+    public String getSavedWalletsJson() { return savedWalletsJson; }
+    public void setSavedWalletsJson(String savedWalletsJson) { this.savedWalletsJson = savedWalletsJson; }
     public Instant getDeletedAt() { return deletedAt; }
     public void setDeletedAt(Instant deletedAt) { this.deletedAt = deletedAt; }
     public Instant getCreatedAt() { return createdAt; }

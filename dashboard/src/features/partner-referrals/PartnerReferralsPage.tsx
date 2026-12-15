@@ -6,6 +6,7 @@ import { Skeleton, SkeletonForm, SkeletonGroup, SkeletonList, SkeletonStatGrid }
 import { LoadingButton } from '../../components/ui/Spinner';
 import { Pagination, paginateSlice } from '../../components/ui/Pagination';
 import { SupportBanner } from '../../components/common/SupportBanner';
+import { SavedWalletDropdown, useSavedWallets } from '../../components/common/SavedWalletsSection';
 import { SocialShareBar } from '../../components/common/SocialShareBar';
 import { useAuth } from '../../app/providers/AuthContext';
 import { useLanguage } from '../../app/providers/LanguageContext';
@@ -39,6 +40,7 @@ interface PartnerReferralSummary {
 export function PartnerReferralsPage() {
   const { user } = useAuth();
   const { lang } = useLanguage();
+  const { wallets: savedWallets } = useSavedWallets();
   const cur = tCurrency(lang);
 
   const [data, setData] = useState<PartnerReferralSummary | null>(null);
@@ -221,6 +223,13 @@ export function PartnerReferralsPage() {
         <h2 className="font-extrabold text-[#0F4C5C]">
           {lang === 'ar' ? 'سحب أرباح الدعوات (إنستاباي / محفظة إلكترونية)' : 'Withdraw Referral Earnings (InstaPay / E-Wallet)'}
         </h2>
+        <SavedWalletDropdown
+          wallets={savedWallets}
+          onSelect={(w) => {
+            setMethod(w.method);
+            setDestination(w.account);
+          }}
+        />
         <div className="grid sm:grid-cols-3 gap-3">
           <input
             type="number"
@@ -233,8 +242,8 @@ export function PartnerReferralsPage() {
             className="px-3.5 py-2.5 rounded-xl border border-slate-300 text-sm"
           />
           <select value={method} onChange={(e) => setMethod(e.target.value as 'INSTAPAY' | 'E_WALLET')} className="px-3.5 py-2.5 rounded-xl border border-slate-300 bg-white text-sm">
-            <option value="INSTAPAY">{lang === 'ar' ? 'إنستاباي' : 'InstaPay'}</option>
-            <option value="E_WALLET">{lang === 'ar' ? 'محفظة إلكترونية' : 'E-Wallet'}</option>
+            <option value="INSTAPAY">{lang === 'ar' ? 'إنستاباي (InstaPay)' : 'InstaPay'}</option>
+            <option value="E_WALLET">{lang === 'ar' ? 'فودافون كاش / محفظة إلكترونية' : 'Vodafone Cash / E-Wallet'}</option>
           </select>
           <input
             required

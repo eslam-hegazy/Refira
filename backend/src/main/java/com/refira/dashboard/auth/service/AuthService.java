@@ -262,6 +262,23 @@ public class AuthService {
         return toProfile(user, principal.clinicId());
     }
 
+    @Transactional(readOnly = true)
+    public String getSavedWallets(AuthenticatedUser principal) {
+        User user = userRepository.findById(principal.userId())
+                .orElseThrow(() -> new BusinessException(HttpStatus.NOT_FOUND, messages.get("common.not.found")));
+        return user.getSavedWalletsJson() != null ? user.getSavedWalletsJson() : "[]";
+    }
+
+    @Transactional
+    public String updateSavedWallets(AuthenticatedUser principal, String walletsJson) {
+        User user = userRepository.findById(principal.userId())
+                .orElseThrow(() -> new BusinessException(HttpStatus.NOT_FOUND, messages.get("common.not.found")));
+        String cleaned = (walletsJson == null || walletsJson.isBlank()) ? "[]" : walletsJson.trim();
+        user.setSavedWalletsJson(cleaned);
+        userRepository.save(user);
+        return cleaned;
+    }
+
     @Transactional
     public AuthTokensResult changePassword(AuthenticatedUser principal, ChangePasswordRequest req) {
         User user = userRepository.findById(principal.userId())
