@@ -188,6 +188,27 @@ function TempPasswordResetSection({
   const [tempPassword, setTempPassword] = useState<string | null>(null);
   const [copied, setCopied] = useState(false);
   const [err, setErr] = useState('');
+  const [newEmail, setNewEmail] = useState(email);
+  const [savingEmail, setSavingEmail] = useState(false);
+  const [emailMsg, setEmailMsg] = useState<{ type: 'ok' | 'err'; text: string } | null>(null);
+
+  const handleChangeEmail = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (savingEmail || !newEmail.trim()) return;
+    setSavingEmail(true);
+    setEmailMsg(null);
+    try {
+      await api.patch(`/api/v1/admin/users/${userId}/email`, { email: newEmail.trim() });
+      setEmailMsg({
+        type: 'ok',
+        text: ar ? 'تم تحديث البريد الإلكتروني بنجاح ✓' : 'Email updated successfully ✓',
+      });
+    } catch (ex) {
+      setEmailMsg({ type: 'err', text: extractErrorMessage(ex) });
+    } finally {
+      setSavingEmail(false);
+    }
+  };
 
   const handleReset = async () => {
     if (resetting) return;
@@ -213,7 +234,39 @@ function TempPasswordResetSection({
     : '';
 
   return (
-    <section className="p-4 rounded-xl bg-amber-50/70 border border-amber-200 space-y-2.5">
+    <div className="space-y-3">
+      {/* Admin Edit Email */}
+      <form onSubmit={handleChangeEmail} className="p-4 rounded-xl bg-[#EAF4F6]/60 border border-[#0F4C5C]/20 space-y-2">
+        <p className="text-xs font-extrabold text-[#0F4C5C]">
+          {ar ? 'تغيير البريد الإلكتروني للحساب (Email)' : 'Change Account Email'}
+        </p>
+        <div className="flex flex-wrap sm:flex-nowrap items-center gap-2">
+          <input
+            type="email"
+            required
+            dir="ltr"
+            value={newEmail}
+            onChange={(e) => setNewEmail(e.target.value)}
+            className="flex-1 px-3 py-2 rounded-lg border border-slate-300 bg-white text-xs font-mono"
+            placeholder="clinic@example.com"
+          />
+          <LoadingButton
+            type="submit"
+            loading={savingEmail}
+            loadingText={ar ? 'جاري الحفظ...' : 'Saving...'}
+            className="px-3.5 py-2 rounded-lg bg-[#0F4C5C] hover:bg-[#0A3743] text-white text-xs font-extrabold shrink-0"
+          >
+            {ar ? 'حفظ الإيميل الجديد' : 'Update Email'}
+          </LoadingButton>
+        </div>
+        {emailMsg && (
+          <p className={`text-xs font-bold ${emailMsg.type === 'ok' ? 'text-emerald-700' : 'text-rose-600'}`}>
+            {emailMsg.text}
+          </p>
+        )}
+      </form>
+
+      <section className="p-4 rounded-xl bg-amber-50/70 border border-amber-200 space-y-2.5">
       <div className="flex flex-wrap items-center justify-between gap-2">
         <div className="flex items-center gap-2 text-amber-900">
           <KeyRound className="w-4 h-4 shrink-0" />
@@ -274,7 +327,8 @@ function TempPasswordResetSection({
           </div>
         </div>
       )}
-    </section>
+      </section>
+    </div>
   );
 }
 

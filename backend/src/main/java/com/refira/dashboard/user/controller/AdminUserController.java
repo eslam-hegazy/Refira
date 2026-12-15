@@ -68,6 +68,7 @@ public class AdminUserController {
             String clinicDoctorsJson
     ) {}
     public record UpdateUserStatusRequest(@NotNull UserStatus status) {}
+    public record UpdateUserEmailRequest(@NotBlank @Email @Size(max = 150) String email) {}
     public record UpdateBloggerTierRequest(@Min(1) @Max(3) int commissionTier) {}
     public record BloggerTierStats(
             long tier1Count,
@@ -236,6 +237,38 @@ public class AdminUserController {
             });
         }
         return ApiResponse.ok("User hidden from dashboard (preserved in database)", null);
+    }
+
+    @PatchMapping("/{userId}/email")
+    @PreAuthorize("hasAuthority('ADMIN_USERS')")
+    @Transactional
+    @CacheEvict(value = {CacheConfig.CACHE_BLOGGER_CLINIC, CacheConfig.CACHE_ANALYTICS}, allEntries = true)
+    public ApiResponse<UserSummary> updateUserEmail(@PathVariable Long userId,
+                                                    @Valid @RequestBody UpdateUserEmailRequest req) {
+        User user = userRepository.findById(userId)
+                .orElseThrow(() -> new BusinessException(HttpStatus.NOT_FOUND, "User not found"));
+        String normalized = req.email().trim().toLowerCase();
+        if (!normalized.equalsIgnoreCase(user.getEmail())) {
+            var conflict = userRepository.findByEmailIgnoreCase(normalized);
+            if (conflict.isPresent() && !conflict.get().getId().equals(user.getId())) {
+                if (conflict.get().getDeletedAt() == null) {
+                    throw new BusinessException(HttpStatus.CONFLICT, "Email is already registered to another account");
+                }
+                // Archive old soft-deleted email to free it up
+                String suffix = ".deleted." + conflict.get().getId() + "." + Instant.now().getEpochSecond();
+                int maxBase = Math.max(1, 150 - suffix.length());
+                String base = conflict.get().getEmail().length() > maxBase
+                        ? conflict.get().getEmail().substring(0, maxBase)
+                        : conflict.get().getEmail();
+                conflict.get().setEmail(base + suffix);
+                conflict.get().setInviteCode(null);
+                userRepository.saveAndFlush(conflict.get());
+            }
+            user.setEmail(normalized);
+            user = userRepository.save(user);
+            refreshTokenRepository.revokeAllByUserId(user.getId());
+        }
+        return ApiResponse.ok("User email updated", toSummary(user));
     }
 
     @PostMapping("/{userId}/reset-temp-password")
