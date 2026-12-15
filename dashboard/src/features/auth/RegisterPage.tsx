@@ -34,6 +34,8 @@ export function RegisterPage() {
   const [clinicName, setClinicName] = useState('');
   const [specialty, setSpecialty] = useState('DERMATOLOGY');
   const [city, setCity] = useState('القاهرة');
+  const [address, setAddress] = useState('');
+  const [locationUrl, setLocationUrl] = useState('');
   const [licenseNumber, setLicenseNumber] = useState('');
   const [verificationDocUrl, setVerificationDocUrl] = useState('');
   const [uploadingDoc, setUploadingDoc] = useState(false);
@@ -144,6 +146,8 @@ export function RegisterPage() {
               clinicName,
               specialty,
               city,
+              address: address.trim() || undefined,
+              locationUrl: locationUrl.trim() || undefined,
               licenseNumber,
               verificationDocUrl,
               ownerIdCardUrl: idCardFrontUrl,
@@ -320,6 +324,30 @@ export function RegisterPage() {
                           value={licenseNumber}
                           onChange={(e) => setLicenseNumber(e.target.value)}
                           placeholder={lang === 'ar' ? 'مثال: EG-MED-12345' : 'e.g. EG-MED-12345'}
+                          className="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 focus:border-[#0F4C5C] focus:outline-none"
+                        />
+                      </div>
+                      <div>
+                        <label className="block text-xs font-bold text-slate-700 mb-1">
+                          {lang === 'ar' ? 'عنوان العيادة بالتفصيل' : 'Clinic Full Address'}
+                        </label>
+                        <input
+                          value={address}
+                          onChange={(e) => setAddress(e.target.value)}
+                          placeholder={lang === 'ar' ? 'مثال: 15 شارع عباس العقاد، مدينة نصر' : 'e.g. 15 Abbas El Akkad St, Nasr City'}
+                          className="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 focus:border-[#0F4C5C] focus:outline-none"
+                        />
+                      </div>
+                      <div>
+                        <label className="block text-xs font-bold text-slate-700 mb-1">
+                          {lang === 'ar' ? 'رابط لوكيشن العيادة على خرائط جوجل (Google Maps)' : 'Clinic Google Maps Location Link'}
+                        </label>
+                        <input
+                          type="url"
+                          value={locationUrl}
+                          onChange={(e) => setLocationUrl(e.target.value)}
+                          placeholder="https://maps.google.com/..."
+                          dir="ltr"
                           className="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 focus:border-[#0F4C5C] focus:outline-none"
                         />
                       </div>

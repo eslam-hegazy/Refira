@@ -165,7 +165,8 @@ public class AuthService {
             clinic.setName(req.clinicName().trim());
             clinic.setSpecialty(req.specialty().trim());
             clinic.setCity(req.city().trim());
-            clinic.setAddress(req.address());
+            clinic.setAddress(!isBlank(req.address()) ? req.address().trim() : null);
+            clinic.setLocationUrl(!isBlank(req.locationUrl()) ? req.locationUrl().trim() : null);
             clinic.setPhone(req.whatsappPhone().trim());
             clinic.setLicenseNumber(req.licenseNumber());
             clinic.setVerificationDocUrl(!isBlank(req.verificationDocUrl()) ? req.verificationDocUrl().trim() : null);

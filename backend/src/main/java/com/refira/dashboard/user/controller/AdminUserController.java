@@ -12,6 +12,7 @@ import com.refira.dashboard.security.tenant.AuthenticatedUser;
 import com.refira.dashboard.user.entity.User;
 import com.refira.dashboard.user.entity.UserStatus;
 import com.refira.dashboard.user.repository.UserRepository;
+import com.refira.website.offer.service.PublicCatalogService;
 import jakarta.validation.Valid;
 import jakarta.validation.constraints.Email;
 import jakarta.validation.constraints.Max;
@@ -57,6 +58,9 @@ public class AdminUserController {
             String ownerIdCardUrl,
             String idCardFrontUrl,
             String idCardBackUrl,
+            String clinicName,
+            String clinicAddress,
+            String clinicLocationUrl,
             Boolean isMultiDoctor,
             String clinicDoctorsJson
     ) {}
@@ -89,17 +93,20 @@ public class AdminUserController {
     private final RefreshTokenRepository refreshTokenRepository;
     private final PasswordEncoder passwordEncoder;
     private final PlatformSettingService settingService;
+    private final PublicCatalogService publicCatalogService;
 
     public AdminUserController(UserRepository userRepository,
                                ClinicRepository clinicRepository,
                                RefreshTokenRepository refreshTokenRepository,
                                PasswordEncoder passwordEncoder,
-                               PlatformSettingService settingService) {
+                               PlatformSettingService settingService,
+                               PublicCatalogService publicCatalogService) {
         this.userRepository = userRepository;
         this.clinicRepository = clinicRepository;
         this.refreshTokenRepository = refreshTokenRepository;
         this.passwordEncoder = passwordEncoder;
         this.settingService = settingService;
+        this.publicCatalogService = publicCatalogService;
     }
 
     @PostMapping("/internal")
@@ -130,7 +137,9 @@ public class AdminUserController {
                                                @RequestParam(defaultValue = "0") int page,
                                                @RequestParam(defaultValue = "50") int size) {
         var pageable = PageRequest.of(Math.max(page, 0), Math.min(Math.max(size, 1), 100), Sort.by(Sort.Direction.DESC, "createdAt"));
-        Page<User> users = (status != null) ? userRepository.findByStatus(status, pageable) : userRepository.findAll(pageable);
+        Page<User> users = (status != null)
+                ? userRepository.findByStatusAndDeletedAtIsNull(status, pageable)
+                : userRepository.findByDeletedAtIsNull(pageable);
         return ApiResponse.ok(users.map(this::toSummary));
     }
 
@@ -189,6 +198,32 @@ public class AdminUserController {
         return ApiResponse.ok("Blogger commission tier updated", toSummary(user));
     }
 
+    @DeleteMapping("/{userId}")
+    @PreAuthorize("hasRole('SUPER_ADMIN')")
+    @Transactional
+    public ApiResponse<Void> softDeleteUser(@PathVariable Long userId,
+                                            @AuthenticationPrincipal AuthenticatedUser admin) {
+        if (userId.equals(admin.userId())) {
+            throw new BusinessException(HttpStatus.BAD_REQUEST, "Cannot delete your own Super Admin account");
+        }
+        User user = userRepository.findById(userId)
+                .orElseThrow(() -> new BusinessException(HttpStatus.NOT_FOUND, "User not found"));
+        user.setDeletedAt(Instant.now());
+        user.setStatus(UserStatus.INACTIVE);
+        userRepository.save(user);
+        refreshTokenRepository.revokeAllByUserId(user.getId());
+
+        if (user.getRole() == Role.DOCTOR) {
+            clinicRepository.findByOwnerUserId(user.getId()).ifPresent(c -> {
+                c.setStatus(ClinicStatus.ARCHIVED);
+                c.setAcceptingBookings(false);
+                clinicRepository.save(c);
+                publicCatalogService.evictAll();
+            });
+        }
+        return ApiResponse.ok("User hidden from dashboard (preserved in database)", null);
+    }
+
     @PostMapping("/{userId}/reset-temp-password")
     @PreAuthorize("hasAuthority('ADMIN_USERS')")
     @Transactional
@@ -222,6 +257,9 @@ public class AdminUserController {
                 clinic != null ? clinic.getOwnerIdCardUrl() : null,
                 u.getIdCardFrontUrl(),
                 u.getIdCardBackUrl(),
+                clinic != null ? clinic.getName() : null,
+                clinic != null ? clinic.getAddress() : null,
+                clinic != null ? clinic.getLocationUrl() : null,
                 clinic != null ? clinic.isMultiDoctor() : null,
                 clinic != null ? clinic.getClinicDoctorsJson() : null
         );

@@ -149,7 +149,7 @@ public class AdminDirectoryAnalyticsController {
         boolean hasSearch = q != null && !q.isBlank();
         String like = hasSearch ? "%" + q.trim().toLowerCase() + "%" : null;
 
-        String whereClause = " WHERE u.role = 'DOCTOR' " + (hasSearch
+        String whereClause = " WHERE u.role = 'DOCTOR' AND u.deleted_at IS NULL " + (hasSearch
                 ? " AND (LOWER(u.full_name) LIKE ? OR LOWER(u.email) LIKE ? OR LOWER(COALESCE(c.name, '')) LIKE ? OR LOWER(COALESCE(c.city, '')) LIKE ?) "
                 : "");
 
@@ -229,7 +229,7 @@ public class AdminDirectoryAnalyticsController {
         boolean hasSearch = q != null && !q.isBlank();
         String like = hasSearch ? "%" + q.trim().toLowerCase() + "%" : null;
 
-        String whereClause = " WHERE u.role = 'BLOGGER' " + (hasSearch
+        String whereClause = " WHERE u.role = 'BLOGGER' AND u.deleted_at IS NULL " + (hasSearch
                 ? " AND (LOWER(u.full_name) LIKE ? OR LOWER(u.email) LIKE ? OR LOWER(COALESCE(u.whatsapp_phone, '')) LIKE ?) "
                 : "");
 

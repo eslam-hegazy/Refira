@@ -37,6 +37,13 @@ public class AdminLeadController {
         return ApiResponse.ok("Lead contact status updated", null);
     }
 
+    @DeleteMapping("/{leadId}")
+    @PreAuthorize("hasRole('SUPER_ADMIN')")
+    public ApiResponse<Void> softDelete(@PathVariable Long leadId) {
+        service.softDeleteLead(leadId);
+        return ApiResponse.ok("Lead hidden from dashboard (preserved in database)", null);
+    }
+
     @PostMapping("/{leadId}/convert")
     @PreAuthorize("hasAuthority('ADMIN_LEADS')")
     public ResponseEntity<ApiResponse<ConvertLeadResponse>> convert(@PathVariable Long leadId,

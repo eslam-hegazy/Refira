@@ -103,6 +103,9 @@ export interface UserProfile {
   ownerIdCardUrl?: string;
   idCardFrontUrl?: string;
   idCardBackUrl?: string;
+  clinicName?: string;
+  clinicAddress?: string;
+  clinicLocationUrl?: string;
   isMultiDoctor?: boolean;
   clinicDoctorsJson?: string;
 }

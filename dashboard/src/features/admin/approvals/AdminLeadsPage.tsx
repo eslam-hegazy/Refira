@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useState } from 'react';
-import { Check, CheckCircle2, Clock, Copy, Eye, ExternalLink, MessageCircle, PhoneCall, UserCheck, X } from 'lucide-react';
+import { Check, CheckCircle2, Clock, Copy, Eye, ExternalLink, MessageCircle, PhoneCall, Trash2, UserCheck, X } from 'lucide-react';
+import { useAuth } from '../../../app/providers/AuthContext';
 import { Pagination, paginateSlice } from '../../../components/ui/Pagination';
 import { SkeletonList } from '../../../components/ui/Skeleton';
 import { LoadingButton } from '../../../components/ui/Spinner';
@@ -10,12 +11,14 @@ import { api, extractErrorMessage } from '../../../services/api/client';
 import type { ApiResponse, LandingLead } from '../../../services/api/types';
 
 export function AdminLeadsPage() {
+  const { user } = useAuth();
   const { lang } = useLanguage();
   const [leads, setLeads] = useState<LandingLead[]>([]);
   const [loading, setLoading] = useState(true);
   const [filter, setFilter] = useState<string>('');
   const [contactFilter, setContactFilter] = useState<'ALL' | 'UNCONTACTED' | 'CONTACTED'>('ALL');
   const [togglingContactId, setTogglingContactId] = useState<number | null>(null);
+  const [deletingLeadId, setDeletingLeadId] = useState<number | null>(null);
   const [page, setPage] = useState(0);
   const [selectedLead, setSelectedLead] = useState<LandingLead | null>(null);
   const [detailsLead, setDetailsLead] = useState<LandingLead | null>(null);
@@ -71,6 +74,23 @@ export function AdminLeadsPage() {
   const handleConvert = (e: React.FormEvent) => {
     e.preventDefault();
     void runConvert();
+  };
+
+  const softDeleteLead = async (lead: LandingLead) => {
+    if (deletingLeadId !== null) return;
+    const ok = window.confirm(
+      lang === 'ar'
+        ? `هل تريد حذف/إخفاء طلب "${lead.fullName}" من القائمة؟ (سيظل محفوظاً في قاعدة البيانات)`
+        : `Hide lead "${lead.fullName}" from dashboard? (Preserved in database)`
+    );
+    if (!ok) return;
+    setDeletingLeadId(lead.id);
+    try {
+      await api.delete(`/api/v1/admin/leads/${lead.id}`);
+      setLeads((prev) => prev.filter((l) => l.id !== lead.id));
+    } finally {
+      setDeletingLeadId(null);
+    }
   };
 
   const toggleContacted = async (lead: LandingLead) => {
@@ -277,6 +297,17 @@ export function AdminLeadsPage() {
                       : lang === 'ar' ? 'تحديد كـ تم التواصل' : 'Mark Contacted'}
                   </span>
                 </LoadingButton>
+                {user?.role === 'SUPER_ADMIN' && (
+                  <LoadingButton
+                    type="button"
+                    loading={deletingLeadId === lead.id}
+                    onClick={() => void softDeleteLead(lead)}
+                    className="px-3 py-2.5 rounded-xl bg-slate-100 hover:bg-rose-100 text-slate-700 hover:text-rose-700 text-xs font-extrabold"
+                    title={lang === 'ar' ? 'حذف / إخفاء الطلب (يبقى في قاعدة البيانات)' : 'Hide lead (preserved in DB)'}
+                  >
+                    <Trash2 className="w-4 h-4" />
+                  </LoadingButton>
+                )}
                 <button
                   type="button"
                   onClick={() => setDetailsLead(lead)}

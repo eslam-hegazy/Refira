@@ -11,9 +11,11 @@ import {
   Megaphone,
   MessageCircle,
   Stethoscope,
+  Trash2,
   Users,
   X,
 } from 'lucide-react';
+import { useAuth } from '../../../app/providers/AuthContext';
 import { AuthImage } from '../../../components/common/AuthImage';
 import { StatusBadge } from '../../../components/ui/StatusBadge';
 import { LoadingButton } from '../../../components/ui/Spinner';
@@ -28,6 +30,72 @@ import {
 } from '../../../lib/i18n/labels';
 import { api, extractErrorMessage } from '../../../services/api/client';
 import type { ApiResponse, BloggerPerformanceRow, DoctorPerformanceRow } from '../../../services/api/types';
+
+function SoftDeleteUserSection({
+  userId,
+  fullName,
+  lang,
+  onDeleted,
+}: {
+  userId: number;
+  fullName: string;
+  lang: Lang;
+  onDeleted: () => void;
+}) {
+  const { user } = useAuth();
+  const ar = lang === 'ar';
+  const [deleting, setDeleting] = useState(false);
+  const [err, setErr] = useState('');
+
+  if (user?.role !== 'SUPER_ADMIN') return null;
+
+  const handleDelete = async () => {
+    if (deleting) return;
+    const ok = window.confirm(
+      ar
+        ? `هل أنت متأكد من حذف/إخفاء "${fullName}" من لوحة التحكم؟ ستظل بياناته محفوظة في قاعدة البيانات للأرشفة.`
+        : `Hide "${fullName}" from the dashboard? All records remain preserved in the database.`
+    );
+    if (!ok) return;
+    setDeleting(true);
+    setErr('');
+    try {
+      await api.delete(`/api/v1/admin/users/${userId}`);
+      onDeleted();
+      window.location.reload();
+    } catch (e) {
+      setErr(extractErrorMessage(e));
+    } finally {
+      setDeleting(false);
+    }
+  };
+
+  return (
+    <section className="p-4 rounded-xl bg-rose-50/70 border border-rose-200 flex flex-wrap items-center justify-between gap-2">
+      <div className="space-y-0.5">
+        <p className="text-xs font-extrabold text-rose-900">
+          {ar ? 'حذف / إخفاء الحساب من لوحة التحكم (سوبر أدمن فقط)' : 'Hide / Soft-Delete Account (Super Admin Only)'}
+        </p>
+        <p className="text-[11px] text-rose-800/80">
+          {ar
+            ? 'يُخفي الحساب والعيادة من قدامك ويوقف دخوله، مع بقاء كل السجلات محفوظة في قاعدة البيانات.'
+            : 'Hides the user from the dashboard and disables login while keeping all database records intact.'}
+        </p>
+        {err && <p className="text-xs font-bold text-rose-700">{err}</p>}
+      </div>
+      <LoadingButton
+        type="button"
+        loading={deleting}
+        loadingText={ar ? 'جاري الإخفاء...' : 'Hiding...'}
+        onClick={() => void handleDelete()}
+        className="px-3.5 py-2 rounded-xl bg-rose-600 hover:bg-rose-700 text-white text-xs font-extrabold shrink-0"
+      >
+        <Trash2 className="w-3.5 h-3.5" />
+        <span>{ar ? 'حذف / إخفاء الحساب' : 'Hide Account'}</span>
+      </LoadingButton>
+    </section>
+  );
+}
 
 function BloggerTierControlSection({
   userId,
@@ -404,6 +472,13 @@ export function DoctorDetailsModal({
             lang={lang}
           />
 
+          <SoftDeleteUserSection
+            userId={doctor.userId}
+            fullName={doctor.doctorName}
+            lang={lang}
+            onDeleted={onClose}
+          />
+
           {/* Multi-Doctor Roster (with each added doctor's National ID card) */}
           {clinicDocs.length > 0 && (
             <section className="space-y-2.5">
@@ -662,6 +737,13 @@ export function BloggerDetailsModal({
             email={blogger.email}
             whatsappPhone={blogger.whatsappPhone}
             lang={lang}
+          />
+
+          <SoftDeleteUserSection
+            userId={blogger.userId}
+            fullName={blogger.fullName}
+            lang={lang}
+            onDeleted={onClose}
           />
 
           {/* Blogger National ID Card (Front & Back) */}

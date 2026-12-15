@@ -18,6 +18,8 @@ public interface UserRepository extends JpaRepository<User, Long> {
     boolean existsBySourceLeadId(Long sourceLeadId);
     Page<User> findByRole(Role role, Pageable pageable);
     Page<User> findByStatus(UserStatus status, Pageable pageable);
+    Page<User> findByDeletedAtIsNull(Pageable pageable);
+    Page<User> findByStatusAndDeletedAtIsNull(UserStatus status, Pageable pageable);
     long countByRole(Role role);
     long countByRoleAndStatus(Role role, UserStatus status);
     long countByRoleAndCommissionTier(Role role, int commissionTier);

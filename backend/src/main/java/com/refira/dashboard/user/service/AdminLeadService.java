@@ -102,7 +102,8 @@ public class AdminLeadService {
                 SELECT id, lead_type, full_name, entity_name, specialty_or_niche, city, whatsapp_phone, created_at,
                        platform, social_url, followers_count, terms_accepted, contacted, contacted_at, admin_notes
                 FROM landing_leads
-                """ + (leadType != null && !leadType.isBlank() ? " WHERE lead_type = ? " : "") + """
+                WHERE deleted_at IS NULL
+                """ + (leadType != null && !leadType.isBlank() ? " AND lead_type = ? " : "") + """
                 ORDER BY created_at DESC
                 LIMIT 200
                 """;
@@ -223,6 +224,18 @@ public class AdminLeadService {
         }
 
         return new ConvertLeadResponse(user.getId(), clinicId, user.getEmail(), tempPassword, role);
+    }
+
+    @Transactional
+    public void softDeleteLead(Long leadId) {
+        int updated = jdbc.update(
+                "UPDATE landing_leads SET deleted_at = ? WHERE id = ? AND deleted_at IS NULL",
+                Timestamp.from(Instant.now()),
+                leadId
+        );
+        if (updated == 0) {
+            throw new BusinessException(HttpStatus.NOT_FOUND, "Landing lead not found");
+        }
     }
 
     @Transactional
