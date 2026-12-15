@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useState } from 'react';
-import { AlertTriangle, Eye, History, Settings2, ShieldAlert, X } from 'lucide-react';
+import { AlertTriangle, Eye, History, ImagePlus, Settings2, ShieldAlert, X } from 'lucide-react';
 import { Pagination } from '../../../components/ui/Pagination';
 import { Skeleton, SkeletonGroup, SkeletonList } from '../../../components/ui/Skeleton';
 import { LoadingButton } from '../../../components/ui/Spinner';
@@ -8,6 +8,7 @@ import { DoctorDetailsModal } from '../overview/PartnerDetailsModals';
 import { useLanguage } from '../../../app/providers/LanguageContext';
 import { useAction } from '../../../lib/hooks/useAction';
 import { tCurrency, tSpecialty, tStatus } from '../../../lib/i18n/labels';
+import { compressImageForUpload } from '../../../lib/utils/imageCompress';
 import { api, extractErrorMessage } from '../../../services/api/client';
 import type { ApiResponse, Clinic, ClinicRiskAlert, ClinicViolation, DoctorPerformanceRow, PageResponse } from '../../../services/api/types';
 
@@ -28,11 +29,22 @@ export function AdminClinicsPage() {
   const [strikeBookingId, setStrikeBookingId] = useState('');
   const [forceComplete, setForceComplete] = useState(false);
 
-  // Edit / Verify clinic modal
+  // Full Admin Edit / Verify clinic modal
   const [editClinic, setEditClinic] = useState<Clinic | null>(null);
+  const [editName, setEditName] = useState('');
+  const [editSpecialty, setEditSpecialty] = useState('DERMATOLOGY');
+  const [editCity, setEditCity] = useState('');
+  const [editAddress, setEditAddress] = useState('');
+  const [editLocationUrl, setEditLocationUrl] = useState('');
+  const [editImageUrl, setEditImageUrl] = useState('');
+  const [editPhone, setEditPhone] = useState('');
+  const [editAdditionalPhones, setEditAdditionalPhones] = useState('');
+  const [editStatus, setEditStatus] = useState<Clinic['status']>('ACTIVE');
+  const [editAcceptingBookings, setEditAcceptingBookings] = useState(true);
   const [licenseNumber, setLicenseNumber] = useState('');
   const [creditLimit, setCreditLimit] = useState('');
   const [verifyClinic, setVerifyClinic] = useState(false);
+  const [uploadingClinicImg, setUploadingClinicImg] = useState(false);
 
   // Violations history modal
   const [historyClinic, setHistoryClinic] = useState<Clinic | null>(null);
@@ -137,13 +149,40 @@ export function AdminClinicsPage() {
     void runSubmitStrike();
   };
 
+  const uploadAdminClinicPhoto = async (file: File | undefined) => {
+    if (!file || uploadingClinicImg) return;
+    setUploadingClinicImg(true);
+    setErr('');
+    try {
+      const prepared = await compressImageForUpload(file);
+      const form = new FormData();
+      form.append('file', prepared);
+      const res = await api.post<ApiResponse<{ url: string }>>('/api/v1/uploads/clinic-photos', form);
+      setEditImageUrl(res.data.data.url);
+    } catch (ex) {
+      setErr(extractErrorMessage(ex));
+    } finally {
+      setUploadingClinicImg(false);
+    }
+  };
+
   const [runSubmitEdit, submittingEdit] = useAction(async () => {
     if (!editClinic) return;
     setErr('');
     try {
       await api.patch(`/api/v1/admin/clinics/${editClinic.id}`, {
-        licenseNumber: licenseNumber || undefined,
-        creditLimit: creditLimit ? Number(creditLimit) : undefined,
+        name: editName.trim() || undefined,
+        specialty: editSpecialty || undefined,
+        city: editCity.trim() || undefined,
+        address: editAddress,
+        locationUrl: editLocationUrl,
+        imageUrl: editImageUrl.trim() || undefined,
+        phone: editPhone,
+        additionalPhones: editAdditionalPhones,
+        status: editStatus,
+        acceptingBookings: editAcceptingBookings,
+        licenseNumber: licenseNumber,
+        creditLimit: creditLimit !== '' ? Number(creditLimit) : undefined,
         verify: verifyClinic || undefined,
       });
       setEditClinic(null);
@@ -251,6 +290,16 @@ export function AdminClinicsPage() {
                   type="button"
                   onClick={() => {
                     setEditClinic(c);
+                    setEditName(c.name);
+                    setEditSpecialty(c.specialty || 'DERMATOLOGY');
+                    setEditCity(c.city || '');
+                    setEditAddress(c.address ?? '');
+                    setEditLocationUrl(c.locationUrl ?? '');
+                    setEditImageUrl(c.imageUrl ?? '');
+                    setEditPhone(c.phone ?? '');
+                    setEditAdditionalPhones(c.additionalPhones ?? '');
+                    setEditStatus(c.status);
+                    setEditAcceptingBookings(c.acceptingBookings);
                     setLicenseNumber(c.licenseNumber ?? '');
                     setCreditLimit(String(c.creditLimit));
                     setVerifyClinic(false);
@@ -259,7 +308,7 @@ export function AdminClinicsPage() {
                   className="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl bg-[#EAF4F6] text-[#0F4C5C] text-xs font-bold"
                 >
                   <Settings2 className="w-4 h-4" />
-                  <span>{lang === 'ar' ? 'تعديل الحد / الترخيص' : 'Limit / License'}</span>
+                  <span>{lang === 'ar' ? 'تعديل كل بيانات العيادة' : 'Edit All Clinic Data'}</span>
                 </button>
                 <button
                   type="button"
@@ -356,29 +405,116 @@ export function AdminClinicsPage() {
         </div>
       )}
 
-      {/* Verify / Credit Limit Modal */}
+      {/* Full Admin Edit Clinic Modal */}
       {editClinic && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-900/60">
-          <div className="bg-white rounded-3xl max-w-md w-full p-6 shadow-2xl space-y-4">
-            <div className="flex items-center justify-between">
-              <h3 className="text-lg font-black text-[#0F4C5C]">{editClinic.name}</h3>
+        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-900/60" onClick={() => setEditClinic(null)}>
+          <div
+            className="bg-white rounded-3xl max-w-2xl w-full max-h-[90vh] overflow-y-auto p-6 shadow-2xl space-y-4"
+            onClick={(e) => e.stopPropagation()}
+          >
+            <div className="flex items-center justify-between border-b border-slate-100 pb-3">
+              <div>
+                <h3 className="text-lg font-black text-[#0F4C5C]">
+                  {lang === 'ar' ? `تعديل بيانات العيادة — ${editClinic.name}` : `Edit Clinic — ${editClinic.name}`}
+                </h3>
+                <p className="text-xs text-slate-500">
+                  {lang === 'ar' ? 'يمكنك تصحيح أو تعديل جميع بيانات العيادة وحالتها والحد الائتماني' : 'Update any clinic field, status, photo, or credit limit'}
+                </p>
+              </div>
               <button type="button" onClick={() => setEditClinic(null)} className="text-slate-400 hover:text-slate-700">
                 <X className="w-5 h-5" />
               </button>
             </div>
-            <form onSubmit={submitEditClinic} className="space-y-3">
-              <div>
-                <label className="block text-xs font-bold text-slate-700 mb-1">
-                  {lang === 'ar' ? 'رقم الترخيص الطبي' : 'License Number'}
-                </label>
-                <input value={licenseNumber} onChange={(e) => setLicenseNumber(e.target.value)} className="w-full px-3 py-2 rounded-xl border border-slate-300" />
+            <form onSubmit={submitEditClinic} className="space-y-4 text-xs">
+              <div className="grid sm:grid-cols-2 gap-3">
+                <div>
+                  <label className="block font-bold text-slate-700 mb-1">{lang === 'ar' ? 'اسم العيادة *' : 'Clinic Name *'}</label>
+                  <input required value={editName} onChange={(e) => setEditName(e.target.value)} className="w-full px-3 py-2 rounded-xl border border-slate-300" />
+                </div>
+                <div>
+                  <label className="block font-bold text-slate-700 mb-1">{lang === 'ar' ? 'التخصص' : 'Specialty'}</label>
+                  <select value={editSpecialty} onChange={(e) => setEditSpecialty(e.target.value)} className="w-full px-3 py-2 rounded-xl border border-slate-300 bg-white">
+                    <option value="DERMATOLOGY">{lang === 'ar' ? 'جلدية وبشرة' : 'Dermatology & Skin'}</option>
+                    <option value="COSMETICS">{lang === 'ar' ? 'تجميل وعناية' : 'Aesthetics & Cosmetics'}</option>
+                    <option value="LASER">{lang === 'ar' ? 'ليزر وإزالة شعر' : 'Laser & Hair Removal'}</option>
+                    <option value="DENTAL">{lang === 'ar' ? 'أسنان وتجميل' : 'Dental & Cosmetic'}</option>
+                    <option value="PLASTIC_SURGERY">{lang === 'ar' ? 'جراحة تجميل' : 'Plastic Surgery'}</option>
+                    <option value="HAIR_TRANSPLANT">{lang === 'ar' ? 'زراعة وعلاج الشعر' : 'Hair Transplant'}</option>
+                    <option value="NUTRITION">{lang === 'ar' ? 'تغذية وعلاج السمنة' : 'Nutrition & Slimming'}</option>
+                    <option value="OPHTHALMOLOGY">{lang === 'ar' ? 'عيون وليزك' : 'Ophthalmology & LASIK'}</option>
+                    <option value="OBGYN">{lang === 'ar' ? 'نساء وتوليد' : 'OB/GYN'}</option>
+                    <option value="ORTHOPEDICS">{lang === 'ar' ? 'عظام وعلاج طبيعي' : 'Orthopedics & Physio'}</option>
+                    <option value="ENT">{lang === 'ar' ? 'أنف وأذن وحنجرة' : 'ENT'}</option>
+                    <option value="MULTI_SPECIALTY">{lang === 'ar' ? 'مركز متعدد التخصصات' : 'Multi-Specialty Center'}</option>
+                  </select>
+                </div>
+                <div>
+                  <label className="block font-bold text-slate-700 mb-1">{lang === 'ar' ? 'المدينة / المحافظة' : 'City'}</label>
+                  <input value={editCity} onChange={(e) => setEditCity(e.target.value)} className="w-full px-3 py-2 rounded-xl border border-slate-300" />
+                </div>
+                <div>
+                  <label className="block font-bold text-slate-700 mb-1">{lang === 'ar' ? 'العنوان بالتفصيل' : 'Address'}</label>
+                  <input value={editAddress} onChange={(e) => setEditAddress(e.target.value)} className="w-full px-3 py-2 rounded-xl border border-slate-300" />
+                </div>
+                <div>
+                  <label className="block font-bold text-slate-700 mb-1">{lang === 'ar' ? 'رقم الهاتف الأساسي' : 'Primary Phone'}</label>
+                  <input value={editPhone} onChange={(e) => setEditPhone(e.target.value)} dir="ltr" className="w-full px-3 py-2 rounded-xl border border-slate-300" />
+                </div>
+                <div>
+                  <label className="block font-bold text-slate-700 mb-1">{lang === 'ar' ? 'أرقام إضافية (مفصولة بفاصلة)' : 'Additional Phones (comma-separated)'}</label>
+                  <input value={editAdditionalPhones} onChange={(e) => setEditAdditionalPhones(e.target.value)} dir="ltr" className="w-full px-3 py-2 rounded-xl border border-slate-300" />
+                </div>
+                <div className="sm:col-span-2">
+                  <label className="block font-bold text-slate-700 mb-1">{lang === 'ar' ? 'رابط خرائط جوجل (Google Maps URL)' : 'Google Maps URL'}</label>
+                  <input value={editLocationUrl} onChange={(e) => setEditLocationUrl(e.target.value)} dir="ltr" className="w-full px-3 py-2 rounded-xl border border-slate-300" />
+                </div>
+                <div>
+                  <label className="block font-bold text-slate-700 mb-1">{lang === 'ar' ? 'رقم الترخيص الطبي' : 'License Number'}</label>
+                  <input value={licenseNumber} onChange={(e) => setLicenseNumber(e.target.value)} className="w-full px-3 py-2 rounded-xl border border-slate-300" />
+                </div>
+                <div>
+                  <label className="block font-bold text-slate-700 mb-1">{lang === 'ar' ? 'الحد الائتماني (EGP)' : 'Credit Limit (EGP)'}</label>
+                  <input type="number" min="0" value={creditLimit} onChange={(e) => setCreditLimit(e.target.value)} className="w-full px-3 py-2 rounded-xl border border-slate-300" />
+                </div>
+                <div>
+                  <label className="block font-bold text-slate-700 mb-1">{lang === 'ar' ? 'حالة العيادة' : 'Clinic Status'}</label>
+                  <select value={editStatus} onChange={(e) => setEditStatus(e.target.value as Clinic['status'])} className="w-full px-3 py-2 rounded-xl border border-slate-300 bg-white font-bold">
+                    <option value="ACTIVE">{lang === 'ar' ? 'نشطة ومفعّلة (ACTIVE)' : 'ACTIVE'}</option>
+                    <option value="PENDING_APPROVAL">{lang === 'ar' ? 'بانتظار التفعيل (PENDING_APPROVAL)' : 'PENDING_APPROVAL'}</option>
+                    <option value="RESTRICTED">{lang === 'ar' ? 'مقيّدة (RESTRICTED)' : 'RESTRICTED'}</option>
+                    <option value="SUSPENDED">{lang === 'ar' ? 'موقوفة (SUSPENDED)' : 'SUSPENDED'}</option>
+                    <option value="ARCHIVED">{lang === 'ar' ? 'مؤرشفة (ARCHIVED)' : 'ARCHIVED'}</option>
+                  </select>
+                </div>
+                <div className="flex items-end">
+                  <label className="flex items-center gap-2 font-bold text-slate-800 bg-slate-50 border border-slate-200 px-3 py-2.5 rounded-xl w-full cursor-pointer">
+                    <input type="checkbox" checked={editAcceptingBookings} onChange={(e) => setEditAcceptingBookings(e.target.checked)} className="w-4 h-4 accent-[#0F4C5C]" />
+                    <span>{lang === 'ar' ? 'تستقبل حجوزات جديدة حالياً' : 'Accepting New Bookings'}</span>
+                  </label>
+                </div>
               </div>
-              <div>
-                <label className="block text-xs font-bold text-slate-700 mb-1">
-                  {lang === 'ar' ? 'الحد الائتماني (EGP)' : 'Credit Limit (EGP)'}
-                </label>
-                <input type="number" min="0" value={creditLimit} onChange={(e) => setCreditLimit(e.target.value)} className="w-full px-3 py-2 rounded-xl border border-slate-300" />
+
+              {/* Clinic Photo Upload / URL */}
+              <div className="p-3 rounded-xl bg-slate-50 border border-slate-200 flex flex-wrap items-center gap-3">
+                {editImageUrl && (
+                  <img src={editImageUrl} alt={editName} className="w-16 h-16 rounded-xl object-cover border border-slate-200 bg-white" />
+                )}
+                <div className="flex-1 min-w-[200px] space-y-1.5">
+                  <label className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-[#EAF4F6] text-[#0F4C5C] font-extrabold cursor-pointer">
+                    <ImagePlus className="w-4 h-4" />
+                    <span>{uploadingClinicImg ? (lang === 'ar' ? 'جاري رفع الصورة...' : 'Uploading...') : (lang === 'ar' ? 'رفع صورة جديدة للعيادة' : 'Upload New Clinic Photo')}</span>
+                    <input type="file" accept="image/*" disabled={uploadingClinicImg} className="hidden" onChange={(e) => void uploadAdminClinicPhoto(e.target.files?.[0])} />
+                  </label>
+                  <input
+                    value={editImageUrl}
+                    onChange={(e) => setEditImageUrl(e.target.value)}
+                    placeholder="https://... or /api/v1/uploads/..."
+                    dir="ltr"
+                    className="w-full px-2.5 py-1.5 rounded-lg border border-slate-300 bg-white text-[11px] font-mono"
+                  />
+                </div>
               </div>
+
               {editClinic.status === 'PENDING_APPROVAL' && (
                 <label className="flex items-center gap-2 text-xs font-bold text-emerald-800 bg-emerald-50 p-3 rounded-xl cursor-pointer">
                   <input type="checkbox" checked={verifyClinic} onChange={(e) => setVerifyClinic(e.target.checked)} className="w-4 h-4 accent-emerald-600" />

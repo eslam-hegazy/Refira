@@ -44,6 +44,16 @@ public class ClinicController {
     ) {}
 
     public record AdminUpdateClinicRequest(
+            @Size(min = 2, max = 150) String name,
+            @Size(max = 80) String specialty,
+            @Size(max = 80) String city,
+            @Size(max = 300) String address,
+            @Size(max = 500) String locationUrl,
+            @Size(max = 400) String imageUrl,
+            @Size(max = 20) String phone,
+            @Size(max = 300) String additionalPhones,
+            @Size(max = 4000) String socialLinksJson,
+            Boolean acceptingBookings,
             ClinicStatus status,
             @DecimalMin("0.00") BigDecimal creditLimit,
             @Size(max = 100) String licenseNumber,
@@ -129,6 +139,16 @@ public class ClinicController {
                                                  @AuthenticationPrincipal AuthenticatedUser admin) {
         Clinic clinic = clinicRepository.findById(clinicId)
                 .orElseThrow(() -> new BusinessException(HttpStatus.NOT_FOUND, "Clinic not found"));
+        if (req.name() != null && !req.name().isBlank()) clinic.setName(req.name().trim());
+        if (req.specialty() != null && !req.specialty().isBlank()) clinic.setSpecialty(req.specialty().trim());
+        if (req.city() != null && !req.city().isBlank()) clinic.setCity(req.city().trim());
+        if (req.address() != null) clinic.setAddress(req.address().trim());
+        if (req.locationUrl() != null) clinic.setLocationUrl(req.locationUrl().trim());
+        if (req.imageUrl() != null && !req.imageUrl().isBlank()) clinic.setImageUrl(req.imageUrl().trim());
+        if (req.phone() != null) clinic.setPhone(req.phone().trim());
+        if (req.additionalPhones() != null) clinic.setAdditionalPhones(req.additionalPhones().trim());
+        if (req.socialLinksJson() != null) clinic.setSocialLinksJson(req.socialLinksJson().trim());
+        if (req.acceptingBookings() != null) clinic.setAcceptingBookings(req.acceptingBookings());
         if (req.status() != null) clinic.setStatus(req.status());
         if (req.creditLimit() != null) clinic.setCreditLimit(req.creditLimit());
         if (req.licenseNumber() != null) clinic.setLicenseNumber(req.licenseNumber().trim());
