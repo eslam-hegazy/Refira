@@ -5,7 +5,7 @@ import { Skeleton, SkeletonGroup } from '../../../components/ui/Skeleton';
 import { LoadingButton, Spinner } from '../../../components/ui/Spinner';
 import { SupportBanner } from '../../../components/common/SupportBanner';
 import { useLanguage } from '../../../app/providers/LanguageContext';
-import { parseDoctors, tCurrency, tSpecialty } from '../../../lib/i18n/labels';
+import { CLINIC_SPECIALTIES, parseDoctors, tCurrency, tSpecialty, type ParsedDoctor } from '../../../lib/i18n/labels';
 import { compressImageForUpload } from '../../../lib/utils/imageCompress';
 import { api, extractErrorMessage, resolveMediaUrl } from '../../../services/api/client';
 import type { ApiResponse, Clinic, ClinicPostItem } from '../../../services/api/types';
@@ -38,7 +38,7 @@ export function DoctorClinicProfilePage() {
   const [extraPhones, setExtraPhones] = useState<string[]>([]);
   const [acceptingBookings, setAcceptingBookings] = useState(true);
   const [isMultiDoctor, setIsMultiDoctor] = useState(false);
-  const [clinicDoctors, setClinicDoctors] = useState<{ name: string; title: string; photoUrl?: string; idCardUrl?: string }[]>([]);
+  const [clinicDoctors, setClinicDoctors] = useState<ParsedDoctor[]>([]);
   const [uploadingDoctorIdIdx, setUploadingDoctorIdIdx] = useState<number | null>(null);
   const [uploadingDoctorPhotoIdx, setUploadingDoctorPhotoIdx] = useState<number | null>(null);
   const [localClinicPreview, setLocalClinicPreview] = useState<string>('');
@@ -134,8 +134,9 @@ export function DoctorClinicProfilePage() {
     setExtraPhones((prev) => prev.map((p, i) => (i === idx ? val : p)));
   const removePhoneRow = (idx: number) => setExtraPhones((prev) => prev.filter((_, i) => i !== idx));
 
-  const addDoctorRow = () => setClinicDoctors((prev) => [...prev, { name: '', title: '', photoUrl: '', idCardUrl: '' }]);
-  const updateDoctorRow = (idx: number, patch: { name?: string; title?: string; photoUrl?: string; idCardUrl?: string }) =>
+  const addDoctorRow = () =>
+    setClinicDoctors((prev) => [...prev, { name: '', title: '', specialty: clinic?.specialty || 'DERMATOLOGY', photoUrl: '', idCardUrl: '' }]);
+  const updateDoctorRow = (idx: number, patch: Partial<ParsedDoctor>) =>
     setClinicDoctors((prev) => prev.map((d, i) => (i === idx ? { ...d, ...patch } : d)));
   const removeDoctorRow = (idx: number) => setClinicDoctors((prev) => prev.filter((_, i) => i !== idx));
 
@@ -249,6 +250,7 @@ export function DoctorClinicProfilePage() {
         .map((d) => ({
           name: d.name.trim(),
           title: d.title.trim(),
+          specialty: (d.specialty ?? '').trim() || clinic?.specialty || 'DERMATOLOGY',
           photoUrl: (d.photoUrl ?? '').trim() || undefined,
           idCardUrl: (d.idCardUrl ?? '').trim(),
         }))
@@ -540,29 +542,42 @@ export function DoctorClinicProfilePage() {
                   </p>
                   {clinicDoctors.map((doc, idx) => (
                     <div key={idx} className="p-3 rounded-xl bg-white border border-slate-200 space-y-2">
-                      <div className="flex flex-col sm:flex-row gap-2">
+                      <div className="grid sm:grid-cols-3 gap-2">
                         <input
                           value={doc.name}
                           onChange={(e) => updateDoctorRow(idx, { name: e.target.value })}
                           placeholder={lang === 'ar' ? 'اسم الطبيب (مثال: د. سلمى طارق)' : 'Doctor name'}
-                          className="flex-1 px-3 py-2 rounded-xl border border-slate-300 bg-white text-xs"
+                          className="px-3 py-2 rounded-xl border border-slate-300 bg-white text-xs"
                         />
                         <input
                           value={doc.title}
                           onChange={(e) => updateDoctorRow(idx, { title: e.target.value })}
-                          placeholder={lang === 'ar' ? 'التخصص / الدرجة' : 'Specialty / Title'}
-                          className="flex-1 px-3 py-2 rounded-xl border border-slate-300 bg-white text-xs"
+                          placeholder={lang === 'ar' ? 'اللقب (مثال: استشاري جلدية)' : 'Title (e.g. Consultant)'}
+                          className="px-3 py-2 rounded-xl border border-slate-300 bg-white text-xs"
                         />
-                        {clinicDoctors.length > 1 && (
-                          <button
-                            type="button"
-                            onClick={() => removeDoctorRow(idx)}
-                            className="p-2 rounded-xl text-rose-600 hover:bg-rose-50 self-end sm:self-center"
-                            aria-label={lang === 'ar' ? 'حذف الطبيب' : 'Remove doctor'}
+                        <div className="flex items-center gap-1.5">
+                          <select
+                            value={doc.specialty || clinic?.specialty || 'DERMATOLOGY'}
+                            onChange={(e) => updateDoctorRow(idx, { specialty: e.target.value })}
+                            className="flex-1 px-2.5 py-2 rounded-xl border border-slate-300 bg-white text-xs font-bold text-slate-700"
                           >
-                            <Trash2 className="w-4 h-4" />
-                          </button>
-                        )}
+                            {CLINIC_SPECIALTIES.map((sp) => (
+                              <option key={sp} value={sp}>
+                                {tSpecialty(sp, lang)}
+                              </option>
+                            ))}
+                          </select>
+                          {clinicDoctors.length > 1 && (
+                            <button
+                              type="button"
+                              onClick={() => removeDoctorRow(idx)}
+                              className="p-2 rounded-xl text-rose-600 hover:bg-rose-50 shrink-0"
+                              aria-label={lang === 'ar' ? 'حذف الطبيب' : 'Remove doctor'}
+                            >
+                              <Trash2 className="w-4 h-4" />
+                            </button>
+                          )}
+                        </div>
                       </div>
                       <div className="flex flex-wrap items-center gap-2">
                         {doc.photoUrl && (

@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react';
-import { CalendarClock, Clock, ImagePlus, Images, Pencil, Plus, Stethoscope, Trash2, X } from 'lucide-react';
+import { Link } from 'react-router-dom';
+import { CalendarClock, Check, ChevronDown, Clock, ImagePlus, Images, Pencil, Plus, Stethoscope, Trash2, UserPlus, X } from 'lucide-react';
 import { StatusBadge } from '../../../components/ui/StatusBadge';
 import { Pagination, paginateSlice } from '../../../components/ui/Pagination';
 import { SkeletonList } from '../../../components/ui/Skeleton';
@@ -11,13 +12,14 @@ import {
   parseSlots,
   tCurrency,
   tDay,
+  tSpecialty,
   WEEK_DAYS,
   type ParsedDoctor,
   type ParsedSlot,
 } from '../../../lib/i18n/labels';
 import { compressImageForUpload } from '../../../lib/utils/imageCompress';
 import { api, extractErrorMessage, resolveMediaUrl } from '../../../services/api/client';
-import type { ApiResponse, ClinicServiceItem } from '../../../services/api/types';
+import type { ApiResponse, Clinic, ClinicServiceItem } from '../../../services/api/types';
 
 interface PortfolioItem {
   imageUrl: string;
@@ -53,7 +55,9 @@ export function DoctorServicesPage() {
   const [maxDailyBookings, setMaxDailyBookings] = useState('15');
   const [waitingTimeMinutes, setWaitingTimeMinutes] = useState('15');
   const [slots, setSlots] = useState<ParsedSlot[]>([{ day: 'SAT', from: '14:00', to: '20:00', slotMinutes: 30 }]);
-  const [doctors, setDoctors] = useState<ParsedDoctor[]>([{ name: '', title: '' }]);
+  const [clinicRoster, setClinicRoster] = useState<ParsedDoctor[]>([]);
+  const [doctors, setDoctors] = useState<ParsedDoctor[]>([]);
+  const [doctorDropdownOpen, setDoctorDropdownOpen] = useState(false);
   const [portfolio, setPortfolio] = useState<PortfolioItem[]>([]);
   const [uploadingPortfolio, setUploadingPortfolio] = useState(false);
   const [description, setDescription] = useState('');
@@ -67,6 +71,13 @@ export function DoctorServicesPage() {
       .then((r) => setServices(r.data.data))
       .catch(() => {})
       .finally(() => setLoading(false));
+    api
+      .get<ApiResponse<Clinic>>('/api/v1/doctor/clinic')
+      .then((r) => {
+        const parsed = parseDoctors(r.data.data?.clinicDoctorsJson).filter((d) => d.name?.trim());
+        setClinicRoster(parsed);
+      })
+      .catch(() => {});
     api
       .get<ApiResponse<{ minBloggerCommissionPercent: number; platformFeePercent?: number }>>('/api/v1/doctor/services/commission-floor')
       .then((r) => {
@@ -93,7 +104,8 @@ export function DoctorServicesPage() {
     setMaxDailyBookings('15');
     setWaitingTimeMinutes('15');
     setSlots([{ day: 'SAT', from: '14:00', to: '20:00', slotMinutes: 30 }]);
-    setDoctors([{ name: '', title: '' }]);
+    setDoctors([]);
+    setDoctorDropdownOpen(false);
     setPortfolio([]);
     setDescription('');
     setError('');
@@ -111,7 +123,8 @@ export function DoctorServicesPage() {
     const parsedSlots = parseSlots(s.availableSlots);
     setSlots(parsedSlots.length > 0 ? parsedSlots : [{ day: 'SAT', from: '14:00', to: '20:00', slotMinutes: 30 }]);
     const parsedDocs = parseDoctors(s.performingDoctors);
-    setDoctors(parsedDocs.length > 0 ? parsedDocs : [{ name: '', title: '' }]);
+    setDoctors(parsedDocs);
+    setDoctorDropdownOpen(false);
     setPortfolio(parsePortfolio(s.portfolioJson));
     setDescription(s.description ?? '');
     setError('');
@@ -124,9 +137,23 @@ export function DoctorServicesPage() {
     setSlots((p) => p.map((s, i) => (i === idx ? { ...s, ...patch } : s)));
   const removeSlot = (idx: number) => setSlots((p) => p.filter((_, i) => i !== idx));
 
-  const addDoctor = () => setDoctors((p) => [...p, { name: '', title: '' }]);
-  const updateDoctor = (idx: number, patch: Partial<ParsedDoctor>) =>
-    setDoctors((p) => p.map((d, i) => (i === idx ? { ...d, ...patch } : d)));
+  const isDoctorSelected = (doc: ParsedDoctor) =>
+    doctors.some((d) => d.name.trim() === doc.name.trim() && (d.title ?? '').trim() === (doc.title ?? '').trim());
+
+  const toggleRosterDoctor = (doc: ParsedDoctor) => {
+    const publicDoc: ParsedDoctor = {
+      name: doc.name.trim(),
+      title: (doc.title ?? '').trim(),
+      specialty: doc.specialty,
+      photoUrl: doc.photoUrl,
+    };
+    setDoctors((prev) =>
+      prev.some((d) => d.name.trim() === publicDoc.name && (d.title ?? '').trim() === publicDoc.title)
+        ? prev.filter((d) => !(d.name.trim() === publicDoc.name && (d.title ?? '').trim() === publicDoc.title))
+        : [...prev, publicDoc]
+    );
+  };
+
   const removeDoctor = (idx: number) => setDoctors((p) => p.filter((_, i) => i !== idx));
 
   const uploadPortfolioPhoto = async (file: File | undefined) => {
@@ -342,41 +369,143 @@ export function DoctorServicesPage() {
           </div>
         </div>
 
-        {/* Performing Doctors */}
+        {/* Performing Doctors — Select strictly from verified Clinic Profile roster */}
         <div className="space-y-2.5 pt-2 border-t border-slate-100">
-          <div className="flex items-center justify-between">
+          <div className="flex flex-wrap items-center justify-between gap-2">
             <label className="text-xs font-extrabold text-[#0F4C5C] flex items-center gap-1.5">
               <Stethoscope className="w-4 h-4" />
-              <span>{lang === 'ar' ? 'الأطباء القائمون بالكشف في هذه الخدمة' : 'Performing Doctors for This Service'}</span>
+              <span>{lang === 'ar' ? 'الأطباء القائمون بالكشف في هذه الخدمة (من أطباء العيادة المعتمدين)' : 'Performing Doctors (From Verified Clinic Roster)'}</span>
             </label>
-            <button type="button" onClick={addDoctor} className="inline-flex items-center gap-1 text-xs font-extrabold text-[#0F4C5C] hover:underline">
-              <Plus className="w-3.5 h-3.5" />
-              <span>{lang === 'ar' ? 'إضافة دكتور' : 'Add Doctor'}</span>
-            </button>
+            <Link
+              to="/doctor/profile"
+              className="inline-flex items-center gap-1 text-xs font-extrabold text-[#0F4C5C] hover:underline"
+            >
+              <UserPlus className="w-3.5 h-3.5" />
+              <span>{lang === 'ar' ? 'إضافة دكتور جديد في ملف العيادة (بصورة البطاقة)' : 'Add New Doctor in Clinic Profile (ID Required)'}</span>
+            </Link>
           </div>
-          <div className="space-y-2">
-            {doctors.map((doc, idx) => (
-              <div key={idx} className="flex flex-wrap sm:flex-nowrap items-center gap-2">
-                <input
-                  value={doc.name}
-                  onChange={(e) => updateDoctor(idx, { name: e.target.value })}
-                  placeholder={lang === 'ar' ? 'اسم الدكتور (مثلاً: د. أحمد المنصور)' : 'Doctor Name'}
-                  className="flex-1 px-3 py-2 rounded-xl border border-slate-300 text-xs"
-                />
-                <input
-                  value={doc.title}
-                  onChange={(e) => updateDoctor(idx, { title: e.target.value })}
-                  placeholder={lang === 'ar' ? 'اللقب / التخصص (مثلاً: استشاري الجلدية والليزر)' : 'Title / Specialty'}
-                  className="flex-1 px-3 py-2 rounded-xl border border-slate-300 text-xs"
-                />
-                {doctors.length > 1 && (
-                  <button type="button" onClick={() => removeDoctor(idx)} className="p-2 rounded-xl bg-rose-50 text-rose-600 hover:bg-rose-100">
-                    <Trash2 className="w-4 h-4" />
-                  </button>
-                )}
-              </div>
-            ))}
-          </div>
+
+          {clinicRoster.length === 0 ? (
+            <div className="p-3.5 rounded-xl bg-amber-50/70 border border-amber-200 text-xs text-amber-900 flex flex-wrap items-center justify-between gap-2">
+              <span>
+                {lang === 'ar'
+                  ? 'لا يوجد أطباء مضافون في ملف العيادة بعد. أضف الأطباء مع صورة البطاقة الشخصية من ملف العيادة لتتمكن من اختيارهم هنا.'
+                  : 'No doctors registered in your Clinic Profile yet. Add doctors (with National ID card) in Clinic Profile to select them here.'}
+              </span>
+              <Link
+                to="/doctor/profile"
+                className="px-3 py-1.5 rounded-lg bg-[#0F4C5C] text-white font-bold text-[11px] shrink-0"
+              >
+                {lang === 'ar' ? 'الذهاب لملف العيادة' : 'Go to Clinic Profile'}
+              </Link>
+            </div>
+          ) : (
+            <div className="relative space-y-2.5">
+              <button
+                type="button"
+                onClick={() => setDoctorDropdownOpen((o) => !o)}
+                className="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 bg-white hover:border-[#0F4C5C] flex items-center justify-between text-xs font-bold text-slate-700"
+              >
+                <span>
+                  {doctors.length > 0
+                    ? lang === 'ar'
+                      ? `تم اختيار ${doctors.length} طبيب للخدمة — اضغط لتعديل الاختيار`
+                      : `${doctors.length} doctor(s) selected — click to edit`
+                    : lang === 'ar'
+                      ? 'اختر الدكتور / الأطباء القائمين بالكشف من قائمة العيادة...'
+                      : 'Select performing doctor(s) from clinic roster...'}
+                </span>
+                <ChevronDown className={`w-4 h-4 text-slate-500 transition-transform ${doctorDropdownOpen ? 'rotate-180' : ''}`} />
+              </button>
+
+              {doctorDropdownOpen && (
+                <div className="rounded-xl border border-slate-200 bg-white shadow-lg divide-y divide-slate-100 max-h-64 overflow-y-auto">
+                  {clinicRoster.map((doc, idx) => {
+                    const selected = isDoctorSelected(doc);
+                    return (
+                      <button
+                        key={idx}
+                        type="button"
+                        onClick={() => toggleRosterDoctor(doc)}
+                        className={`w-full px-3.5 py-2.5 flex items-center justify-between gap-3 text-start transition-colors ${
+                          selected ? 'bg-[#EAF4F6]/80' : 'hover:bg-slate-50'
+                        }`}
+                      >
+                        <div className="flex items-center gap-3 min-w-0">
+                          {doc.photoUrl ? (
+                            <img
+                              src={resolveMediaUrl(doc.photoUrl)}
+                              alt={doc.name}
+                              className="w-10 h-10 rounded-full object-cover border border-slate-200 shrink-0"
+                            />
+                          ) : (
+                            <div className="w-10 h-10 rounded-full bg-[#EAF4F6] text-[#0F4C5C] flex items-center justify-center shrink-0">
+                              <Stethoscope className="w-4 h-4" />
+                            </div>
+                          )}
+                          <div className="min-w-0">
+                            <p className="text-xs font-extrabold text-slate-900 truncate">{doc.name}</p>
+                            <div className="flex flex-wrap items-center gap-1.5 mt-0.5">
+                              {doc.title && <span className="text-[11px] text-slate-500">{doc.title}</span>}
+                              {doc.specialty && (
+                                <span className="px-2 py-0.5 rounded-md bg-white border border-slate-200 text-[#0F4C5C] text-[10px] font-extrabold">
+                                  {tSpecialty(doc.specialty, lang)}
+                                </span>
+                              )}
+                            </div>
+                          </div>
+                        </div>
+                        <span
+                          className={`w-5 h-5 rounded-md flex items-center justify-center shrink-0 border ${
+                            selected ? 'bg-[#0F4C5C] border-[#0F4C5C] text-white' : 'border-slate-300 bg-white'
+                          }`}
+                        >
+                          {selected && <Check className="w-3.5 h-3.5" />}
+                        </span>
+                      </button>
+                    );
+                  })}
+                </div>
+              )}
+
+              {doctors.length > 0 && (
+                <div className="flex flex-wrap gap-2">
+                  {doctors.map((doc, idx) => (
+                    <div
+                      key={idx}
+                      className="inline-flex items-center gap-2 px-2.5 py-1.5 rounded-xl bg-[#EAF4F6] border border-[#0F4C5C]/20 text-xs"
+                    >
+                      {doc.photoUrl ? (
+                        <img
+                          src={resolveMediaUrl(doc.photoUrl)}
+                          alt={doc.name}
+                          className="w-7 h-7 rounded-full object-cover border border-white shrink-0"
+                        />
+                      ) : (
+                        <div className="w-7 h-7 rounded-full bg-white text-[#0F4C5C] flex items-center justify-center shrink-0">
+                          <Stethoscope className="w-3.5 h-3.5" />
+                        </div>
+                      )}
+                      <div>
+                        <p className="font-extrabold text-[#0F4C5C] leading-tight">{doc.name}</p>
+                        <p className="text-[10px] text-slate-600 leading-tight">
+                          {[doc.title, doc.specialty ? tSpecialty(doc.specialty, lang) : ''].filter(Boolean).join(' • ')}
+                        </p>
+                      </div>
+                      <button
+                        type="button"
+                        onClick={() => removeDoctor(idx)}
+                        className="p-1 rounded-lg text-rose-600 hover:bg-rose-100"
+                        aria-label={lang === 'ar' ? 'إزالة الطبيب' : 'Remove doctor'}
+                      >
+                        <X className="w-3.5 h-3.5" />
+                      </button>
+                    </div>
+                  ))}
+                </div>
+              )}
+            </div>
+          )}
         </div>
 
         {/* Service Portfolio Gallery (Past Work / Before & After) */}

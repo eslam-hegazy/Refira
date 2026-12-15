@@ -273,9 +273,25 @@ export interface ParsedSlot {
   slotMinutes: number;
 }
 
+export const CLINIC_SPECIALTIES = [
+  'DERMATOLOGY',
+  'COSMETICS',
+  'LASER',
+  'DENTAL',
+  'PLASTIC_SURGERY',
+  'HAIR_TRANSPLANT',
+  'NUTRITION',
+  'OPHTHALMOLOGY',
+  'OBGYN',
+  'ORTHOPEDICS',
+  'ENT',
+  'MULTI_SPECIALTY',
+] as const;
+
 export interface ParsedDoctor {
   name: string;
   title: string;
+  specialty?: string;
   photoUrl?: string;
   idCardUrl?: string;
 }

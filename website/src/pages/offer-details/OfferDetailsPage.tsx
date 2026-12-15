@@ -273,6 +273,11 @@ export function OfferDetailsPage() {
                         <div>
                           <p className="font-extrabold text-sm text-slate-900">{d.name}</p>
                           {d.title && <p className="text-xs text-slate-500">{d.title}</p>}
+                          {d.specialty && (
+                            <span className="inline-block mt-1 px-2 py-0.5 rounded-md bg-[#EAF4F6] text-[#0F4C5C] text-[10px] font-extrabold">
+                              {tSpecialty(d.specialty, lang)}
+                            </span>
+                          )}
                         </div>
                       </div>
                     ))}
