@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import { Link, useSearchParams } from 'react-router-dom';
-import { CheckCircle2, FileCheck2, Gift, Globe, Megaphone, MessageCircle, Plus, Stethoscope, Trash2, Upload } from 'lucide-react';
+import { CheckCircle2, Eye, FileCheck2, Gift, Globe, Megaphone, MessageCircle, Plus, Stethoscope, Trash2, Upload, X } from 'lucide-react';
 import { RefiraLogo } from '../../components/common/RefiraLogo';
 import { SupportBanner } from '../../components/common/SupportBanner';
 import { LoadingButton, Spinner } from '../../components/ui/Spinner';
@@ -9,7 +9,7 @@ import { useLanguage } from '../../app/providers/LanguageContext';
 import { tPlatform } from '../../lib/i18n/labels';
 import { compressImageForUpload } from '../../lib/utils/imageCompress';
 import { buildSupportWhatsappUrl, usePublicPlatformConfig } from '../../lib/utils/supportWhatsapp';
-import { api, extractErrorMessage } from '../../services/api/client';
+import { api, extractErrorMessage, resolveMediaUrl } from '../../services/api/client';
 import type { ApiResponse } from '../../services/api/types';
 
 interface SocialAccountRow {
@@ -54,6 +54,7 @@ export function RegisterPage() {
   const [error, setError] = useState('');
   const [success, setSuccess] = useState(false);
   const [submitting, setSubmitting] = useState(false);
+  const [lightboxSrc, setLightboxSrc] = useState<string | null>(null);
 
   const handleDocUpload = async (file: File | undefined) => {
     if (!file || uploadingDoc) return;
@@ -110,6 +111,15 @@ export function RegisterPage() {
     e.preventDefault();
     if (submitting || uploadingDoc) return;
     setError('');
+
+    if (accountType === 'DOCTOR' && (!address.trim() || !locationUrl.trim())) {
+      setError(
+        lang === 'ar'
+          ? 'يرجى إدخال عنوان العيادة بالتفصيل ورابط اللوكيشن على خرائط جوجل قبل التسجيل'
+          : 'Please enter the clinic full address and Google Maps location link before registering'
+      );
+      return;
+    }
 
     if (accountType === 'DOCTOR' && !verificationDocUrl) {
       setError(
@@ -343,9 +353,10 @@ export function RegisterPage() {
                       </div>
                       <div>
                         <label className="block text-xs font-bold text-slate-700 mb-1">
-                          {lang === 'ar' ? 'عنوان العيادة بالتفصيل' : 'Clinic Full Address'}
+                          {lang === 'ar' ? 'عنوان العيادة بالتفصيل *' : 'Clinic Full Address *'}
                         </label>
                         <input
+                          required
                           value={address}
                           onChange={(e) => setAddress(e.target.value)}
                           placeholder={lang === 'ar' ? 'مثال: 15 شارع عباس العقاد، مدينة نصر' : 'e.g. 15 Abbas El Akkad St, Nasr City'}
@@ -354,9 +365,10 @@ export function RegisterPage() {
                       </div>
                       <div>
                         <label className="block text-xs font-bold text-slate-700 mb-1">
-                          {lang === 'ar' ? 'رابط لوكيشن العيادة على خرائط جوجل (Google Maps)' : 'Clinic Google Maps Location Link'}
+                          {lang === 'ar' ? 'رابط لوكيشن العيادة على خرائط جوجل (Google Maps) *' : 'Clinic Google Maps Location Link *'}
                         </label>
                         <input
+                          required
                           type="url"
                           value={locationUrl}
                           onChange={(e) => setLocationUrl(e.target.value)}
@@ -405,13 +417,33 @@ export function RegisterPage() {
                           onChange={(e) => void handleDocUpload(e.target.files?.[0])}
                         />
                       </label>
-                      {docPreviewUrl && (
-                        <img
-                          src={docPreviewUrl}
-                          alt="Clinic verification preview"
-                          className="w-40 h-28 object-cover rounded-xl border border-slate-200 bg-white mt-2"
-                        />
-                      )}
+                      {docPreviewUrl ? (
+                        <button
+                          type="button"
+                          onClick={() => setLightboxSrc(docPreviewUrl)}
+                          className="group relative block mt-2 rounded-xl overflow-hidden border border-slate-200 bg-white w-48 h-32 text-start"
+                        >
+                          <img
+                            src={docPreviewUrl}
+                            alt="Clinic verification preview"
+                            className="w-full h-full object-cover"
+                          />
+                          <span className="absolute inset-0 bg-slate-900/40 opacity-0 group-hover:opacity-100 transition-opacity flex items-center justify-center gap-1.5 text-white text-xs font-bold">
+                            <Eye className="w-4 h-4" />
+                            <span>{lang === 'ar' ? 'معاينة الصورة' : 'View Image'}</span>
+                          </span>
+                        </button>
+                      ) : verificationDocUrl ? (
+                        <a
+                          href={resolveMediaUrl(verificationDocUrl)}
+                          target="_blank"
+                          rel="noreferrer"
+                          className="inline-flex items-center gap-1.5 text-xs font-bold text-[#0F4C5C] hover:underline mt-2"
+                        >
+                          <Eye className="w-4 h-4" />
+                          <span>{lang === 'ar' ? 'عرض الملف المرفوع' : 'View uploaded document'}</span>
+                        </a>
+                      ) : null}
                     </div>
                   </div>
                 )}
@@ -553,7 +585,17 @@ export function RegisterPage() {
                         />
                       </label>
                       {idFrontPreviewUrl && (
-                        <img src={idFrontPreviewUrl} alt="ID Front Preview" className="w-full h-28 object-cover rounded-xl border border-amber-200 bg-white" />
+                        <button
+                          type="button"
+                          onClick={() => setLightboxSrc(idFrontPreviewUrl)}
+                          className="group relative block w-full h-32 rounded-xl overflow-hidden border border-amber-200 bg-white"
+                        >
+                          <img src={idFrontPreviewUrl} alt="ID Front Preview" className="w-full h-full object-cover" />
+                          <span className="absolute inset-0 bg-slate-900/40 opacity-0 group-hover:opacity-100 transition-opacity flex items-center justify-center gap-1.5 text-white text-xs font-bold">
+                            <Eye className="w-4 h-4" />
+                            <span>{lang === 'ar' ? 'تكبير الصورة' : 'View Full Size'}</span>
+                          </span>
+                        </button>
                       )}
                     </div>
 
@@ -587,7 +629,17 @@ export function RegisterPage() {
                         />
                       </label>
                       {idBackPreviewUrl && (
-                        <img src={idBackPreviewUrl} alt="ID Back Preview" className="w-full h-28 object-cover rounded-xl border border-amber-200 bg-white" />
+                        <button
+                          type="button"
+                          onClick={() => setLightboxSrc(idBackPreviewUrl)}
+                          className="group relative block w-full h-32 rounded-xl overflow-hidden border border-amber-200 bg-white"
+                        >
+                          <img src={idBackPreviewUrl} alt="ID Back Preview" className="w-full h-full object-cover" />
+                          <span className="absolute inset-0 bg-slate-900/40 opacity-0 group-hover:opacity-100 transition-opacity flex items-center justify-center gap-1.5 text-white text-xs font-bold">
+                            <Eye className="w-4 h-4" />
+                            <span>{lang === 'ar' ? 'تكبير الصورة' : 'View Full Size'}</span>
+                          </span>
+                        </button>
                       )}
                     </div>
                   </div>
@@ -625,6 +677,29 @@ export function RegisterPage() {
           )}
         </div>
       </main>
+
+      {lightboxSrc && (
+        <div
+          className="fixed inset-0 z-50 bg-slate-950/80 backdrop-blur-sm flex items-center justify-center p-4"
+          onClick={() => setLightboxSrc(null)}
+        >
+          <div className="relative max-w-3xl max-h-[90vh] w-full flex flex-col items-center" onClick={(e) => e.stopPropagation()}>
+            <button
+              type="button"
+              onClick={() => setLightboxSrc(null)}
+              className="self-end mb-2 inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-white/90 hover:bg-white text-slate-900 text-xs font-bold shadow"
+            >
+              <X className="w-4 h-4" />
+              <span>{lang === 'ar' ? 'إغلاق' : 'Close'}</span>
+            </button>
+            <img
+              src={lightboxSrc}
+              alt="Full size preview"
+              className="max-h-[80vh] max-w-full rounded-2xl border border-white/20 shadow-2xl object-contain bg-white"
+            />
+          </div>
+        </div>
+      )}
     </div>
   );
 }

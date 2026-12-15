@@ -116,8 +116,9 @@ public class AuthService {
             throw new BusinessException(HttpStatus.CONFLICT, "Email is already registered");
         }
         if (req.accountType() == Role.DOCTOR) {
-            if (isBlank(req.clinicName()) || isBlank(req.specialty()) || isBlank(req.city())) {
-                throw new BusinessException(HttpStatus.BAD_REQUEST, "clinicName, specialty, and city are required for doctors");
+            if (isBlank(req.clinicName()) || isBlank(req.specialty()) || isBlank(req.city())
+                    || isBlank(req.address()) || isBlank(req.locationUrl())) {
+                throw new BusinessException(HttpStatus.BAD_REQUEST, "clinicName, specialty, city, address, and locationUrl are required for doctors");
             }
         } else if (req.accountType() == Role.BLOGGER) {
             if (isBlank(req.socialAccounts())) {

@@ -58,6 +58,8 @@ class FullSystemE2EScenarioTest {
                   "clinicName": "مركز الشفاء المتعدد",
                   "specialty": "MULTI_SPECIALTY",
                   "city": "Cairo",
+                  "address": "15 Abbas El Akkad St, Nasr City",
+                  "locationUrl": "https://maps.google.com/?q=30.0561,31.3301",
                   "licenseNumber": "MED-5501",
                   "verificationDocUrl": "%s",
                   "isMultiDoctor": true,
@@ -99,6 +101,8 @@ class FullSystemE2EScenarioTest {
                   "clinicName": "عيادة الأمل للتجميل",
                   "specialty": "DERMATOLOGY",
                   "city": "Giza",
+                  "address": "20 Mohandessin St, Giza",
+                  "locationUrl": "https://maps.google.com/?q=30.0609,31.2001",
                   "licenseNumber": "MED-5502",
                   "verificationDocUrl": "%s"
                 }
