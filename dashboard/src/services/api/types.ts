@@ -38,6 +38,8 @@ export interface DoctorPerformanceRow {
   licenseNumber?: string | null;
   verificationDocUrl?: string | null;
   ownerIdCardUrl?: string | null;
+  idCardFrontUrl?: string | null;
+  idCardBackUrl?: string | null;
   multiDoctor?: boolean;
   clinicDoctorsJson?: string | null;
   inviteCode?: string | null;
@@ -67,6 +69,8 @@ export interface BloggerPerformanceRow {
   expectedMonthlyBookings?: string | null;
   contentBio?: string | null;
   inviteCode?: string | null;
+  idCardFrontUrl?: string | null;
+  idCardBackUrl?: string | null;
   createdAt?: string | null;
   activeLinksCount: number;
   totalClicks: number;
@@ -97,6 +101,8 @@ export interface UserProfile {
   contentBio?: string;
   verificationDocUrl?: string;
   ownerIdCardUrl?: string;
+  idCardFrontUrl?: string;
+  idCardBackUrl?: string;
   isMultiDoctor?: boolean;
   clinicDoctorsJson?: string;
 }

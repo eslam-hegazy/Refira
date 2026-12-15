@@ -26,6 +26,9 @@ public final class AuthDtos {
             @NotBlank @Size(min = 10, max = 20) String whatsappPhone,
             // Optional Partner Invite Code (Doctor or Blogger referral)
             @Size(max = 32) String inviteCode,
+            // National ID Card (Front & Back) — required on registration UI for both Doctors and Bloggers
+            @Size(max = 500) String idCardFrontUrl,
+            @Size(max = 500) String idCardBackUrl,
             // Doctor-only fields
             @Size(max = 150) String clinicName,
             @Size(max = 80) String specialty,

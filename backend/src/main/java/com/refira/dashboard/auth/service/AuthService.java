@@ -142,6 +142,8 @@ public class AuthService {
         user.setStatus(UserStatus.PENDING_APPROVAL);
         user.setInviteCode(CryptoUtil.randomCode("RF", 6));
         user.setReferredByUserId(referredById);
+        user.setIdCardFrontUrl(!isBlank(req.idCardFrontUrl()) ? req.idCardFrontUrl().trim() : null);
+        user.setIdCardBackUrl(!isBlank(req.idCardBackUrl()) ? req.idCardBackUrl().trim() : null);
         if (req.accountType() == Role.BLOGGER) {
             user.setCommissionTier(bloggerTierService.assignTierForNewBlogger(referredById));
             user.setSocialAccounts(req.socialAccounts().trim());
@@ -167,7 +169,10 @@ public class AuthService {
             clinic.setPhone(req.whatsappPhone().trim());
             clinic.setLicenseNumber(req.licenseNumber());
             clinic.setVerificationDocUrl(!isBlank(req.verificationDocUrl()) ? req.verificationDocUrl().trim() : null);
-            clinic.setOwnerIdCardUrl(!isBlank(req.ownerIdCardUrl()) ? req.ownerIdCardUrl().trim() : null);
+            String resolvedOwnerId = !isBlank(req.ownerIdCardUrl())
+                    ? req.ownerIdCardUrl().trim()
+                    : (!isBlank(req.idCardFrontUrl()) ? req.idCardFrontUrl().trim() : null);
+            clinic.setOwnerIdCardUrl(resolvedOwnerId);
             clinic.setMultiDoctor(Boolean.TRUE.equals(req.isMultiDoctor()));
             clinic.setClinicDoctorsJson(!isBlank(req.clinicDoctorsJson()) ? req.clinicDoctorsJson().trim() : null);
             clinic.setCreditLimit(settingService.getDecimal(PlatformSettingService.DEFAULT_CREDIT_LIMIT, new BigDecimal("5000.00")));

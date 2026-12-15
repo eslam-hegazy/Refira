@@ -37,8 +37,9 @@ export function RegisterPage() {
   const [licenseNumber, setLicenseNumber] = useState('');
   const [verificationDocUrl, setVerificationDocUrl] = useState('');
   const [uploadingDoc, setUploadingDoc] = useState(false);
-  const [ownerIdCardUrl, setOwnerIdCardUrl] = useState('');
-  const [uploadingOwnerId, setUploadingOwnerId] = useState(false);
+  const [idCardFrontUrl, setIdCardFrontUrl] = useState('');
+  const [idCardBackUrl, setIdCardBackUrl] = useState('');
+  const [uploadingIdSide, setUploadingIdSide] = useState<'front' | 'back' | null>(null);
 
   // Blogger fields
   const [socials, setSocials] = useState<SocialAccountRow[]>([{ platform: 'INSTAGRAM', url: '', followers: '' }]);
@@ -66,20 +67,21 @@ export function RegisterPage() {
     }
   };
 
-  const handleOwnerIdUpload = async (file: File | undefined) => {
-    if (!file || uploadingOwnerId) return;
-    setUploadingOwnerId(true);
+  const handleIdCardUpload = async (side: 'front' | 'back', file: File | undefined) => {
+    if (!file || uploadingIdSide !== null) return;
+    setUploadingIdSide(side);
     setError('');
     try {
       const prepared = await compressImageForUpload(file);
       const form = new FormData();
       form.append('file', prepared);
       const res = await api.post<ApiResponse<{ url: string }>>('/api/v1/uploads/verification-docs', form);
-      setOwnerIdCardUrl(res.data.data.url);
+      if (side === 'front') setIdCardFrontUrl(res.data.data.url);
+      else setIdCardBackUrl(res.data.data.url);
     } catch (err) {
       setError(extractErrorMessage(err));
     } finally {
-      setUploadingOwnerId(false);
+      setUploadingIdSide(null);
     }
   };
 
@@ -102,11 +104,11 @@ export function RegisterPage() {
       return;
     }
 
-    if (accountType === 'DOCTOR' && !ownerIdCardUrl) {
+    if (!idCardFrontUrl || !idCardBackUrl) {
       setError(
         lang === 'ar'
-          ? 'يرجى رفع صورة البطاقة الشخصية لصاحب العيادة (مطلوب للاعتماد) قبل التسجيل'
-          : 'Please upload the clinic owner National ID card photo before registering'
+          ? 'يرجى رفع صورة البطاقة الشخصية (وش وضهر) قبل التسجيل'
+          : 'Please upload both front and back photos of your National ID card before registering'
       );
       return;
     }
@@ -135,6 +137,8 @@ export function RegisterPage() {
         password,
         whatsappPhone,
         inviteCode: inviteCode.trim() || undefined,
+        idCardFrontUrl,
+        idCardBackUrl,
         ...(accountType === 'DOCTOR'
           ? {
               clinicName,
@@ -142,7 +146,7 @@ export function RegisterPage() {
               city,
               licenseNumber,
               verificationDocUrl,
-              ownerIdCardUrl,
+              ownerIdCardUrl: idCardFrontUrl,
             }
           : {
               socialAccounts: JSON.stringify(cleanedSocials),
@@ -360,46 +364,6 @@ export function RegisterPage() {
                         />
                       </label>
                     </div>
-
-                    {/* Clinic Owner National ID Card Upload (Required) */}
-                    <div className="p-4 rounded-2xl bg-amber-50/50 border border-amber-200 space-y-2">
-                      <p className="text-xs font-extrabold text-amber-950">
-                        {lang === 'ar' ? 'صورة البطاقة الشخصية لصاحب العيادة (مطلوب للاعتماد) *' : 'Clinic Owner National ID Card (Required) *'}
-                      </p>
-                      <p className="text-[11px] text-amber-900/80">
-                        {lang === 'ar'
-                          ? 'ارفع صورة واضحة للبطاقة الشخصية لصاحب العيادة لاستكمال توثيق واعتماد الحساب.'
-                          : 'Upload a clear photo of the clinic owner National ID card to verify and approve the clinic.'}
-                      </p>
-                      <label
-                        aria-busy={uploadingOwnerId || undefined}
-                        className={`inline-flex items-center gap-2 px-4 py-2.5 rounded-xl border border-dashed border-amber-500/60 bg-white hover:bg-amber-50 text-xs font-bold text-amber-950 ${
-                          uploadingOwnerId ? 'opacity-70 cursor-not-allowed pointer-events-none' : 'cursor-pointer'
-                        }`}
-                      >
-                        {uploadingOwnerId ? (
-                          <Spinner className="w-4 h-4" />
-                        ) : ownerIdCardUrl ? (
-                          <FileCheck2 className="w-4 h-4 text-emerald-600" />
-                        ) : (
-                          <Upload className="w-4 h-4" />
-                        )}
-                        <span>
-                          {uploadingOwnerId
-                            ? lang === 'ar' ? 'جاري رفع صورة البطاقة...' : 'Uploading ID card...'
-                            : ownerIdCardUrl
-                              ? lang === 'ar' ? 'تم رفع البطاقة الشخصية لصاحب العيادة ✓ (اضغط للتغيير)' : 'Owner ID card uploaded ✓ (Click to replace)'
-                              : lang === 'ar' ? 'اختيار صورة البطاقة الشخصية لصاحب العيادة *' : 'Choose Owner National ID Photo *'}
-                        </span>
-                        <input
-                          type="file"
-                          disabled={uploadingOwnerId}
-                          accept="image/*,application/pdf"
-                          className="hidden"
-                          onChange={(e) => void handleOwnerIdUpload(e.target.files?.[0])}
-                        />
-                      </label>
-                    </div>
                   </div>
                 )}
 
@@ -495,12 +459,87 @@ export function RegisterPage() {
                   </div>
                 )}
 
+                {/* SHARED REQUIRED: National ID Card (Front & Back) for BOTH Doctor & Blogger */}
+                <div className="p-4 rounded-2xl bg-amber-50/60 border border-amber-200 space-y-3">
+                  <div>
+                    <p className="text-xs font-extrabold text-amber-950">
+                      {lang === 'ar'
+                        ? 'صورة البطاقة الشخصية — وش وضهر (مطلوب للتوثيق والاعتماد) *'
+                        : 'National ID Card — Front & Back (Required for Verification) *'}
+                    </p>
+                    <p className="text-[11px] text-amber-900/80 mt-0.5">
+                      {lang === 'ar'
+                        ? 'ارفع صورة واضحة لوش البطاقة وصورة واضحة لضهر البطاقة لمراجعة وتفعيل الحساب.'
+                        : 'Upload clear photos of both the front and back of your National ID card.'}
+                    </p>
+                  </div>
+                  <div className="grid sm:grid-cols-2 gap-3">
+                    <label
+                      aria-busy={uploadingIdSide === 'front' || undefined}
+                      className={`flex items-center justify-center gap-2 px-4 py-3 rounded-xl border border-dashed border-amber-500/70 bg-white hover:bg-amber-50 text-xs font-bold text-amber-950 ${
+                        uploadingIdSide !== null ? 'opacity-70 cursor-not-allowed pointer-events-none' : 'cursor-pointer'
+                      }`}
+                    >
+                      {uploadingIdSide === 'front' ? (
+                        <Spinner className="w-4 h-4" />
+                      ) : idCardFrontUrl ? (
+                        <FileCheck2 className="w-4 h-4 text-emerald-600 shrink-0" />
+                      ) : (
+                        <Upload className="w-4 h-4 shrink-0" />
+                      )}
+                      <span>
+                        {uploadingIdSide === 'front'
+                          ? lang === 'ar' ? 'جاري رفع وش البطاقة...' : 'Uploading front...'
+                          : idCardFrontUrl
+                            ? lang === 'ar' ? '✓ تم رفع وش البطاقة (تغيير)' : '✓ Front uploaded (Replace)'
+                            : lang === 'ar' ? 'رفع وش البطاقة (Front) *' : 'Upload ID Front *'}
+                      </span>
+                      <input
+                        type="file"
+                        disabled={uploadingIdSide !== null}
+                        accept="image/*,application/pdf"
+                        className="hidden"
+                        onChange={(e) => void handleIdCardUpload('front', e.target.files?.[0])}
+                      />
+                    </label>
+
+                    <label
+                      aria-busy={uploadingIdSide === 'back' || undefined}
+                      className={`flex items-center justify-center gap-2 px-4 py-3 rounded-xl border border-dashed border-amber-500/70 bg-white hover:bg-amber-50 text-xs font-bold text-amber-950 ${
+                        uploadingIdSide !== null ? 'opacity-70 cursor-not-allowed pointer-events-none' : 'cursor-pointer'
+                      }`}
+                    >
+                      {uploadingIdSide === 'back' ? (
+                        <Spinner className="w-4 h-4" />
+                      ) : idCardBackUrl ? (
+                        <FileCheck2 className="w-4 h-4 text-emerald-600 shrink-0" />
+                      ) : (
+                        <Upload className="w-4 h-4 shrink-0" />
+                      )}
+                      <span>
+                        {uploadingIdSide === 'back'
+                          ? lang === 'ar' ? 'جاري رفع ضهر البطاقة...' : 'Uploading back...'
+                          : idCardBackUrl
+                            ? lang === 'ar' ? '✓ تم رفع ضهر البطاقة (تغيير)' : '✓ Back uploaded (Replace)'
+                            : lang === 'ar' ? 'رفع ضهر البطاقة (Back) *' : 'Upload ID Back *'}
+                      </span>
+                      <input
+                        type="file"
+                        disabled={uploadingIdSide !== null}
+                        accept="image/*,application/pdf"
+                        className="hidden"
+                        onChange={(e) => void handleIdCardUpload('back', e.target.files?.[0])}
+                      />
+                    </label>
+                  </div>
+                </div>
+
                 {error && <p className="text-xs font-bold text-rose-600 bg-rose-50 p-3 rounded-xl border border-rose-200">{error}</p>}
 
                 <LoadingButton
                   type="submit"
                   loading={submitting}
-                  disabled={uploadingDoc}
+                  disabled={uploadingDoc || uploadingIdSide !== null}
                   loadingText={lang === 'ar' ? 'جاري إنشاء الحساب...' : 'Submitting...'}
                   className="w-full py-3 rounded-xl bg-[#F59E0B] hover:bg-[#D97706] text-slate-950 font-extrabold text-sm shadow-sm transition-colors min-h-[46px]"
                 >

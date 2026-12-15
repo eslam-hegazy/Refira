@@ -431,17 +431,34 @@ export function DoctorDetailsModal({
             </section>
           )}
 
-          {/* Clinic Owner National ID Card */}
-          {doctor.ownerIdCardUrl && (
+          {/* Clinic Owner National ID Card (Front & Back) */}
+          {(doctor.idCardFrontUrl || doctor.idCardBackUrl || doctor.ownerIdCardUrl) && (
             <section className="space-y-2">
               <h4 className="text-xs font-extrabold text-amber-900">
-                {ar ? 'البطاقة الشخصية لصاحب العيادة' : 'Clinic Owner National ID Card'}
+                {ar ? 'البطاقة الشخصية لصاحب العيادة (وش وضهر)' : 'Clinic Owner National ID Card (Front & Back)'}
               </h4>
-              <AuthImage
-                src={doctor.ownerIdCardUrl}
-                alt={doctor.doctorName}
-                className="w-full max-h-64 object-contain rounded-xl border border-amber-200 bg-amber-50/30"
-              />
+              <div className="grid sm:grid-cols-2 gap-3">
+                {(doctor.idCardFrontUrl || doctor.ownerIdCardUrl) && (
+                  <div className="space-y-1">
+                    <span className="text-[11px] font-bold text-amber-800">{ar ? 'وش البطاقة (Front)' : 'ID Front'}</span>
+                    <AuthImage
+                      src={(doctor.idCardFrontUrl || doctor.ownerIdCardUrl)!}
+                      alt={`${doctor.doctorName} ID Front`}
+                      className="w-full max-h-56 object-contain rounded-xl border border-amber-200 bg-amber-50/30"
+                    />
+                  </div>
+                )}
+                {doctor.idCardBackUrl && (
+                  <div className="space-y-1">
+                    <span className="text-[11px] font-bold text-amber-800">{ar ? 'ضهر البطاقة (Back)' : 'ID Back'}</span>
+                    <AuthImage
+                      src={doctor.idCardBackUrl}
+                      alt={`${doctor.doctorName} ID Back`}
+                      className="w-full max-h-56 object-contain rounded-xl border border-amber-200 bg-amber-50/30"
+                    />
+                  </div>
+                )}
+              </div>
             </section>
           )}
 
@@ -646,6 +663,37 @@ export function BloggerDetailsModal({
             whatsappPhone={blogger.whatsappPhone}
             lang={lang}
           />
+
+          {/* Blogger National ID Card (Front & Back) */}
+          {(blogger.idCardFrontUrl || blogger.idCardBackUrl) && (
+            <section className="space-y-2">
+              <h4 className="text-xs font-extrabold text-amber-900">
+                {ar ? 'البطاقة الشخصية للبلوجر (وش وضهر)' : 'Blogger National ID Card (Front & Back)'}
+              </h4>
+              <div className="grid sm:grid-cols-2 gap-3">
+                {blogger.idCardFrontUrl && (
+                  <div className="space-y-1">
+                    <span className="text-[11px] font-bold text-amber-800">{ar ? 'وش البطاقة (Front)' : 'ID Front'}</span>
+                    <AuthImage
+                      src={blogger.idCardFrontUrl}
+                      alt={`${blogger.fullName} ID Front`}
+                      className="w-full max-h-56 object-contain rounded-xl border border-amber-200 bg-amber-50/30"
+                    />
+                  </div>
+                )}
+                {blogger.idCardBackUrl && (
+                  <div className="space-y-1">
+                    <span className="text-[11px] font-bold text-amber-800">{ar ? 'ضهر البطاقة (Back)' : 'ID Back'}</span>
+                    <AuthImage
+                      src={blogger.idCardBackUrl}
+                      alt={`${blogger.fullName} ID Back`}
+                      className="w-full max-h-56 object-contain rounded-xl border border-amber-200 bg-amber-50/30"
+                    />
+                  </div>
+                )}
+              </div>
+            </section>
+          )}
 
           {/* Social Accounts */}
           <section className="space-y-2">

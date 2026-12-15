@@ -66,6 +66,12 @@ public class User {
     @Column(name = "content_bio", columnDefinition = "TEXT")
     private String contentBio;
 
+    @Column(name = "id_card_front_url", length = 500)
+    private String idCardFrontUrl;
+
+    @Column(name = "id_card_back_url", length = 500)
+    private String idCardBackUrl;
+
     @Column(name = "created_at", nullable = false, updatable = false)
     private Instant createdAt;
 
@@ -119,6 +125,10 @@ public class User {
     public void setExpectedMonthlyBookings(String expectedMonthlyBookings) { this.expectedMonthlyBookings = expectedMonthlyBookings; }
     public String getContentBio() { return contentBio; }
     public void setContentBio(String contentBio) { this.contentBio = contentBio; }
+    public String getIdCardFrontUrl() { return idCardFrontUrl; }
+    public void setIdCardFrontUrl(String idCardFrontUrl) { this.idCardFrontUrl = idCardFrontUrl; }
+    public String getIdCardBackUrl() { return idCardBackUrl; }
+    public void setIdCardBackUrl(String idCardBackUrl) { this.idCardBackUrl = idCardBackUrl; }
     public Instant getCreatedAt() { return createdAt; }
     public Instant getUpdatedAt() { return updatedAt; }
 }

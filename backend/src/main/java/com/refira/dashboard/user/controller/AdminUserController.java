@@ -55,6 +55,8 @@ public class AdminUserController {
             String contentBio,
             String verificationDocUrl,
             String ownerIdCardUrl,
+            String idCardFrontUrl,
+            String idCardBackUrl,
             Boolean isMultiDoctor,
             String clinicDoctorsJson
     ) {}
@@ -218,6 +220,8 @@ public class AdminUserController {
                 u.getSocialAccounts(), u.getTotalFollowers(), u.getExpectedMonthlyBookings(), u.getContentBio(),
                 clinic != null ? clinic.getVerificationDocUrl() : null,
                 clinic != null ? clinic.getOwnerIdCardUrl() : null,
+                u.getIdCardFrontUrl(),
+                u.getIdCardBackUrl(),
                 clinic != null ? clinic.isMultiDoctor() : null,
                 clinic != null ? clinic.getClinicDoctorsJson() : null
         );
