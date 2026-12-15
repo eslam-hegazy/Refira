@@ -18,7 +18,7 @@ import { LoadingButton } from '../../components/ui/Spinner';
 import { getAttribution, getClinicAttribution, saveAttribution } from '../../features/affiliate-tracking/attribution';
 import { useLanguage } from '../../app/providers/LanguageContext';
 import { discountPercent, parseDoctors, parseSlots, tCity, tCurrency, tDay, tSpecialty } from '../../lib/utils/labels';
-import { api, extractErrorMessage } from '../../services/api/client';
+import { api, extractErrorMessage, resolveMediaUrl } from '../../services/api/client';
 import type { ApiResponse, BookingConfirmation, PublicOffer } from '../../services/api/types';
 
 export function OfferDetailsPage() {
@@ -290,7 +290,7 @@ export function OfferDetailsPage() {
                     <div className="grid grid-cols-2 sm:grid-cols-3 gap-3">
                       {items.map((item, i) => (
                         <div key={i} className="rounded-xl overflow-hidden border border-slate-200 bg-slate-50">
-                          <img src={item.imageUrl} alt={item.caption || offer.title} className="w-full h-32 object-cover" />
+                          <img src={resolveMediaUrl(item.imageUrl)} alt={item.caption || offer.title} className="w-full h-32 object-cover" />
                           {item.caption && (
                             <p className="px-2.5 py-1.5 text-[11px] font-bold text-slate-700 bg-white border-t border-slate-100">
                               {item.caption}

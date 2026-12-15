@@ -9,7 +9,7 @@ import { useLanguage } from '../../../app/providers/LanguageContext';
 import { useAction } from '../../../lib/hooks/useAction';
 import { tCurrency, tSpecialty, tStatus } from '../../../lib/i18n/labels';
 import { compressImageForUpload } from '../../../lib/utils/imageCompress';
-import { api, extractErrorMessage } from '../../../services/api/client';
+import { api, extractErrorMessage, resolveMediaUrl } from '../../../services/api/client';
 import type { ApiResponse, Clinic, ClinicRiskAlert, ClinicViolation, DoctorPerformanceRow, PageResponse } from '../../../services/api/types';
 
 export function AdminClinicsPage() {
@@ -497,7 +497,7 @@ export function AdminClinicsPage() {
               {/* Clinic Photo Upload / URL */}
               <div className="p-3 rounded-xl bg-slate-50 border border-slate-200 flex flex-wrap items-center gap-3">
                 {editImageUrl && (
-                  <img src={editImageUrl} alt={editName} className="w-16 h-16 rounded-xl object-cover border border-slate-200 bg-white" />
+                  <img src={resolveMediaUrl(editImageUrl)} alt={editName} className="w-16 h-16 rounded-xl object-cover border border-slate-200 bg-white" />
                 )}
                 <div className="flex-1 min-w-[200px] space-y-1.5">
                   <label className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-[#EAF4F6] text-[#0F4C5C] font-extrabold cursor-pointer">

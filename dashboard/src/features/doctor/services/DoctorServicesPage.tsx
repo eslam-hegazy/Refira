@@ -16,7 +16,7 @@ import {
   type ParsedSlot,
 } from '../../../lib/i18n/labels';
 import { compressImageForUpload } from '../../../lib/utils/imageCompress';
-import { api, extractErrorMessage } from '../../../services/api/client';
+import { api, extractErrorMessage, resolveMediaUrl } from '../../../services/api/client';
 import type { ApiResponse, ClinicServiceItem } from '../../../services/api/types';
 
 interface PortfolioItem {
@@ -397,7 +397,7 @@ export function DoctorServicesPage() {
               {portfolio.map((item, idx) => (
                 <div key={idx} className="rounded-xl border border-slate-200 bg-slate-50 overflow-hidden flex flex-col">
                   <div className="relative h-28 bg-slate-200">
-                    <img src={item.imageUrl} alt={item.caption || 'Portfolio'} className="w-full h-full object-cover" />
+                    <img src={resolveMediaUrl(item.imageUrl)} alt={item.caption || 'Portfolio'} className="w-full h-full object-cover" />
                     <button
                       type="button"
                       onClick={() => removePortfolioItem(idx)}

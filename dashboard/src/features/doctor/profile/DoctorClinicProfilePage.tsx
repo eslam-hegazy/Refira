@@ -7,7 +7,7 @@ import { SupportBanner } from '../../../components/common/SupportBanner';
 import { useLanguage } from '../../../app/providers/LanguageContext';
 import { parseDoctors, tCurrency, tSpecialty } from '../../../lib/i18n/labels';
 import { compressImageForUpload } from '../../../lib/utils/imageCompress';
-import { api, extractErrorMessage } from '../../../services/api/client';
+import { api, extractErrorMessage, resolveMediaUrl } from '../../../services/api/client';
 import type { ApiResponse, Clinic, ClinicPostItem } from '../../../services/api/types';
 
 interface SocialLinkItem {
@@ -314,7 +314,7 @@ export function DoctorClinicProfilePage() {
             <div className="bg-white rounded-2xl border border-slate-200 p-5 flex flex-wrap items-center justify-between gap-4 rf-fade-in">
               <div className="flex items-center gap-3">
                 {imageUrl ? (
-                  <img src={imageUrl} alt={clinic.name} className="w-14 h-14 rounded-xl object-cover border border-slate-200" />
+                  <img src={resolveMediaUrl(imageUrl)} alt={clinic.name} className="w-14 h-14 rounded-xl object-cover border border-slate-200" />
                 ) : (
                   <div className="w-14 h-14 rounded-xl bg-[#EAF4F6] text-[#0F4C5C] flex items-center justify-center">
                     <Building2 className="w-6 h-6" />
@@ -347,7 +347,7 @@ export function DoctorClinicProfilePage() {
               </label>
               <div className="flex flex-wrap items-center gap-4">
                 {imageUrl ? (
-                  <img src={imageUrl} alt="Clinic" className="w-28 h-20 rounded-xl object-cover border border-slate-200 shadow-xs" />
+                  <img src={resolveMediaUrl(imageUrl)} alt="Clinic" className="w-28 h-20 rounded-xl object-cover border border-slate-200 shadow-xs" />
                 ) : (
                   <div className="w-28 h-20 rounded-xl bg-rose-50 border border-dashed border-rose-300 flex items-center justify-center text-rose-500 text-xs font-bold text-center px-2">
                     {lang === 'ar' ? 'لم تُرفع صورة' : 'No photo'}
@@ -746,14 +746,14 @@ export function DoctorClinicProfilePage() {
                     <div className={`grid ${p.beforeImageUrl ? 'grid-cols-2' : 'grid-cols-1'} gap-0.5 bg-slate-100 h-40`}>
                       {p.beforeImageUrl && (
                         <div className="relative h-full overflow-hidden">
-                          <img src={p.beforeImageUrl} alt="Before" className="w-full h-full object-cover" />
+                          <img src={resolveMediaUrl(p.beforeImageUrl)} alt="Before" className="w-full h-full object-cover" />
                           <span className="absolute top-1.5 start-1.5 px-2 py-0.5 rounded-md bg-slate-900/75 text-white text-[10px] font-bold">
                             {lang === 'ar' ? 'قبل' : 'Before'}
                           </span>
                         </div>
                       )}
                       <div className="relative h-full overflow-hidden">
-                        <img src={p.afterImageUrl} alt={p.title} className="w-full h-full object-cover" />
+                        <img src={resolveMediaUrl(p.afterImageUrl)} alt={p.title} className="w-full h-full object-cover" />
                         <span className="absolute top-1.5 start-1.5 px-2 py-0.5 rounded-md bg-emerald-600/90 text-white text-[10px] font-bold">
                           {p.beforeImageUrl ? (lang === 'ar' ? 'بعد' : 'After') : (lang === 'ar' ? 'النتيجة' : 'Result')}
                         </span>

@@ -19,7 +19,7 @@ import { LoadingButton, Spinner } from '../../../components/ui/Spinner';
 import { Pagination } from '../../../components/ui/Pagination';
 import { SocialShareBar } from '../../../components/common/SocialShareBar';
 import { parseDoctors, parseSlots, tCurrency, tDay, tSpecialty } from '../../../lib/i18n/labels';
-import { api, extractErrorMessage } from '../../../services/api/client';
+import { api, extractErrorMessage, resolveMediaUrl } from '../../../services/api/client';
 import type {
   AffiliateLinkSummary,
   ApiResponse,
@@ -324,7 +324,7 @@ export function BloggerMarketplacePage() {
             <div className="flex items-start justify-between gap-3">
               <div className="flex items-center gap-3">
                 {clinicProfile.imageUrl ? (
-                  <img src={clinicProfile.imageUrl} alt={clinicProfile.name} className="w-16 h-16 rounded-2xl object-cover border border-slate-200" />
+                  <img src={resolveMediaUrl(clinicProfile.imageUrl)} alt={clinicProfile.name} className="w-16 h-16 rounded-2xl object-cover border border-slate-200" />
                 ) : (
                   <div className="w-16 h-16 rounded-2xl bg-[#EAF4F6] text-[#0F4C5C] flex items-center justify-center">
                     <Building2 className="w-7 h-7" />

@@ -3,6 +3,14 @@ import type { ApiResponse, AuthResponse } from './types';
 
 const BASE_URL = (import.meta.env.VITE_API_BASE_URL as string | undefined)?.replace(/\/$/, '') ?? '';
 
+export function resolveMediaUrl(url?: string | null): string {
+  if (!url) return '';
+  if (url.startsWith('http://') || url.startsWith('https://') || url.startsWith('data:') || url.startsWith('blob:')) {
+    return url;
+  }
+  return BASE_URL ? `${BASE_URL}${url.startsWith('/') ? '' : '/'}${url}` : url;
+}
+
 const ACCESS_TOKEN_KEY = 'refira_access_token';
 const REFRESH_TOKEN_KEY = 'refira_refresh_token';
 const GET_CACHE_TTL_MS = 30_000; // 30s in-memory GET cache (auto-invalidated on any write)

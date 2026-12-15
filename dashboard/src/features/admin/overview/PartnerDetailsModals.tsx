@@ -28,7 +28,7 @@ import {
   tSpecialty,
   type Lang,
 } from '../../../lib/i18n/labels';
-import { api, extractErrorMessage } from '../../../services/api/client';
+import { api, extractErrorMessage, resolveMediaUrl } from '../../../services/api/client';
 import type { ApiResponse, BloggerPerformanceRow, DoctorPerformanceRow } from '../../../services/api/types';
 
 function SoftDeleteUserSection({
@@ -344,7 +344,7 @@ export function DoctorDetailsModal({
         <div className="sticky top-0 bg-white z-10 flex items-center justify-between gap-3 p-5 border-b border-slate-100">
           <div className="flex items-center gap-3 min-w-0">
             {doctor.imageUrl ? (
-              <img src={doctor.imageUrl} alt={doctor.clinicName || doctor.doctorName} className="w-12 h-12 rounded-xl object-cover border border-slate-200 shrink-0" />
+              <img src={resolveMediaUrl(doctor.imageUrl)} alt={doctor.clinicName || doctor.doctorName} className="w-12 h-12 rounded-xl object-cover border border-slate-200 shrink-0" />
             ) : (
               <div className="w-12 h-12 rounded-xl bg-[#EAF4F6] text-[#0F4C5C] flex items-center justify-center shrink-0">
                 <Building2 className="w-6 h-6" />

@@ -2,6 +2,14 @@ import axios, { AxiosResponse, InternalAxiosRequestConfig } from 'axios';
 import type { ApiResponse } from './types';
 
 const BASE_URL = (import.meta.env.VITE_API_BASE_URL as string | undefined)?.replace(/\/$/, '') ?? '';
+
+export function resolveMediaUrl(url?: string | null): string {
+  if (!url) return '';
+  if (url.startsWith('http://') || url.startsWith('https://') || url.startsWith('data:') || url.startsWith('blob:')) {
+    return url;
+  }
+  return BASE_URL ? `${BASE_URL}${url.startsWith('/') ? '' : '/'}${url}` : url;
+}
 const PUBLIC_GET_CACHE_TTL_MS = 60_000; // 60s client-side cache for snappy clinic & offer browsing
 
 let currentLang: 'ar' | 'en' = 'ar';
