@@ -2,20 +2,33 @@ import { Link } from 'react-router-dom';
 import { Building2, CheckCircle2, Clock, MapPin, Stethoscope } from 'lucide-react';
 import { useLanguage } from '../../app/providers/LanguageContext';
 import { discountPercent, parseDoctors, tCity, tCurrency, tSpecialty } from '../../lib/utils/labels';
+import { resolveMediaUrl } from '../../services/api/client';
 import type { PublicOffer } from '../../services/api/types';
+
+function extractServiceCover(portfolioJson?: string | null): string | null {
+  if (!portfolioJson) return null;
+  try {
+    const arr = JSON.parse(portfolioJson);
+    if (Array.isArray(arr) && arr.length > 0 && typeof arr[0]?.imageUrl === 'string' && arr[0].imageUrl.trim()) {
+      return arr[0].imageUrl.trim();
+    }
+  } catch { /* ignore */ }
+  return null;
+}
 
 export function OfferCard({ offer }: { offer: PublicOffer }) {
   const { lang } = useLanguage();
   const cur = tCurrency(lang);
   const disc = discountPercent(offer.originalPrice, offer.offerPrice);
   const docs = parseDoctors(offer.performingDoctors);
+  const coverUrl = extractServiceCover(offer.portfolioJson) || offer.clinicImageUrl;
 
   return (
     <div className="bg-white rounded-2xl border border-slate-200 overflow-hidden flex flex-col justify-between hover:shadow-lg transition-shadow">
       <div>
-        <div className="relative h-40 bg-gradient-to-br from-[#0F4C5C] to-[#0A3743] flex items-center justify-center overflow-hidden">
-          {offer.clinicImageUrl ? (
-            <img src={offer.clinicImageUrl} alt={offer.clinicName} className="w-full h-full object-cover" />
+        <div className="relative h-44 bg-gradient-to-br from-[#0F4C5C] to-[#0A3743] flex items-center justify-center overflow-hidden">
+          {coverUrl ? (
+            <img src={resolveMediaUrl(coverUrl)} alt={offer.title} className="w-full h-full object-cover" />
           ) : (
             <Building2 className="w-12 h-12 text-white/30" />
           )}

@@ -208,7 +208,7 @@ export function OfferDetailsPage() {
           <div className="bg-white rounded-3xl border border-slate-200 overflow-hidden shadow-xs">
             <div className="relative h-56 sm:h-64 bg-gradient-to-br from-[#0F4C5C] to-[#0A3743] flex items-center justify-center">
               {offer.clinicImageUrl ? (
-                <img src={offer.clinicImageUrl} alt={offer.clinicName} className="w-full h-full object-cover" />
+                <img src={resolveMediaUrl(offer.clinicImageUrl)} alt={offer.clinicName} className="w-full h-full object-cover" />
               ) : (
                 <Building2 className="w-16 h-16 text-white/30" />
               )}
@@ -299,14 +299,14 @@ export function OfferDetailsPage() {
                 return (
                   <div className="space-y-2.5">
                     <h2 className="text-sm font-extrabold text-[#0F4C5C]">
-                      {lang === 'ar' ? 'بورتفوليو وصور أعمال سابقة لهذه الخدمة' : 'Past Work & Service Portfolio'}
+                      {lang === 'ar' ? 'صور الخدمة وحالات قبل وبعد (بورتفوليو)' : 'Service Photos & Before / After Cases'}
                     </h2>
-                    <div className="grid grid-cols-2 sm:grid-cols-3 gap-3">
+                    <div className="grid sm:grid-cols-2 gap-3.5">
                       {items.map((item, i) => (
-                        <div key={i} className="rounded-xl overflow-hidden border border-slate-200 bg-slate-50">
-                          <img src={resolveMediaUrl(item.imageUrl)} alt={item.caption || offer.title} className="w-full h-32 object-cover" />
+                        <div key={i} className="rounded-2xl overflow-hidden border border-slate-200 bg-white shadow-2xs flex flex-col">
+                          <img src={resolveMediaUrl(item.imageUrl)} alt={item.caption || offer.title} className="w-full h-48 object-cover bg-slate-100" />
                           {item.caption && (
-                            <p className="px-2.5 py-1.5 text-[11px] font-bold text-slate-700 bg-white border-t border-slate-100">
+                            <p className="p-3 text-xs leading-relaxed font-semibold text-slate-700 bg-white border-t border-slate-100">
                               {item.caption}
                             </p>
                           )}
