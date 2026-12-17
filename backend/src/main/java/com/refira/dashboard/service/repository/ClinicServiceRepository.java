@@ -13,6 +13,7 @@ import java.util.Optional;
 
 public interface ClinicServiceRepository extends JpaRepository<ClinicService, Long> {
     List<ClinicService> findByClinicIdAndStatusNot(Long clinicId, ServiceStatus excluded);
+    long countByClinicIdAndFeaturedTrueAndStatusNot(Long clinicId, ServiceStatus excluded);
     Optional<ClinicService> findByIdAndClinicId(Long id, Long clinicId);
     Page<ClinicService> findByApprovalStatus(ServiceApprovalStatus status, Pageable pageable);
 
@@ -24,7 +25,20 @@ public interface ClinicServiceRepository extends JpaRepository<ClinicService, Lo
               AND c.status IN ('ACTIVE', 'RESTRICTED')
               AND c.acceptingBookings = true
               AND c.currentDebt < c.creditLimit
-            ORDER BY s.createdAt DESC
+            ORDER BY s.featured DESC, s.createdAt DESC
             """)
     Page<ClinicService> findMarketplaceOffers(Pageable pageable);
+
+    @Query("""
+            SELECT s FROM ClinicService s, Clinic c
+            WHERE s.clinicId = c.id
+              AND s.featured = true
+              AND s.approvalStatus = 'APPROVED'
+              AND s.status = 'ACTIVE'
+              AND c.status IN ('ACTIVE', 'RESTRICTED')
+              AND c.acceptingBookings = true
+              AND c.currentDebt < c.creditLimit
+            ORDER BY s.updatedAt DESC, s.createdAt DESC
+            """)
+    Page<ClinicService> findFeaturedPublicOffers(Pageable pageable);
 }

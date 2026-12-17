@@ -60,6 +60,9 @@ public class ClinicService {
     @Column(name = "rejection_reason", length = 300)
     private String rejectionReason;
 
+    @Column(name = "is_featured", nullable = false)
+    private boolean featured = false;
+
     @Column(name = "created_at", nullable = false, updatable = false)
     private Instant createdAt;
 
@@ -109,6 +112,8 @@ public class ClinicService {
     public void setStatus(ServiceStatus status) { this.status = status; }
     public String getRejectionReason() { return rejectionReason; }
     public void setRejectionReason(String rejectionReason) { this.rejectionReason = rejectionReason; }
+    public boolean isFeatured() { return featured; }
+    public void setFeatured(boolean featured) { this.featured = featured; }
     public Instant getCreatedAt() { return createdAt; }
     public Instant getUpdatedAt() { return updatedAt; }
 }

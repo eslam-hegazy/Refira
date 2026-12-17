@@ -34,6 +34,7 @@ export function ClinicBookingsPage() {
   const [checkingIn, setCheckingIn] = useState(false);
   const [busyAction, setBusyAction] = useState<string | null>(null);
   const [checkInMsg, setCheckInMsg] = useState<{ type: 'ok' | 'err'; text: string } | null>(null);
+  const [pageBanner, setPageBanner] = useState<{ type: 'ok' | 'err'; text: string } | null>(null);
   const scannerRef = useRef<Html5Qrcode | null>(null);
 
   const load = () => {
@@ -102,14 +103,21 @@ export function ClinicBookingsPage() {
     setCheckInMsg(null);
     setCheckingIn(true);
     try {
-      await api.post('/api/v1/bookings/check-in', payload);
-      setCheckInMsg({
-        type: 'ok',
-        text: lang === 'ar' ? 'تم تأكيد حضور المريض بنجاح!' : 'Patient checked in successfully!',
-      });
+      const res = await api.post<ApiResponse<BookingView>>('/api/v1/bookings/check-in', payload);
+      const checkedCode = res.data.data?.bookingCode;
+      await stopScanner();
       setBookingCode('');
       setOtpCode('');
+      setCheckInOpen(false); // Auto-close QR / Check-In popup immediately on success
+      setPageBanner({
+        type: 'ok',
+        text:
+          lang === 'ar'
+            ? `تم تأكيد حضور المريض بنجاح!${checkedCode ? ` (${checkedCode})` : ''}`
+            : `Patient checked in successfully!${checkedCode ? ` (${checkedCode})` : ''}`,
+      });
       load();
+      window.setTimeout(() => setPageBanner(null), 6000);
     } catch (err) {
       setCheckInMsg({ type: 'err', text: extractErrorMessage(err) });
     } finally {
@@ -164,6 +172,26 @@ export function ClinicBookingsPage() {
           <span>{lang === 'ar' ? 'تأكيد حضور مريض (مسح الرمز / كود)' : 'Check-In Patient (QR / Code)'}</span>
         </button>
       </div>
+
+      {/* Auto-close Check-In Success Banner */}
+      {pageBanner && (
+        <div
+          role="status"
+          className={`flex items-center justify-between gap-3 px-4 py-3 rounded-2xl text-sm font-bold border ${
+            pageBanner.type === 'ok'
+              ? 'bg-emerald-50 text-emerald-800 border-emerald-200'
+              : 'bg-rose-50 text-rose-800 border-rose-200'
+          }`}
+        >
+          <span className="inline-flex items-center gap-2">
+            <CheckCircle2 className="w-5 h-5 shrink-0" />
+            <span>{pageBanner.text}</span>
+          </span>
+          <button type="button" onClick={() => setPageBanner(null)} className="p-1 opacity-70 hover:opacity-100 cursor-pointer">
+            <X className="w-4 h-4" />
+          </button>
+        </div>
+      )}
 
       {/* Filters */}
       <div className="flex flex-wrap gap-2">

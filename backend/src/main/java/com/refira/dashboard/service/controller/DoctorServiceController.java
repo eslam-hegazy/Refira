@@ -24,6 +24,7 @@ import java.util.Map;
 public class DoctorServiceController {
 
     public record UpdateServiceStatusRequest(@NotNull ServiceStatus status) {}
+    public record UpdateServiceFeaturedRequest(boolean featured) {}
 
     private final ClinicOfferService offerService;
     private final PlatformSettingService settingService;
@@ -72,5 +73,14 @@ public class DoctorServiceController {
                                                    @PathVariable Long serviceId,
                                                    @Valid @RequestBody UpdateServiceStatusRequest req) {
         return ApiResponse.ok("Service status updated", offerService.updateStatus(doctor, serviceId, req.status()));
+    }
+
+    @PatchMapping("/{serviceId}/featured")
+    @PreAuthorize("hasAuthority('SERVICE_MANAGE')")
+    @Operation(summary = "Mark or unmark a clinic service as Featured (highlighted in blogger marketplace & public website)")
+    public ApiResponse<ClinicService> updateFeatured(@AuthenticationPrincipal AuthenticatedUser doctor,
+                                                     @PathVariable Long serviceId,
+                                                     @RequestBody UpdateServiceFeaturedRequest req) {
+        return ApiResponse.ok("Service featured status updated", offerService.updateFeatured(doctor, serviceId, req.featured()));
     }
 }

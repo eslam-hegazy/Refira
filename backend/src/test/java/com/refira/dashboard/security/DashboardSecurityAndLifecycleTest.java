@@ -103,6 +103,21 @@ class DashboardSecurityAndLifecycleTest {
                 {"decision":"APPROVED"}
                 """, 200);
 
+        // Doctor marks the service as Featured -> appears in Blogger Marketplace & Public Website featured offers (without leaking blogger commission)
+        mvc.perform(patch("/api/v1/doctor/services/" + serviceId + "/featured")
+                        .header(HttpHeaders.AUTHORIZATION, "Bearer " + doctorToken)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"featured\":true}"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.data.featured").value(true));
+
+        MvcResult featuredRes = mvc.perform(get("/api/v1/public/offers/featured"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.data.content[0].serviceId").value(serviceId))
+                .andExpect(jsonPath("$.data.content[0].featured").value(true))
+                .andReturn();
+        assertThat(featuredRes.getResponse().getContentAsString()).doesNotContain("bloggerCommission");
+
         // 4. Blogger generates a single-service referral link (idempotent)
         JsonNode link1 = postJson("/api/v1/blogger/links", bloggerToken,
                 "{\"serviceId\":" + serviceId + "}", 201);

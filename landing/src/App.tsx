@@ -6,6 +6,7 @@ import { PainPointsSection } from './sections/pain-points/PainPointsSection';
 import { HowItWorksSection } from './sections/how-it-works/HowItWorksSection';
 import { RoiCalculatorSection } from './sections/roi-calculator/RoiCalculatorSection';
 import { SpecialtiesSection } from './sections/specialties/SpecialtiesSection';
+import { FeaturedOffersSection } from './sections/featured-offers/FeaturedOffersSection';
 import { LeadFormSection } from './sections/lead-form/LeadFormSection';
 import { FaqSection } from './sections/faq/FaqSection';
 import { FooterSection } from './sections/footer/FooterSection';
@@ -38,6 +39,7 @@ export function App() {
         <HowItWorksSection />
         <RoiCalculatorSection onSelectLeadType={scrollToForm} />
         <SpecialtiesSection onPickSpecialty={handlePickSpecialty} />
+        <FeaturedOffersSection />
         <LeadFormSection
           activeTab={activeTab}
           onTabChange={setActiveTab}

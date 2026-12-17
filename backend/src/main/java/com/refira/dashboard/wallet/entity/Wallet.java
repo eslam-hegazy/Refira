@@ -31,6 +31,12 @@ public class Wallet {
     @Column(name = "total_withdrawn", nullable = false, precision = 12, scale = 2)
     private BigDecimal totalWithdrawn = BigDecimal.ZERO;
 
+    @Column(name = "default_payment_method", length = 20)
+    private String defaultPaymentMethod;
+
+    @Column(name = "default_destination_account", length = 150)
+    private String defaultDestinationAccount;
+
     @Column(name = "updated_at", nullable = false)
     private Instant updatedAt;
 
@@ -53,5 +59,9 @@ public class Wallet {
     public void setTotalEarned(BigDecimal totalEarned) { this.totalEarned = totalEarned; }
     public BigDecimal getTotalWithdrawn() { return totalWithdrawn; }
     public void setTotalWithdrawn(BigDecimal totalWithdrawn) { this.totalWithdrawn = totalWithdrawn; }
+    public String getDefaultPaymentMethod() { return defaultPaymentMethod; }
+    public void setDefaultPaymentMethod(String defaultPaymentMethod) { this.defaultPaymentMethod = defaultPaymentMethod; }
+    public String getDefaultDestinationAccount() { return defaultDestinationAccount; }
+    public void setDefaultDestinationAccount(String defaultDestinationAccount) { this.defaultDestinationAccount = defaultDestinationAccount; }
     public Instant getUpdatedAt() { return updatedAt; }
 }

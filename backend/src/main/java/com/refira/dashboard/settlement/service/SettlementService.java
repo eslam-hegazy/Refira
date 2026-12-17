@@ -7,6 +7,7 @@ import com.refira.dashboard.booking.repository.BookingRepository;
 import com.refira.dashboard.clinic.entity.Clinic;
 import com.refira.dashboard.clinic.repository.ClinicRepository;
 import com.refira.dashboard.common.exception.BusinessException;
+import com.refira.dashboard.common.util.MessageResolver;
 import com.refira.dashboard.config.settings.PlatformSettingService;
 import com.refira.dashboard.ledger.entity.LedgerTransaction;
 import com.refira.dashboard.ledger.repository.LedgerTransactionRepository;
@@ -39,7 +40,15 @@ public class SettlementService {
     private static final Set<String> PAYMENT_METHODS = Set.of("INSTAPAY", "E_WALLET");
     private static final Set<String> SETTLEMENT_TYPES = Set.of("DEBT_PAYMENT", "PREPAID_TOPUP");
 
-    public record PaymentInstructions(String instaPayAccount, String eWalletNumber, BigDecimal currentDebt, BigDecimal prepaidBalance, BigDecimal creditLimit) {}
+    public record PaymentInstructions(
+            String instaPayAccount,
+            String eWalletNumber,
+            BigDecimal currentDebt,
+            BigDecimal prepaidBalance,
+            BigDecimal creditLimit,
+            BigDecimal minSettlementAmount,
+            BigDecimal maxSettlementAmount
+    ) {}
 
     public record SubmitSettlementRequest(
             @NotNull @DecimalMin("1.00") BigDecimal amount,
@@ -87,6 +96,7 @@ public class SettlementService {
     private final LedgerTransactionRepository ledgerRepository;
     private final UserRepository userRepository;
     private final PlatformSettingService settingService;
+    private final MessageResolver messages;
 
     public SettlementService(ClinicSettlementRepository settlementRepository,
                              ClinicRepository clinicRepository,
@@ -94,8 +104,13 @@ public class SettlementService {
                              BookingReferralCommissionRepository referralCommissionRepository,
                              WalletRepository walletRepository,
                              LedgerTransactionRepository ledgerRepository,
+<<<<<<< Updated upstream:backend/src/main/java/com/refira/dashboard/settlement/service/SettlementService.java
                              UserRepository userRepository,
                              PlatformSettingService settingService) {
+=======
+                             PlatformSettingService settingService,
+                             MessageResolver messages) {
+>>>>>>> Stashed changes:dashboard/dashboard-backend/src/main/java/com/refira/dashboard/settlement/service/SettlementService.java
         this.settlementRepository = settlementRepository;
         this.clinicRepository = clinicRepository;
         this.bookingRepository = bookingRepository;
@@ -104,6 +119,7 @@ public class SettlementService {
         this.ledgerRepository = ledgerRepository;
         this.userRepository = userRepository;
         this.settingService = settingService;
+        this.messages = messages;
     }
 
     @Transactional(readOnly = true)
@@ -115,7 +131,9 @@ public class SettlementService {
                 settingService.getString(PlatformSettingService.EWALLET_NUMBER, "01557888572"),
                 clinic.getCurrentDebt(),
                 clinic.getPrepaidBalance(),
-                clinic.getCreditLimit()
+                clinic.getCreditLimit(),
+                settingService.getDecimal(PlatformSettingService.MIN_SETTLEMENT_AMOUNT, new BigDecimal("100.00")),
+                settingService.getDecimal(PlatformSettingService.MAX_SETTLEMENT_AMOUNT, new BigDecimal("50000.00"))
         );
     }
 
@@ -128,6 +146,17 @@ public class SettlementService {
         }
         if (!SETTLEMENT_TYPES.contains(type)) {
             throw new BusinessException(HttpStatus.BAD_REQUEST, "settlementType must be DEBT_PAYMENT or PREPAID_TOPUP");
+        }
+
+        BigDecimal minAmt = settingService.getDecimal(PlatformSettingService.MIN_SETTLEMENT_AMOUNT, new BigDecimal("100.00"));
+        BigDecimal maxAmt = settingService.getDecimal(PlatformSettingService.MAX_SETTLEMENT_AMOUNT, new BigDecimal("50000.00"));
+        if (req.amount().compareTo(minAmt) < 0) {
+            throw new BusinessException(HttpStatus.BAD_REQUEST,
+                    messages.get("settlement.below.min", minAmt.stripTrailingZeros().toPlainString()));
+        }
+        if (req.amount().compareTo(maxAmt) > 0) {
+            throw new BusinessException(HttpStatus.BAD_REQUEST,
+                    messages.get("settlement.above.max", maxAmt.stripTrailingZeros().toPlainString()));
         }
 
         ClinicSettlement s = new ClinicSettlement();
