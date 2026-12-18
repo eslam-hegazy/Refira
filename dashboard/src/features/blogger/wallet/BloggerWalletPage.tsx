@@ -193,7 +193,16 @@ export function BloggerWalletPage() {
       </div>
       )}
 
-      <SavedWalletsManager wallets={savedWallets} onSave={saveWallets} />
+      {wallet && Number(wallet.pendingBalance) > 0 && Number(wallet.availableBalance) <= 0 && (
+        <div className="rounded-2xl bg-amber-50 border border-amber-200 p-4 flex items-start gap-3 text-xs font-bold text-amber-950">
+          <Clock className="w-4 h-4 text-amber-600 shrink-0 mt-0.5" />
+          <span>
+            {lang === 'ar'
+              ? `لديك ${wallet.pendingBalance} ${cur} رصيد معلّق بانتظار سداد تسوية العيادة واعتمادها من الإدارة — بمجرد اعتماد التسوية سيتحول المبلغ تلقائياً إلى الرصيد المتاح للسحب.`
+              : `You have ${wallet.pendingBalance} ${cur} pending clinic settlement & admin approval — once approved, it automatically moves to your available balance.`}
+          </span>
+        </div>
+      )}
 
       <form onSubmit={requestPayout} className="bg-white rounded-2xl border border-slate-200 p-5 space-y-4">
         <div className="flex flex-wrap items-center justify-between gap-2">
@@ -256,6 +265,8 @@ export function BloggerWalletPage() {
           {lang === 'ar' ? 'تأكيد طلب السحب' : 'Submit Withdrawal Request'}
         </LoadingButton>
       </form>
+
+      <SavedWalletsManager wallets={savedWallets} onSave={saveWallets} />
 
       <section className="space-y-3">
         <h2 className="text-base font-extrabold text-slate-900">

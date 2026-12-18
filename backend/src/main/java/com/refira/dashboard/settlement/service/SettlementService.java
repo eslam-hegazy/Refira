@@ -247,18 +247,19 @@ public class SettlementService {
                 .orElseThrow(() -> new BusinessException(HttpStatus.NOT_FOUND, "Clinic not found"));
 
         BigDecimal remaining = s.getAmount();
+        BigDecimal debtPaid = BigDecimal.ZERO;
         if ("PREPAID_TOPUP".equals(s.getSettlementType()) && clinic.getCurrentDebt().compareTo(BigDecimal.ZERO) == 0) {
             clinic.setPrepaidBalance(clinic.getPrepaidBalance().add(remaining));
         } else {
-            BigDecimal debtPaid = remaining.min(clinic.getCurrentDebt());
+            debtPaid = remaining.min(clinic.getCurrentDebt());
             clinic.setCurrentDebt(clinic.getCurrentDebt().subtract(debtPaid));
             BigDecimal surplus = remaining.subtract(debtPaid);
             if (surplus.compareTo(BigDecimal.ZERO) > 0) {
                 clinic.setPrepaidBalance(clinic.getPrepaidBalance().add(surplus));
             }
-            // Release pending commissions for settled completed bookings (FIFO)
-            releaseBloggerCommissionsForSettledBookings(clinic.getId(), debtPaid, s.getId(), admin.userId());
         }
+        // Release pending commissions for all completed bookings now fully covered by cumulative payments / prepaid balance (FIFO)
+        releaseBloggerCommissionsForSettledBookings(clinic.getId(), debtPaid, clinic.getCurrentDebt(), s.getId(), admin.userId());
         // Auto-resume bookings if clinic was paused due to credit limit and is now under limit
         if ((clinic.getStatus() == com.refira.dashboard.clinic.entity.ClinicStatus.ACTIVE
                 || clinic.getStatus() == com.refira.dashboard.clinic.entity.ClinicStatus.RESTRICTED)
@@ -280,9 +281,17 @@ public class SettlementService {
         return settlementRepository.save(s);
     }
 
-    private void releaseBloggerCommissionsForSettledBookings(Long clinicId, BigDecimal paidAmount, Long settlementId, Long adminId) {
-        BigDecimal pool = paidAmount;
+    private void releaseBloggerCommissionsForSettledBookings(Long clinicId, BigDecimal paidAmount, BigDecimal remainingClinicDebt, Long settlementId, Long adminId) {
         List<Booking> unsettled = bookingRepository.findUnsettledCompletedByClinicId(clinicId);
+        if (unsettled.isEmpty()) {
+            return;
+        }
+        BigDecimal totalUnsettledCharges = unsettled.stream()
+                .map(Booking::totalClinicCharge)
+                .reduce(BigDecimal.ZERO, BigDecimal::add);
+        BigDecimal safeDebt = remainingClinicDebt != null ? remainingClinicDebt : BigDecimal.ZERO;
+        BigDecimal coveredAmount = totalUnsettledCharges.subtract(safeDebt).max(BigDecimal.ZERO);
+        BigDecimal pool = coveredAmount.max(paidAmount != null ? paidAmount : BigDecimal.ZERO);
         for (Booking b : unsettled) {
             BigDecimal charge = b.totalClinicCharge();
             if (pool.compareTo(charge) < 0) {
