@@ -89,7 +89,8 @@ public class PublicCatalogService {
             String availableSlots,
             String performingDoctors,
             String portfolioJson,
-            long bookingsCount
+            long bookingsCount,
+            boolean featured
     ) {}
 
     public record PublicClinicView(
@@ -201,6 +202,13 @@ public class PublicCatalogService {
 
         allClinicsCache = new CacheEntry<>(summaries, System.currentTimeMillis() + CACHE_TTL_MILLIS);
         return summaries;
+    }
+
+    @Transactional(readOnly = true)
+    public List<PublicOfferView> listFeaturedOffers() {
+        return loadAllEligibleOfferViewsCached().stream()
+                .filter(PublicOfferView::featured)
+                .toList();
     }
 
     @Transactional(readOnly = true)
@@ -339,7 +347,7 @@ public class PublicCatalogService {
                 s.getTitle(), s.getDescription(), s.getSpecialty(),
                 s.getOriginalPrice(), s.getOfferPrice(),
                 s.getWaitingTimeMinutes(), s.getAvailableSlots(), s.getPerformingDoctors(),
-                s.getPortfolioJson(), bookingsCount
+                s.getPortfolioJson(), bookingsCount, s.isFeatured()
         );
     }
 

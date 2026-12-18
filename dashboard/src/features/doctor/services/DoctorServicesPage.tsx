@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
-import { CalendarClock, Check, ChevronDown, Clock, ImagePlus, Images, Pencil, Plus, Stethoscope, Trash2, UserPlus, X } from 'lucide-react';
+import { CalendarClock, Check, ChevronDown, Clock, ImagePlus, Images, Pencil, Plus, Star, Stethoscope, Trash2, UserPlus, X } from 'lucide-react';
 import { StatusBadge } from '../../../components/ui/StatusBadge';
 import { Pagination, paginateSlice } from '../../../components/ui/Pagination';
 import { SkeletonList } from '../../../components/ui/Skeleton';
@@ -44,6 +44,7 @@ export function DoctorServicesPage() {
   const [loading, setLoading] = useState(true);
   const [submitting, setSubmitting] = useState(false);
   const [togglingId, setTogglingId] = useState<number | null>(null);
+  const [featuringId, setFeaturingId] = useState<number | null>(null);
   const [minCommission, setMinCommission] = useState<number>(12);
   const [platformFeePercent, setPlatformFeePercent] = useState<number>(4);
   const [editingId, setEditingId] = useState<number | null>(null);
@@ -61,6 +62,7 @@ export function DoctorServicesPage() {
   const [portfolio, setPortfolio] = useState<PortfolioItem[]>([]);
   const [uploadingPortfolio, setUploadingPortfolio] = useState(false);
   const [description, setDescription] = useState('');
+  const [featured, setFeatured] = useState(false);
   const [error, setError] = useState('');
   const [msg, setMsg] = useState('');
 
@@ -108,6 +110,7 @@ export function DoctorServicesPage() {
     setDoctorDropdownOpen(false);
     setPortfolio([]);
     setDescription('');
+    setFeatured(false);
     setError('');
   };
 
@@ -127,6 +130,7 @@ export function DoctorServicesPage() {
     setDoctorDropdownOpen(false);
     setPortfolio(parsePortfolio(s.portfolioJson));
     setDescription(s.description ?? '');
+    setFeatured(Boolean(s.featured));
     setError('');
     setMsg('');
     window.scrollTo({ top: 0, behavior: 'smooth' });
@@ -195,6 +199,7 @@ export function DoctorServicesPage() {
       performingDoctors: validDoctors.length > 0 ? JSON.stringify(validDoctors) : undefined,
       portfolioJson: portfolio.length > 0 ? JSON.stringify(portfolio) : '',
       description,
+      featured,
     };
     setSubmitting(true);
     try {
@@ -234,6 +239,30 @@ export function DoctorServicesPage() {
       setError(extractErrorMessage(err));
     } finally {
       setTogglingId(null);
+    }
+  };
+
+  const toggleFeatured = async (s: ClinicServiceItem) => {
+    if (featuringId === s.id) return;
+    setFeaturingId(s.id);
+    setError('');
+    setMsg('');
+    try {
+      await api.patch(`/api/v1/doctor/services/${s.id}/featured`, { featured: !s.featured });
+      setMsg(
+        !s.featured
+          ? lang === 'ar'
+            ? `تم تمييز "${s.title}" ليظهر في قسم العروض المميزة ★`
+            : `"${s.title}" marked as Featured ★`
+          : lang === 'ar'
+            ? `تم إلغاء تمييز "${s.title}"`
+            : `Removed Featured status from "${s.title}"`
+      );
+      load();
+    } catch (err) {
+      setError(extractErrorMessage(err));
+    } finally {
+      setFeaturingId(null);
     }
   };
 
@@ -548,6 +577,20 @@ export function DoctorServicesPage() {
         </div>
 
         <textarea value={description} onChange={(e) => setDescription(e.target.value)} rows={2} placeholder={lang === 'ar' ? 'وصف العرض والتفاصيل...' : 'Service description...'} className="w-full px-3.5 py-2.5 rounded-xl border border-slate-300" />
+        <label className="flex items-center gap-2.5 px-3.5 py-2.5 rounded-xl bg-amber-50/80 border border-amber-200 cursor-pointer">
+          <input
+            type="checkbox"
+            checked={featured}
+            onChange={(e) => setFeatured(e.target.checked)}
+            className="w-4 h-4 accent-[#F59E0B] rounded"
+          />
+          <Star className={`w-4 h-4 ${featured ? 'fill-[#F59E0B] text-[#F59E0B]' : 'text-amber-600'}`} />
+          <span className="text-xs font-extrabold text-amber-950">
+            {lang === 'ar'
+              ? 'تمييز هذه الخدمة لتظهر في قسم «العروض المميزة» في الموقع الرئيسي وسوق البلوجرز'
+              : 'Mark as Featured Offer (highlighted in Public Website & Blogger Marketplace)'}
+          </span>
+        </label>
         {error && <p className="text-xs font-bold text-rose-600">{error}</p>}
         {msg && <p className="text-xs font-bold text-emerald-700">{msg}</p>}
         <LoadingButton
@@ -587,6 +630,12 @@ export function DoctorServicesPage() {
                 <div className="space-y-2">
                   <div className="flex items-center gap-2 flex-wrap">
                     <h3 className="font-extrabold text-slate-900">{s.title}</h3>
+                    {s.featured && (
+                      <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full bg-amber-100 text-amber-900 border border-amber-300 text-[11px] font-extrabold">
+                        <Star className="w-3 h-3 fill-[#F59E0B] text-[#F59E0B]" />
+                        {lang === 'ar' ? 'عرض مميز' : 'Featured'}
+                      </span>
+                    )}
                     <StatusBadge status={s.approvalStatus} />
                     <StatusBadge status={s.status} />
                   </div>
@@ -617,7 +666,20 @@ export function DoctorServicesPage() {
                   )}
                   {s.rejectionReason && <p className="text-xs text-rose-600 mt-1">{s.rejectionReason}</p>}
                 </div>
-                <div className="flex gap-2">
+                <div className="flex flex-wrap gap-2">
+                  <LoadingButton
+                    type="button"
+                    loading={featuringId === s.id}
+                    onClick={() => void toggleFeatured(s)}
+                    className={`inline-flex items-center gap-1 px-3.5 py-2 rounded-xl text-xs font-bold border ${
+                      s.featured
+                        ? 'bg-amber-100 hover:bg-amber-200 text-amber-900 border-amber-300'
+                        : 'bg-white hover:bg-amber-50 text-slate-700 border-slate-200'
+                    }`}
+                  >
+                    <Star className={`w-3.5 h-3.5 ${s.featured ? 'fill-[#F59E0B] text-[#F59E0B]' : 'text-amber-500'}`} />
+                    <span>{s.featured ? (lang === 'ar' ? 'إلغاء التمييز' : 'Unfeature') : (lang === 'ar' ? 'تمييز العرض' : 'Feature')}</span>
+                  </LoadingButton>
                   <button type="button" onClick={() => startEdit(s)} className="inline-flex items-center gap-1 px-3.5 py-2 rounded-xl bg-[#EAF4F6] text-[#0F4C5C] text-xs font-bold">
                     <Pencil className="w-3.5 h-3.5" />
                     <span>{lang === 'ar' ? 'تعديل' : 'Edit'}</span>

@@ -34,14 +34,11 @@ public class ClinicOfferService {
             @NotNull @DecimalMin("1.00") BigDecimal offerPrice,
             @NotNull @DecimalMin("1.00") @DecimalMax("80.00") BigDecimal bloggerCommissionPercent,
             @Min(1) Integer maxDailyBookings,
-<<<<<<< Updated upstream:backend/src/main/java/com/refira/dashboard/service/service/ClinicOfferService.java
             @Min(0) @Max(240) Integer waitingTimeMinutes,
             @Size(max = 2000) String availableSlots,
             @Size(max = 1000) String performingDoctors,
-            @Size(max = 8000) String portfolioJson
-=======
+            @Size(max = 8000) String portfolioJson,
             Boolean featured
->>>>>>> Stashed changes:dashboard/dashboard-backend/src/main/java/com/refira/dashboard/service/service/ClinicOfferService.java
     ) {}
 
     public record ReviewServiceRequest(
@@ -92,17 +89,13 @@ public class ClinicOfferService {
         s.setOfferPrice(req.offerPrice());
         s.setBloggerCommissionPercent(req.bloggerCommissionPercent());
         s.setMaxDailyBookings(req.maxDailyBookings());
-<<<<<<< Updated upstream:backend/src/main/java/com/refira/dashboard/service/service/ClinicOfferService.java
         s.setWaitingTimeMinutes(req.waitingTimeMinutes());
         s.setAvailableSlots(req.availableSlots());
         s.setPerformingDoctors(req.performingDoctors());
         s.setPortfolioJson(req.portfolioJson());
+        s.setFeatured(Boolean.TRUE.equals(req.featured()));
         // Verified/ACTIVE clinics publish services immediately without waiting for Admin approval
         s.setApprovalStatus(ServiceApprovalStatus.APPROVED);
-=======
-        s.setFeatured(Boolean.TRUE.equals(req.featured()));
-        s.setApprovalStatus(ServiceApprovalStatus.PENDING_REVIEW);
->>>>>>> Stashed changes:dashboard/dashboard-backend/src/main/java/com/refira/dashboard/service/service/ClinicOfferService.java
         s.setStatus(ServiceStatus.ACTIVE);
         ClinicService saved = repository.save(s);
         publicCatalogService.evictAll();
@@ -127,22 +120,17 @@ public class ClinicOfferService {
         s.setOfferPrice(req.offerPrice());
         s.setBloggerCommissionPercent(req.bloggerCommissionPercent());
         s.setMaxDailyBookings(req.maxDailyBookings());
-<<<<<<< Updated upstream:backend/src/main/java/com/refira/dashboard/service/service/ClinicOfferService.java
         s.setWaitingTimeMinutes(req.waitingTimeMinutes());
         s.setAvailableSlots(req.availableSlots());
         s.setPerformingDoctors(req.performingDoctors());
         if (req.portfolioJson() != null) {
             s.setPortfolioJson(req.portfolioJson());
-=======
-        if (req.featured() != null) {
-            s.setFeatured(req.featured());
         }
-
-        // Prevent fake price inflation: any price/commission change requires Admin re-approval
-        if (priceOrCommissionChanged) {
-            s.setApprovalStatus(ServiceApprovalStatus.PENDING_REVIEW);
-            s.setRejectionReason(null);
->>>>>>> Stashed changes:dashboard/dashboard-backend/src/main/java/com/refira/dashboard/service/service/ClinicOfferService.java
+        if (req.featured() != null) {
+            if (req.featured() && !s.isFeatured()) {
+                validateFeaturedCap(doctor.requireClinicId());
+            }
+            s.setFeatured(req.featured());
         }
 
         // Verified/ACTIVE clinics publish updates immediately
@@ -171,7 +159,9 @@ public class ClinicOfferService {
             validateFeaturedCap(doctor.requireClinicId());
         }
         s.setFeatured(featured);
-        return repository.save(s);
+        ClinicService saved = repository.save(s);
+        publicCatalogService.evictAll();
+        return saved;
     }
 
     @Transactional(readOnly = true)

@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import { Eye, Image as ImageIcon, MessageCircle, Upload, X } from 'lucide-react';
+import { AlertCircle, Eye, Image as ImageIcon, MessageCircle, Upload, X } from 'lucide-react';
 import { AuthImage } from '../../../components/common/AuthImage';
 import { SupportBanner } from '../../../components/common/SupportBanner';
 import { SavedWalletDropdown, SavedWalletsManager, useSavedWallets } from '../../../components/common/SavedWalletsSection';
@@ -21,6 +21,8 @@ interface Instructions {
   currentDebt: number;
   prepaidBalance: number;
   creditLimit: number;
+  minSettlementAmount?: number;
+  maxSettlementAmount?: number;
 }
 
 export function DoctorBillingPage() {
@@ -98,6 +100,31 @@ export function DoctorBillingPage() {
       });
       return;
     }
+    const numAmt = Number(amount);
+    const minSett = Number(info?.minSettlementAmount ?? 0);
+    const maxSett = Number(info?.maxSettlementAmount ?? 0);
+    if (!Number.isFinite(numAmt) || numAmt <= 0) {
+      setMsg({ type: 'err', text: lang === 'ar' ? 'يرجى إدخال مبلغ صحيح أكبر من 0' : 'Please enter a valid amount greater than 0' });
+      return;
+    }
+    if (minSett > 0 && numAmt < minSett) {
+      setMsg({
+        type: 'err',
+        text: lang === 'ar'
+          ? `الحد الأدنى لمبلغ التسوية أو الشحن هو ${minSett} ${cur}.`
+          : `Minimum settlement/top-up amount is ${minSett} ${cur}.`,
+      });
+      return;
+    }
+    if (maxSett > 0 && numAmt > maxSett) {
+      setMsg({
+        type: 'err',
+        text: lang === 'ar'
+          ? `الحد الأقصى لمبلغ التسوية أو الشحن في الطلب الواحد هو ${maxSett} ${cur}.`
+          : `Maximum settlement/top-up amount per request is ${maxSett} ${cur}.`,
+      });
+      return;
+    }
     setSubmitting(true);
     try {
       await api.post('/api/v1/doctor/settlements', {
@@ -172,9 +199,25 @@ export function DoctorBillingPage() {
       <SavedWalletsManager wallets={savedWallets} onSave={saveWallets} />
 
       <form onSubmit={submit} className="bg-white rounded-2xl border border-slate-200 p-5 space-y-4">
-        <h2 className="font-extrabold text-[#0F4C5C]">
-          {lang === 'ar' ? 'تسجيل تحويل جديد (إرفاق الإيصال مطلوب)' : 'Submit Transfer Proof (Receipt Required)'}
-        </h2>
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <h2 className="font-extrabold text-[#0F4C5C]">
+            {lang === 'ar' ? 'تسجيل تحويل جديد (إرفاق الإيصال مطلوب)' : 'Submit Transfer Proof (Receipt Required)'}
+          </h2>
+          {info && (Number(info.minSettlementAmount ?? 0) > 0 || Number(info.maxSettlementAmount ?? 0) > 0) && (
+            <div className="flex flex-wrap items-center gap-2 text-xs">
+              {Number(info.minSettlementAmount ?? 0) > 0 && (
+                <span className="px-2.5 py-1 rounded-lg bg-[#EAF4F6] text-[#0F4C5C] font-bold">
+                  {lang === 'ar' ? `الحد الأدنى للتحويل: ${info.minSettlementAmount} ${cur}` : `Min transfer: ${info.minSettlementAmount} ${cur}`}
+                </span>
+              )}
+              {Number(info.maxSettlementAmount ?? 0) > 0 && (
+                <span className="px-2.5 py-1 rounded-lg bg-amber-50 text-amber-800 border border-amber-200 font-bold">
+                  {lang === 'ar' ? `الحد الأقصى للتحويل: ${info.maxSettlementAmount} ${cur}` : `Max transfer: ${info.maxSettlementAmount} ${cur}`}
+                </span>
+              )}
+            </div>
+          )}
+        </div>
         <SavedWalletDropdown
           wallets={savedWallets}
           onSelect={(w) => {
@@ -317,7 +360,17 @@ export function DoctorBillingPage() {
                   {' • '}{tSettlementType(s.settlementType, lang)}
                 </p>
                 <p className="text-[11px] text-slate-400">{new Date(s.createdAt).toLocaleString(lang === 'ar' ? 'ar-EG' : 'en-US')}</p>
-                {s.adminNote && <p className="text-xs text-rose-600 mt-0.5">{s.adminNote}</p>}
+                {s.status === 'REJECTED' ? (
+                  <div className="mt-1.5 inline-flex items-start gap-1.5 px-3 py-1.5 rounded-xl bg-rose-50 border border-rose-200 text-rose-700 text-xs font-bold">
+                    <AlertCircle className="w-3.5 h-3.5 shrink-0 mt-0.5" />
+                    <span>
+                      {lang === 'ar' ? 'سبب الرفض: ' : 'Rejection reason: '}
+                      {s.adminNote || (lang === 'ar' ? 'تم رفض التحويل من الإدارة، يرجى مراجعة البيانات أو الإيصال.' : 'Transfer rejected by admin, please review receipt/details.')}
+                    </span>
+                  </div>
+                ) : s.adminNote ? (
+                  <p className="text-xs text-slate-600 mt-0.5">{s.adminNote}</p>
+                ) : null}
               </div>
               <div className="flex items-center gap-2">
                 {s.receiptUrl && (
@@ -363,6 +416,15 @@ export function DoctorBillingPage() {
               <div><span className="text-slate-500">{lang === 'ar' ? 'الحساب المُحوِّل منه:' : 'Sender Account:'}</span><p className="font-mono font-bold" dir="ltr">{selected.senderAccount ?? '—'}</p></div>
               <div><span className="text-slate-500">{lang === 'ar' ? 'رقم المرجع:' : 'Reference:'}</span><p className="font-mono font-bold" dir="ltr">{selected.transferReference}</p></div>
             </div>
+            {selected.status === 'REJECTED' && (
+              <div className="p-3 rounded-xl bg-rose-50 border border-rose-200 text-rose-700 text-xs font-bold flex items-start gap-2">
+                <AlertCircle className="w-4 h-4 shrink-0 mt-0.5" />
+                <span>
+                  {lang === 'ar' ? 'سبب الرفض: ' : 'Rejection reason: '}
+                  {selected.adminNote || (lang === 'ar' ? 'تم رفض التحويل من الإدارة، يرجى التأكد من الإيصال والبيانات.' : 'Rejected by admin.')}
+                </span>
+              </div>
+            )}
             {selected.receiptUrl ? (
               <div className="space-y-1.5">
                 <p className="text-xs font-bold text-slate-700">{lang === 'ar' ? 'صورة إيصال التحويل:' : 'Receipt Screenshot:'}</p>

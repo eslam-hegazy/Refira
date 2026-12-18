@@ -31,6 +31,11 @@ public class PublicOfferController {
         return ResponseEntity.ok().cacheControl(PUBLIC_CACHE).body(ApiResponse.ok(catalog.listOffers(specialty, city, q, sort)));
     }
 
+    @GetMapping("/offers/featured")
+    public ResponseEntity<ApiResponse<List<PublicOfferView>>> listFeaturedOffers() {
+        return ResponseEntity.ok().cacheControl(PUBLIC_CACHE).body(ApiResponse.ok(catalog.listFeaturedOffers()));
+    }
+
     @GetMapping("/offers/{offerToken}")
     public ResponseEntity<ApiResponse<PublicOfferView>> getOffer(@PathVariable String offerToken) {
         return ResponseEntity.ok().cacheControl(PUBLIC_CACHE).body(ApiResponse.ok(catalog.getOffer(offerToken)));

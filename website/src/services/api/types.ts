@@ -52,6 +52,7 @@ export interface PublicOffer {
   performingDoctors?: string;
   portfolioJson?: string;
   bookingsCount?: number;
+  featured?: boolean;
 }
 
 export interface PublicClinic {

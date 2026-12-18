@@ -19,14 +19,11 @@ public class PlatformSettingService {
     public static final String PLATFORM_FEE = "platform_fee_percent";
     public static final String MAX_STRIKES = "max_strikes_before_suspend";
     public static final String MIN_PAYOUT_AMOUNT = "min_payout_amount";
-<<<<<<< Updated upstream:backend/src/main/java/com/refira/dashboard/config/settings/PlatformSettingService.java
     public static final String PAYOUT_COOLDOWN_DAYS = "payout_cooldown_days";
-=======
     public static final String MAX_PAYOUT_AMOUNT = "max_payout_amount";
     public static final String MIN_SETTLEMENT_AMOUNT = "min_settlement_amount";
     public static final String MAX_SETTLEMENT_AMOUNT = "max_settlement_amount";
     public static final String MAX_FEATURED_PER_CLINIC = "max_featured_services_per_clinic";
->>>>>>> Stashed changes:dashboard/dashboard-backend/src/main/java/com/refira/dashboard/config/settings/PlatformSettingService.java
     public static final String DEFAULT_CREDIT_LIMIT = "default_clinic_credit_limit";
     public static final String NO_SHOW_THRESHOLD = "no_show_alert_threshold_percent";
     public static final String INSTAPAY_ACCOUNT = "refira_instapay_account";
@@ -120,33 +117,25 @@ public class PlatformSettingService {
                         throw new BusinessException(HttpStatus.BAD_REQUEST, "Percentage must be between 0 and 80");
                     }
                 }
-<<<<<<< Updated upstream:backend/src/main/java/com/refira/dashboard/config/settings/PlatformSettingService.java
-                case MIN_PAYOUT_AMOUNT -> {
+                case MIN_PAYOUT_AMOUNT, MIN_SETTLEMENT_AMOUNT -> {
                     BigDecimal amt = new BigDecimal(value.trim());
                     if (amt.compareTo(BigDecimal.ZERO) < 0) {
                         throw new BusinessException(HttpStatus.BAD_REQUEST, "Amount cannot be negative");
                     }
                 }
-                case DEFAULT_CREDIT_LIMIT -> {
-=======
-                case MIN_PAYOUT_AMOUNT, MAX_PAYOUT_AMOUNT, MIN_SETTLEMENT_AMOUNT, MAX_SETTLEMENT_AMOUNT, DEFAULT_CREDIT_LIMIT -> {
->>>>>>> Stashed changes:dashboard/dashboard-backend/src/main/java/com/refira/dashboard/config/settings/PlatformSettingService.java
+                case MAX_PAYOUT_AMOUNT, MAX_SETTLEMENT_AMOUNT, DEFAULT_CREDIT_LIMIT -> {
                     BigDecimal amt = new BigDecimal(value.trim());
                     if (amt.compareTo(BigDecimal.ZERO) <= 0) {
                         throw new BusinessException(HttpStatus.BAD_REQUEST, "Amount must be positive");
                     }
                 }
-<<<<<<< Updated upstream:backend/src/main/java/com/refira/dashboard/config/settings/PlatformSettingService.java
                 case PAYOUT_COOLDOWN_DAYS, BLOGGER_TIER1_MAX_SEATS -> {
                     int n = Integer.parseInt(value.trim());
                     if (n < 0) {
                         throw new BusinessException(HttpStatus.BAD_REQUEST, "Value cannot be negative");
                     }
                 }
-                case MAX_STRIKES, NO_SHOW_THRESHOLD -> {
-=======
                 case MAX_STRIKES, NO_SHOW_THRESHOLD, MAX_FEATURED_PER_CLINIC -> {
->>>>>>> Stashed changes:dashboard/dashboard-backend/src/main/java/com/refira/dashboard/config/settings/PlatformSettingService.java
                     int n = Integer.parseInt(value.trim());
                     if (n <= 0) {
                         throw new BusinessException(HttpStatus.BAD_REQUEST, "Value must be positive integer");

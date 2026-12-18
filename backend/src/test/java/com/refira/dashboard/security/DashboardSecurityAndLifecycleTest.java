@@ -113,8 +113,8 @@ class DashboardSecurityAndLifecycleTest {
 
         MvcResult featuredRes = mvc.perform(get("/api/v1/public/offers/featured"))
                 .andExpect(status().isOk())
-                .andExpect(jsonPath("$.data.content[0].serviceId").value(serviceId))
-                .andExpect(jsonPath("$.data.content[0].featured").value(true))
+                .andExpect(jsonPath("$.data[0].title").value("جلسة هيدرافيشل"))
+                .andExpect(jsonPath("$.data[0].featured").value(true))
                 .andReturn();
         assertThat(featuredRes.getResponse().getContentAsString()).doesNotContain("bloggerCommission");
 

@@ -191,6 +191,7 @@ export interface ClinicServiceItem {
   portfolioJson?: string;
   approvalStatus: 'PENDING_REVIEW' | 'APPROVED' | 'REJECTED';
   status: 'ACTIVE' | 'PAUSED' | 'ARCHIVED';
+  featured?: boolean;
   rejectionReason?: string;
 }
 
@@ -276,6 +277,7 @@ export interface MarketplaceOffer {
   waitingTimeMinutes?: number;
   availableSlots?: string;
   performingDoctors?: string;
+  featured?: boolean;
 }
 
 export interface BloggerClinicProfile {
@@ -334,6 +336,10 @@ export interface Wallet {
   lockedBalance: number;
   totalEarned: number;
   totalWithdrawn: number;
+  defaultPaymentMethod?: 'INSTAPAY' | 'E_WALLET' | null;
+  defaultDestinationAccount?: string | null;
+  minPayoutAmount?: number;
+  maxPayoutAmount?: number;
 }
 
 export interface ClinicSettlement {

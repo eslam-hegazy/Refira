@@ -55,6 +55,9 @@ public class PublicService {
     @Column(nullable = false, length = 30)
     private String status;
 
+    @Column(name = "is_featured", nullable = false)
+    private boolean featured = false;
+
     @Column(name = "created_at", nullable = false, updatable = false)
     private Instant createdAt;
 
@@ -77,5 +80,6 @@ public class PublicService {
     public String getPortfolioJson() { return portfolioJson; }
     public String getApprovalStatus() { return approvalStatus; }
     public String getStatus() { return status; }
+    public boolean isFeatured() { return featured; }
     public Instant getCreatedAt() { return createdAt; }
 }

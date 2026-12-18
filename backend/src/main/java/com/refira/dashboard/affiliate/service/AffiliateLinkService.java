@@ -59,10 +59,10 @@ public class AffiliateLinkService {
             BigDecimal offerPrice,
             BigDecimal bloggerCommissionPercent,
             BigDecimal estimatedBloggerProfit,
-<<<<<<< Updated upstream:backend/src/main/java/com/refira/dashboard/affiliate/service/AffiliateLinkService.java
             Integer waitingTimeMinutes,
             String availableSlots,
-            String performingDoctors
+            String performingDoctors,
+            boolean featured
     ) {}
 
     public record BloggerClinicProfileView(
@@ -78,9 +78,6 @@ public class AffiliateLinkService {
             String licenseNumber,
             boolean verified,
             List<MarketplaceOfferView> services
-=======
-            boolean featured
->>>>>>> Stashed changes:dashboard/dashboard-backend/src/main/java/com/refira/dashboard/affiliate/service/AffiliateLinkService.java
     ) {}
 
     public record AffiliateLinkSummary(
@@ -141,7 +138,6 @@ public class AffiliateLinkService {
     }
 
     @Transactional(readOnly = true)
-<<<<<<< Updated upstream:backend/src/main/java/com/refira/dashboard/affiliate/service/AffiliateLinkService.java
     public Page<MarketplaceOfferView> listMarketplace(AuthenticatedUser blogger, Pageable pageable) {
         int tier = blogger != null ? bloggerTierService.getUserTier(blogger.userId()) : 1;
         Page<ClinicService> page = serviceRepository.findMarketplaceOffers(pageable);
@@ -155,20 +151,6 @@ public class AffiliateLinkService {
             Clinic c = clinics.get(s.getClinicId());
             if (c == null) throw new BusinessException(HttpStatus.NOT_FOUND, "Clinic not found");
             return toMarketplaceOffer(s, c, tier);
-=======
-    public Page<MarketplaceOfferView> listMarketplace(Pageable pageable) {
-        return serviceRepository.findMarketplaceOffers(pageable).map(s -> {
-            Clinic c = clinicRepository.findById(s.getClinicId()).orElseThrow();
-            BigDecimal profit = s.getOfferPrice()
-                    .multiply(s.getBloggerCommissionPercent())
-                    .divide(new BigDecimal("100"), 2, RoundingMode.HALF_UP);
-            return new MarketplaceOfferView(
-                    s.getId(), c.getId(), c.getName(), c.getCity(),
-                    s.getTitle(), s.getDescription(), s.getSpecialty(),
-                    s.getOriginalPrice(), s.getOfferPrice(),
-                    s.getBloggerCommissionPercent(), profit, s.isFeatured()
-            );
->>>>>>> Stashed changes:dashboard/dashboard-backend/src/main/java/com/refira/dashboard/affiliate/service/AffiliateLinkService.java
         });
     }
 
@@ -200,7 +182,8 @@ public class AffiliateLinkService {
                 s.getTitle(), s.getDescription(), s.getSpecialty(),
                 s.getOriginalPrice(), s.getOfferPrice(),
                 effectivePct, profit,
-                s.getWaitingTimeMinutes(), s.getAvailableSlots(), s.getPerformingDoctors()
+                s.getWaitingTimeMinutes(), s.getAvailableSlots(), s.getPerformingDoctors(),
+                s.isFeatured()
         );
     }
 

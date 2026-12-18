@@ -6,8 +6,8 @@ import com.refira.dashboard.common.response.ApiResponse;
 import com.refira.dashboard.common.util.CryptoUtil;
 import com.refira.dashboard.config.AppProperties;
 import com.refira.dashboard.config.settings.PlatformSettingService;
-import com.refira.dashboard.payout.entity.PayoutRequest;
 import com.refira.dashboard.payout.service.PayoutService;
+import com.refira.dashboard.payout.service.PayoutService.PayoutDetailView;
 import com.refira.dashboard.payout.service.PayoutService.RequestPayoutCommand;
 import com.refira.dashboard.security.Role;
 import com.refira.dashboard.security.tenant.AuthenticatedUser;
@@ -57,7 +57,7 @@ public class PartnerReferralController {
             BigDecimal totalReferralEarned,
             Wallet wallet,
             List<InvitedPartnerItem> invitedPartners,
-            List<PayoutRequest> payouts
+            List<PayoutDetailView> payouts
     ) {}
 
     private final UserRepository userRepository;
@@ -120,7 +120,7 @@ public class PartnerReferralController {
                 ? settingService.getDecimal(PlatformSettingService.DOCTOR_REFERRAL_PERCENT, new BigDecimal("0.50"))
                 : settingService.getDecimal(PlatformSettingService.BLOGGER_TIER_STEP_PERCENT, new BigDecimal("1.50"));
         String supportPhone = settingService.getString(PlatformSettingService.SUPPORT_WHATSAPP_PHONE, "+201557888572");
-        List<PayoutRequest> payouts = payoutService.myPayouts(auth);
+        List<PayoutDetailView> payouts = payoutService.myPayouts(auth);
 
         return ApiResponse.ok(new PartnerReferralSummary(
                 me.getInviteCode(),
@@ -138,8 +138,8 @@ public class PartnerReferralController {
 
     @PostMapping("/payouts")
     @PreAuthorize("hasAnyAuthority('CLINIC_MANAGE', 'PAYOUT_REQUEST')")
-    public ResponseEntity<ApiResponse<PayoutRequest>> requestPayout(@AuthenticationPrincipal AuthenticatedUser auth,
-                                                                    @Valid @RequestBody RequestPayoutCommand req) {
+    public ResponseEntity<ApiResponse<PayoutDetailView>> requestPayout(@AuthenticationPrincipal AuthenticatedUser auth,
+                                                                       @Valid @RequestBody RequestPayoutCommand req) {
         return ResponseEntity.status(HttpStatus.CREATED)
                 .body(ApiResponse.ok("Payout request submitted", payoutService.requestPayout(auth, req)));
     }

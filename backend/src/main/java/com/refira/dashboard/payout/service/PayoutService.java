@@ -24,16 +24,9 @@ import org.springframework.transaction.annotation.Transactional;
 
 import java.math.BigDecimal;
 import java.time.Instant;
-<<<<<<< Updated upstream:backend/src/main/java/com/refira/dashboard/payout/service/PayoutService.java
 import java.util.*;
 import java.util.function.Function;
-=======
-import java.util.List;
-import java.util.Map;
-import java.util.Set;
-import java.util.function.Function;
 import java.util.regex.Pattern;
->>>>>>> Stashed changes:dashboard/dashboard-backend/src/main/java/com/refira/dashboard/payout/service/PayoutService.java
 import java.util.stream.Collectors;
 
 @Service
@@ -61,9 +54,6 @@ public class PayoutService {
             @Size(max = 300) String adminNote
     ) {}
 
-<<<<<<< Updated upstream:backend/src/main/java/com/refira/dashboard/payout/service/PayoutService.java
-    public record PayoutDetailView(
-=======
     public record WalletView(
             Long id,
             Long userId,
@@ -79,8 +69,7 @@ public class PayoutService {
             Instant updatedAt
     ) {}
 
-    public record PayoutView(
->>>>>>> Stashed changes:dashboard/dashboard-backend/src/main/java/com/refira/dashboard/payout/service/PayoutService.java
+    public record PayoutDetailView(
             Long id,
             Long walletId,
             Long bloggerUserId,
@@ -92,21 +81,14 @@ public class PayoutService {
             String destinationAccount,
             String status,
             String transferReference,
-<<<<<<< Updated upstream:backend/src/main/java/com/refira/dashboard/payout/service/PayoutService.java
             String receiptUrl,
             String adminNote,
             Long reviewedByAdminId,
             String reviewedByName,
-=======
-            String adminNote,
-            Long reviewedByAdminId,
->>>>>>> Stashed changes:dashboard/dashboard-backend/src/main/java/com/refira/dashboard/payout/service/PayoutService.java
             Instant reviewedAt,
             Instant createdAt
     ) {}
 
-<<<<<<< Updated upstream:backend/src/main/java/com/refira/dashboard/payout/service/PayoutService.java
-=======
     public record PayoutSummary(
             long pendingCount,
             BigDecimal pendingAmount,
@@ -116,7 +98,6 @@ public class PayoutService {
             BigDecimal rejectedAmount
     ) {}
 
->>>>>>> Stashed changes:dashboard/dashboard-backend/src/main/java/com/refira/dashboard/payout/service/PayoutService.java
     private final WalletRepository walletRepository;
     private final PayoutRequestRepository payoutRepository;
     private final LedgerTransactionRepository ledgerRepository;
@@ -154,14 +135,6 @@ public class PayoutService {
         String method = validateMethod(req.paymentMethod());
         String account = validateAndNormalizeAccount(method, req.destinationAccount());
 
-<<<<<<< Updated upstream:backend/src/main/java/com/refira/dashboard/payout/service/PayoutService.java
-        BigDecimal minPayout = settingService.getDecimal(PlatformSettingService.MIN_PAYOUT_AMOUNT, BigDecimal.ZERO);
-        if (req.amount().compareTo(BigDecimal.ZERO) <= 0) {
-            throw new BusinessException(HttpStatus.BAD_REQUEST, "Withdrawal amount must be greater than zero");
-        }
-        if (minPayout.compareTo(BigDecimal.ZERO) > 0 && req.amount().compareTo(minPayout) < 0) {
-            throw new BusinessException(HttpStatus.BAD_REQUEST, messages.get("wallet.below.min.payout", minPayout.stripTrailingZeros().toPlainString()));
-=======
         Wallet wallet = walletRepository.findByUserIdForUpdate(blogger.userId())
                 .orElseGet(() -> {
                     Wallet w = new Wallet();
@@ -182,17 +155,19 @@ public class PayoutService {
     }
 
     @Transactional
-    public PayoutView requestPayout(AuthenticatedUser blogger, RequestPayoutCommand req) {
-        BigDecimal minPayout = settingService.getDecimal(PlatformSettingService.MIN_PAYOUT_AMOUNT, new BigDecimal("100.00"));
+    public PayoutDetailView requestPayout(AuthenticatedUser blogger, RequestPayoutCommand req) {
+        BigDecimal minPayout = settingService.getDecimal(PlatformSettingService.MIN_PAYOUT_AMOUNT, BigDecimal.ZERO);
         BigDecimal maxPayout = settingService.getDecimal(PlatformSettingService.MAX_PAYOUT_AMOUNT, new BigDecimal("10000.00"));
-        if (req.amount().compareTo(minPayout) < 0) {
+        if (req.amount().compareTo(BigDecimal.ZERO) <= 0) {
+            throw new BusinessException(HttpStatus.BAD_REQUEST, "Withdrawal amount must be greater than zero");
+        }
+        if (minPayout.compareTo(BigDecimal.ZERO) > 0 && req.amount().compareTo(minPayout) < 0) {
             throw new BusinessException(HttpStatus.BAD_REQUEST,
                     messages.get("wallet.below.min.payout", minPayout.stripTrailingZeros().toPlainString()));
         }
-        if (req.amount().compareTo(maxPayout) > 0) {
+        if (maxPayout.compareTo(BigDecimal.ZERO) > 0 && req.amount().compareTo(maxPayout) > 0) {
             throw new BusinessException(HttpStatus.BAD_REQUEST,
                     messages.get("wallet.above.max.payout", maxPayout.stripTrailingZeros().toPlainString()));
->>>>>>> Stashed changes:dashboard/dashboard-backend/src/main/java/com/refira/dashboard/payout/service/PayoutService.java
         }
 
         // Enforce Admin-configurable withdrawal cooldown period (0 = withdraw anytime)
@@ -221,7 +196,6 @@ public class PayoutService {
                     return walletRepository.save(w);
                 });
 
-        // Resolve payout method & destination: use manual input if provided, otherwise fall back to saved account
         String rawMethod = (req.paymentMethod() != null && !req.paymentMethod().isBlank())
                 ? req.paymentMethod()
                 : wallet.getDefaultPaymentMethod();
@@ -270,68 +244,36 @@ public class PayoutService {
         ledgerRepository.save(tx);
 
         User user = userRepository.findById(blogger.userId()).orElse(null);
-        return toPayoutView(pr, user);
+        return toDetailView(pr, user, null);
     }
 
     @Transactional(readOnly = true)
-    public List<PayoutView> myPayouts(AuthenticatedUser blogger) {
+    public List<PayoutDetailView> myPayouts(AuthenticatedUser blogger) {
         User user = userRepository.findById(blogger.userId()).orElse(null);
         return payoutRepository.findByBloggerUserIdOrderByCreatedAtDesc(blogger.userId())
                 .stream()
-                .map(pr -> toPayoutView(pr, user))
+                .map(pr -> toDetailView(pr, user, null))
                 .toList();
     }
 
     @Transactional(readOnly = true)
-<<<<<<< Updated upstream:backend/src/main/java/com/refira/dashboard/payout/service/PayoutService.java
     public Page<PayoutDetailView> adminList(String status, Pageable pageable) {
-        Page<PayoutRequest> page = (status != null && !status.isBlank())
-                ? payoutRepository.findByStatusOrderByCreatedAtDesc(status.toUpperCase(), pageable)
-                : payoutRepository.findAll(pageable);
-        // Batch-fetch bloggers & reviewers in 1 IN query instead of 2N queries
+        Page<PayoutRequest> page = (status != null && !status.isBlank() && !"ALL".equalsIgnoreCase(status))
+                ? payoutRepository.findByStatusOrderByCreatedAtDesc(status.trim().toUpperCase(), pageable)
+                : payoutRepository.findAllByOrderByCreatedAtDesc(pageable);
+
         Set<Long> userIds = new HashSet<>();
         for (PayoutRequest p : page.getContent()) {
             if (p.getBloggerUserId() != null) userIds.add(p.getBloggerUserId());
             if (p.getReviewedByAdminId() != null) userIds.add(p.getReviewedByAdminId());
         }
-        Map<Long, User> users = userIds.isEmpty() ? Map.of() : userRepository.findAllById(userIds).stream().collect(Collectors.toMap(User::getId, Function.identity()));
+        Map<Long, User> users = userIds.isEmpty()
+                ? Map.of()
+                : userRepository.findAllById(userIds).stream().collect(Collectors.toMap(User::getId, Function.identity()));
+
         return page.map(p -> toDetailView(p,
                 p.getBloggerUserId() != null ? users.get(p.getBloggerUserId()) : null,
                 p.getReviewedByAdminId() != null ? users.get(p.getReviewedByAdminId()) : null));
-    }
-
-    private PayoutDetailView toDetailView(PayoutRequest p, User blogger, User reviewer) {
-        return new PayoutDetailView(
-                p.getId(),
-                p.getWalletId(),
-                p.getBloggerUserId(),
-                blogger != null ? blogger.getFullName() : "Blogger #" + p.getBloggerUserId(),
-                blogger != null ? blogger.getEmail() : null,
-                blogger != null ? blogger.getWhatsappPhone() : null,
-                p.getAmount(),
-                p.getPaymentMethod(),
-                p.getDestinationAccount(),
-                p.getStatus(),
-                p.getTransferReference(),
-                p.getReceiptUrl(),
-                p.getAdminNote(),
-                p.getReviewedByAdminId(),
-                reviewer != null ? reviewer.getFullName() : null,
-                p.getReviewedAt(),
-                p.getCreatedAt()
-=======
-    public Page<PayoutView> adminList(String status, Pageable pageable) {
-        Page<PayoutRequest> page = (status != null && !status.isBlank() && !"ALL".equalsIgnoreCase(status))
-                ? payoutRepository.findByStatusOrderByCreatedAtDesc(status.trim().toUpperCase(), pageable)
-                : payoutRepository.findAllByOrderByCreatedAtDesc(pageable);
-
-        Set<Long> userIds = page.getContent().stream()
-                .map(PayoutRequest::getBloggerUserId)
-                .collect(Collectors.toSet());
-        Map<Long, User> usersById = userRepository.findAllById(userIds).stream()
-                .collect(Collectors.toMap(User::getId, Function.identity()));
-
-        return page.map(pr -> toPayoutView(pr, usersById.get(pr.getBloggerUserId())));
     }
 
     @Transactional(readOnly = true)
@@ -343,18 +285,12 @@ public class PayoutService {
                 payoutRepository.sumAmountByStatus("APPROVED"),
                 payoutRepository.countByStatus("REJECTED"),
                 payoutRepository.sumAmountByStatus("REJECTED")
->>>>>>> Stashed changes:dashboard/dashboard-backend/src/main/java/com/refira/dashboard/payout/service/PayoutService.java
         );
     }
 
     @Transactional
-<<<<<<< Updated upstream:backend/src/main/java/com/refira/dashboard/payout/service/PayoutService.java
-    public PayoutRequest review(Long payoutId, ReviewPayoutCommand req, AuthenticatedUser admin) {
+    public PayoutDetailView review(Long payoutId, ReviewPayoutCommand req, AuthenticatedUser admin) {
         PayoutRequest pr = payoutRepository.findByIdForUpdate(payoutId)
-=======
-    public PayoutView review(Long payoutId, ReviewPayoutCommand req, AuthenticatedUser admin) {
-        PayoutRequest pr = payoutRepository.findById(payoutId)
->>>>>>> Stashed changes:dashboard/dashboard-backend/src/main/java/com/refira/dashboard/payout/service/PayoutService.java
                 .orElseThrow(() -> new BusinessException(HttpStatus.NOT_FOUND, "Payout request not found"));
         if (!"PENDING".equals(pr.getStatus())) {
             throw new BusinessException(HttpStatus.CONFLICT, messages.get("wallet.payout.already.reviewed"));
@@ -409,14 +345,13 @@ public class PayoutService {
         }
 
         pr = payoutRepository.save(pr);
-        User user = userRepository.findById(pr.getBloggerUserId()).orElse(null);
-        return toPayoutView(pr, user);
+        User bloggerUser = userRepository.findById(pr.getBloggerUserId()).orElse(null);
+        User adminUser = userRepository.findById(admin.userId()).orElse(null);
+        return toDetailView(pr, bloggerUser, adminUser);
     }
 
-    // ---------------------------------------------------------------------
-
     private WalletView toWalletView(Wallet w) {
-        BigDecimal minPayout = settingService.getDecimal(PlatformSettingService.MIN_PAYOUT_AMOUNT, new BigDecimal("100.00"));
+        BigDecimal minPayout = settingService.getDecimal(PlatformSettingService.MIN_PAYOUT_AMOUNT, BigDecimal.ZERO);
         BigDecimal maxPayout = settingService.getDecimal(PlatformSettingService.MAX_PAYOUT_AMOUNT, new BigDecimal("10000.00"));
         return new WalletView(
                 w.getId(),
@@ -434,23 +369,25 @@ public class PayoutService {
         );
     }
 
-    private PayoutView toPayoutView(PayoutRequest pr, User user) {
-        return new PayoutView(
-                pr.getId(),
-                pr.getWalletId(),
-                pr.getBloggerUserId(),
-                user != null ? user.getFullName() : ("Blogger #" + pr.getBloggerUserId()),
-                user != null ? user.getEmail() : null,
-                user != null ? user.getWhatsappPhone() : null,
-                pr.getAmount(),
-                pr.getPaymentMethod(),
-                pr.getDestinationAccount(),
-                pr.getStatus(),
-                pr.getTransferReference(),
-                pr.getAdminNote(),
-                pr.getReviewedByAdminId(),
-                pr.getReviewedAt(),
-                pr.getCreatedAt()
+    private PayoutDetailView toDetailView(PayoutRequest p, User blogger, User reviewer) {
+        return new PayoutDetailView(
+                p.getId(),
+                p.getWalletId(),
+                p.getBloggerUserId(),
+                blogger != null ? blogger.getFullName() : ("Blogger #" + p.getBloggerUserId()),
+                blogger != null ? blogger.getEmail() : null,
+                blogger != null ? blogger.getWhatsappPhone() : null,
+                p.getAmount(),
+                p.getPaymentMethod(),
+                p.getDestinationAccount(),
+                p.getStatus(),
+                p.getTransferReference(),
+                p.getReceiptUrl(),
+                p.getAdminNote(),
+                p.getReviewedByAdminId(),
+                reviewer != null ? reviewer.getFullName() : null,
+                p.getReviewedAt(),
+                p.getCreatedAt()
         );
     }
 

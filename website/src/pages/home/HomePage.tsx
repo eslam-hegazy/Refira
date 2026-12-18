@@ -12,6 +12,7 @@ import {
   Search,
   ShieldCheck,
   Sparkles,
+  Star,
 } from 'lucide-react';
 import { WebsiteLayout } from '../../components/layout/WebsiteLayout';
 import { SkeletonTileGrid } from '../../components/ui/Skeleton';
@@ -32,6 +33,7 @@ export function HomePage() {
   const [appliedQuery, setAppliedQuery] = useState('');
 
   const [clinics, setClinics] = useState<PublicClinicSummary[]>([]);
+  const [featuredOffers, setFeaturedOffers] = useState<PublicOffer[]>([]);
   const [popularOffers, setPopularOffers] = useState<PublicOffer[]>([]);
   const [loading, setLoading] = useState(true);
 
@@ -45,13 +47,15 @@ export function HomePage() {
 
     Promise.all([
       api.get<ApiResponse<PublicClinicSummary[]>>('/api/v1/public/clinics', { params }).catch(() => null),
+      api.get<ApiResponse<PublicOffer[]>>('/api/v1/public/offers/featured', { params }).catch(() => null),
       api
         .get<ApiResponse<PublicOffer[]>>('/api/v1/public/offers', { params: { ...params, sort: 'popular' } })
         .catch(() => null),
     ])
-      .then(([cRes, oRes]) => {
+      .then(([cRes, fRes, oRes]) => {
         if (!active) return;
         setClinics(cRes?.data?.data ?? []);
+        setFeaturedOffers((fRes?.data?.data ?? []).slice(0, 6));
         setPopularOffers((oRes?.data?.data ?? []).slice(0, 9));
       })
       .finally(() => {
@@ -156,6 +160,41 @@ export function HomePage() {
           </div>
         </div>
       </section>
+
+      {/* FEATURED SERVICES PARTITION: Highlighted by Clinics */}
+      {!loading && featuredOffers.length > 0 && (
+        <section className="bg-gradient-to-b from-amber-50/70 via-white to-white border-b border-amber-200/70 py-10">
+          <div className="max-w-7xl mx-auto px-4 sm:px-6 space-y-6 rf-fade-in">
+            <div className="flex flex-wrap items-center justify-between gap-3">
+              <div>
+                <div className="inline-flex items-center gap-1.5 text-xs font-extrabold text-amber-900 bg-amber-100 border border-amber-300 px-3 py-1 rounded-full mb-1.5">
+                  <Star className="w-3.5 h-3.5 fill-[#F59E0B] text-[#F59E0B]" />
+                  <span>{ar ? 'اختيارات العيادات المميزة' : 'Clinic-Highlighted Picks'}</span>
+                </div>
+                <h2 className="text-2xl font-black text-[#0F4C5C]">
+                  {ar ? 'الخدمات والعروض المميزة' : 'Featured Services & Offers'}
+                </h2>
+                <p className="text-xs sm:text-sm text-slate-500">
+                  {ar
+                    ? 'أقوى العروض المختارة مباشرة من الأطباء والعيادات المعتمدة بأفضل الأسعار'
+                    : 'Top offers highlighted directly by verified doctors and clinics'}
+                </p>
+              </div>
+              <Link
+                to={`/offers${selectedSpecialty ? `?specialty=${selectedSpecialty}` : ''}`}
+                className="text-xs sm:text-sm font-extrabold text-[#0F4C5C] hover:underline"
+              >
+                {ar ? 'تصفح كل العروض ←' : 'Browse All Offers →'}
+              </Link>
+            </div>
+            <div className="grid sm:grid-cols-2 lg:grid-cols-3 gap-5">
+              {featuredOffers.map((o) => (
+                <OfferCard key={o.offerToken} offer={o} />
+              ))}
+            </div>
+          </div>
+        </section>
+      )}
 
       {/* SECTION 1 (FIRST CATEGORY): Verified Clinics */}
       <section className="max-w-7xl mx-auto px-4 sm:px-6 py-10 space-y-6">

@@ -104,13 +104,9 @@ public class SettlementService {
                              BookingReferralCommissionRepository referralCommissionRepository,
                              WalletRepository walletRepository,
                              LedgerTransactionRepository ledgerRepository,
-<<<<<<< Updated upstream:backend/src/main/java/com/refira/dashboard/settlement/service/SettlementService.java
                              UserRepository userRepository,
-                             PlatformSettingService settingService) {
-=======
                              PlatformSettingService settingService,
                              MessageResolver messages) {
->>>>>>> Stashed changes:dashboard/dashboard-backend/src/main/java/com/refira/dashboard/settlement/service/SettlementService.java
         this.settlementRepository = settlementRepository;
         this.clinicRepository = clinicRepository;
         this.bookingRepository = bookingRepository;

@@ -77,7 +77,6 @@ public class DoctorServiceController {
 
     @PatchMapping("/{serviceId}/featured")
     @PreAuthorize("hasAuthority('SERVICE_MANAGE')")
-    @Operation(summary = "Mark or unmark a clinic service as Featured (highlighted in blogger marketplace & public website)")
     public ApiResponse<ClinicService> updateFeatured(@AuthenticationPrincipal AuthenticatedUser doctor,
                                                      @PathVariable Long serviceId,
                                                      @RequestBody UpdateServiceFeaturedRequest req) {

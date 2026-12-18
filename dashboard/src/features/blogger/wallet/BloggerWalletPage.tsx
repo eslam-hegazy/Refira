@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import { ArrowDownLeft, ArrowUpRight, Clock, Lock, MessageCircle, Wallet as WalletIcon } from 'lucide-react';
+import { AlertCircle, ArrowDownLeft, ArrowUpRight, Clock, Lock, MessageCircle, Wallet as WalletIcon } from 'lucide-react';
 import { StatCard } from '../../../components/ui/StatCard';
 import { StatusBadge } from '../../../components/ui/StatusBadge';
 import { SkeletonList, SkeletonStatGrid } from '../../../components/ui/Skeleton';
@@ -35,7 +35,7 @@ export function BloggerWalletPage() {
   const [paymentMethod, setPaymentMethod] = useState<'INSTAPAY' | 'E_WALLET'>('INSTAPAY');
   const [destinationAccount, setDestinationAccount] = useState('');
   const [submitting, setSubmitting] = useState(false);
-  const [msg, setMsg] = useState('');
+  const [msg, setMsg] = useState<{ type: 'ok' | 'err'; text: string } | null>(null);
   const [waUrl, setWaUrl] = useState('');
 
   const loadWalletAndPayouts = () => {
@@ -75,21 +75,59 @@ export function BloggerWalletPage() {
   const requestPayout = async (e: React.FormEvent) => {
     e.preventDefault();
     if (submitting) return;
-    setMsg('');
+    setMsg(null);
     setWaUrl('');
+    const numAmt = Number(amount);
+    const minPayout = Number(wallet?.minPayoutAmount ?? 0);
+    const maxPayout = Number(wallet?.maxPayoutAmount ?? 0);
+    const avail = Number(wallet?.availableBalance ?? 0);
+    if (!Number.isFinite(numAmt) || numAmt <= 0) {
+      setMsg({ type: 'err', text: lang === 'ar' ? 'يرجى إدخال مبلغ صحيح أكبر من 0' : 'Please enter a valid amount greater than 0' });
+      return;
+    }
+    if (minPayout > 0 && numAmt < minPayout) {
+      setMsg({
+        type: 'err',
+        text: lang === 'ar'
+          ? `الحد الأدنى للسحب هو ${minPayout} ${cur}. لا يمكن سحب أقل من هذا المبلغ.`
+          : `Minimum withdrawal is ${minPayout} ${cur}.`,
+      });
+      return;
+    }
+    if (maxPayout > 0 && numAmt > maxPayout) {
+      setMsg({
+        type: 'err',
+        text: lang === 'ar'
+          ? `الحد الأقصى للسحب في الطلب الواحد هو ${maxPayout} ${cur}.`
+          : `Maximum withdrawal per request is ${maxPayout} ${cur}.`,
+      });
+      return;
+    }
+    if (wallet && numAmt > avail) {
+      setMsg({
+        type: 'err',
+        text: lang === 'ar'
+          ? `الرصيد المتاح للسحب (${avail} ${cur}) غير كافٍ لهذا المبلغ.`
+          : `Insufficient available balance (${avail} ${cur}).`,
+      });
+      return;
+    }
     setSubmitting(true);
     try {
       const sentAmt = amount;
       const sentDest = destinationAccount;
       const sentMethod = paymentMethod === 'INSTAPAY' ? 'إنستاباي' : 'محفظة إلكترونية';
       await api.post('/api/v1/blogger/payouts', {
-        amount: Number(amount),
+        amount: numAmt,
         paymentMethod,
         destinationAccount,
       });
       setAmount('');
       setDestinationAccount('');
-      setMsg(lang === 'ar' ? 'تم إرسال طلب السحب وسيتم التحويل خلال 1-2 يوم ✓' : 'Payout requested! Transfer within 1-2 days.');
+      setMsg({
+        type: 'ok',
+        text: lang === 'ar' ? 'تم إرسال طلب السحب وسيتم التحويل خلال 1-2 يوم ✓' : 'Payout requested! Transfer within 1-2 days.',
+      });
       setWaUrl(
         buildSupportWhatsappUrl(
           supportWhatsappPhone,
@@ -104,7 +142,7 @@ export function BloggerWalletPage() {
         setLedgerPage(0);
       }
     } catch (err) {
-      setMsg(extractErrorMessage(err));
+      setMsg({ type: 'err', text: extractErrorMessage(err) });
     } finally {
       setSubmitting(false);
     }
@@ -158,9 +196,27 @@ export function BloggerWalletPage() {
       <SavedWalletsManager wallets={savedWallets} onSave={saveWallets} />
 
       <form onSubmit={requestPayout} className="bg-white rounded-2xl border border-slate-200 p-5 space-y-4">
-        <h2 className="font-extrabold text-[#0F4C5C]">
-          {lang === 'ar' ? 'طلب سحب رصيد (كلي أو جزئي)' : 'Request Partial or Full Withdrawal'}
-        </h2>
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <h2 className="font-extrabold text-[#0F4C5C]">
+            {lang === 'ar' ? 'طلب سحب رصيد (كلي أو جزئي)' : 'Request Partial or Full Withdrawal'}
+          </h2>
+          {wallet && (
+            <div className="flex flex-wrap items-center gap-2 text-xs">
+              <span className="px-2.5 py-1 rounded-lg bg-[#EAF4F6] text-[#0F4C5C] font-bold">
+                {lang === 'ar'
+                  ? `الحد الأدنى للسحب: ${Number(wallet.minPayoutAmount ?? 0) > 0 ? `${wallet.minPayoutAmount} ${cur}` : 'بدون حد أدنى'}`
+                  : `Min: ${Number(wallet.minPayoutAmount ?? 0) > 0 ? `${wallet.minPayoutAmount} ${cur}` : 'No min'}`}
+              </span>
+              {Number(wallet.maxPayoutAmount ?? 0) > 0 && (
+                <span className="px-2.5 py-1 rounded-lg bg-amber-50 text-amber-800 border border-amber-200 font-bold">
+                  {lang === 'ar'
+                    ? `الحد الأقصى للطلب: ${wallet.maxPayoutAmount} ${cur}`
+                    : `Max per request: ${wallet.maxPayoutAmount} ${cur}`}
+                </span>
+              )}
+            </div>
+          )}
+        </div>
         <SavedWalletDropdown
           wallets={savedWallets}
           onSelect={(w) => {
@@ -169,14 +225,28 @@ export function BloggerWalletPage() {
           }}
         />
         <div className="grid sm:grid-cols-3 gap-3">
-          <input type="number" required min="1" value={amount} onChange={(e) => setAmount(e.target.value)} placeholder={lang === 'ar' ? 'المبلغ المطلوب سحبه (جنيه)' : 'Amount (EGP)'} className="px-3.5 py-2.5 rounded-xl border border-slate-300" />
+          <input
+            type="number"
+            required
+            min={Number(wallet?.minPayoutAmount ?? 0) > 0 ? wallet?.minPayoutAmount : 1}
+            max={Number(wallet?.maxPayoutAmount ?? 0) > 0 ? wallet?.maxPayoutAmount : undefined}
+            value={amount}
+            onChange={(e) => setAmount(e.target.value)}
+            placeholder={lang === 'ar' ? 'المبلغ المطلوب سحبه (جنيه)' : 'Amount (EGP)'}
+            className="px-3.5 py-2.5 rounded-xl border border-slate-300"
+          />
           <select value={paymentMethod} onChange={(e) => setPaymentMethod(e.target.value as 'INSTAPAY' | 'E_WALLET')} className="px-3.5 py-2.5 rounded-xl border border-slate-300 bg-white">
             <option value="INSTAPAY">{lang === 'ar' ? 'إنستاباي (InstaPay)' : 'InstaPay'}</option>
             <option value="E_WALLET">{lang === 'ar' ? 'فودافون كاش / محفظة إلكترونية' : 'Vodafone Cash / E-Wallet'}</option>
           </select>
           <input required value={destinationAccount} onChange={(e) => setDestinationAccount(e.target.value)} placeholder={lang === 'ar' ? 'عنوان InstaPay أو رقم المحفظة' : 'InstaPay IPA or Wallet Number'} className="px-3.5 py-2.5 rounded-xl border border-slate-300" />
         </div>
-        {msg && <p className="text-xs font-bold text-[#0F4C5C]">{msg}</p>}
+        {msg && (
+          <div className={`rounded-xl p-3 text-xs font-bold flex items-start gap-2 ${msg.type === 'ok' ? 'bg-emerald-50 text-emerald-800 border border-emerald-200' : 'bg-rose-50 text-rose-700 border border-rose-200'}`}>
+            {msg.type === 'err' && <AlertCircle className="w-4 h-4 shrink-0 mt-0.5" />}
+            <span>{msg.text}</span>
+          </div>
+        )}
         <LoadingButton
           type="submit"
           loading={submitting}
@@ -202,7 +272,17 @@ export function BloggerWalletPage() {
                 <p className="text-xs text-slate-500 font-mono">
                   {p.destinationAccount} {p.transferReference ? `• ${lang === 'ar' ? 'مرجع:' : 'Ref:'} ${p.transferReference}` : ''}
                 </p>
-                {p.adminNote && <p className="text-xs text-rose-600 mt-0.5">{p.adminNote}</p>}
+                {p.status === 'REJECTED' ? (
+                  <div className="mt-2 inline-flex items-start gap-1.5 px-3 py-1.5 rounded-xl bg-rose-50 border border-rose-200 text-rose-700 text-xs font-bold">
+                    <AlertCircle className="w-3.5 h-3.5 shrink-0 mt-0.5" />
+                    <span>
+                      {lang === 'ar' ? 'سبب الرفض: ' : 'Rejection reason: '}
+                      {p.adminNote || (lang === 'ar' ? 'تم رفض الطلب وإعادة المبلغ إلى الرصيد المتاح.' : 'Request rejected and amount returned to available balance.')}
+                    </span>
+                  </div>
+                ) : p.adminNote ? (
+                  <p className="text-xs text-slate-600 mt-0.5">{p.adminNote}</p>
+                ) : null}
               </div>
               <StatusBadge status={p.status} />
             </div>
@@ -283,7 +363,7 @@ export function BloggerWalletPage() {
 
       {waUrl && (
         <div className="p-4 rounded-2xl bg-emerald-50 border border-emerald-200 flex flex-wrap items-center justify-between gap-3">
-          <span className="text-xs font-extrabold text-emerald-800">{msg}</span>
+          <span className="text-xs font-extrabold text-emerald-800">{msg?.text}</span>
           <a href={waUrl} target="_blank" rel="noreferrer" className="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-extrabold">
             <MessageCircle className="w-4 h-4" />
             <span>{lang === 'ar' ? 'إبلاغ الدعم بطلب السحب (واتساب)' : 'Notify Support on WhatsApp'}</span>

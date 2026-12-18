@@ -5,13 +5,9 @@ import jakarta.persistence.LockModeType;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
 import org.springframework.data.jpa.repository.JpaRepository;
-<<<<<<< Updated upstream:backend/src/main/java/com/refira/dashboard/payout/repository/PayoutRequestRepository.java
 import org.springframework.data.jpa.repository.Lock;
 import org.springframework.data.jpa.repository.Query;
-=======
-import org.springframework.data.jpa.repository.Query;
 import org.springframework.data.repository.query.Param;
->>>>>>> Stashed changes:dashboard/dashboard-backend/src/main/java/com/refira/dashboard/payout/repository/PayoutRequestRepository.java
 
 import java.math.BigDecimal;
 import java.util.List;
