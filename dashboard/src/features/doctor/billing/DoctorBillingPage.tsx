@@ -360,6 +360,20 @@ export function DoctorBillingPage() {
                   {' • '}{tSettlementType(s.settlementType, lang)}
                 </p>
                 <p className="text-[11px] text-slate-400">{new Date(s.createdAt).toLocaleString(lang === 'ar' ? 'ar-EG' : 'en-US')}</p>
+                {s.status === 'APPROVED' && (Number(s.bloggerReleasedAmount ?? 0) > 0 || Number(s.platformShareAmount ?? 0) > 0) && (
+                  <div className="mt-1.5 flex flex-wrap items-center gap-1.5 text-[11px] font-bold">
+                    <span className="px-2 py-0.5 rounded-lg bg-emerald-50 text-emerald-800 border border-emerald-200">
+                      {lang === 'ar'
+                        ? `تم تحريره للبلوجر: ${s.bloggerReleasedAmount ?? 0} ${cur}`
+                        : `Released to Blogger: ${s.bloggerReleasedAmount ?? 0} ${cur}`}
+                    </span>
+                    <span className="px-2 py-0.5 rounded-lg bg-[#EAF4F6] text-[#0F4C5C] border border-[#0F4C5C]/20">
+                      {lang === 'ar'
+                        ? `حصة المنصة: ${s.platformShareAmount ?? 0} ${cur}`
+                        : `Platform Share: ${s.platformShareAmount ?? 0} ${cur}`}
+                    </span>
+                  </div>
+                )}
                 {s.status === 'REJECTED' ? (
                   <div className="mt-1.5 inline-flex items-start gap-1.5 px-3 py-1.5 rounded-xl bg-rose-50 border border-rose-200 text-rose-700 text-xs font-bold">
                     <AlertCircle className="w-3.5 h-3.5 shrink-0 mt-0.5" />
@@ -415,6 +429,18 @@ export function DoctorBillingPage() {
               <div><span className="text-slate-500">{lang === 'ar' ? 'نوع العملية:' : 'Type:'}</span><p className="font-bold">{tSettlementType(selected.settlementType, lang)}</p></div>
               <div><span className="text-slate-500">{lang === 'ar' ? 'الحساب المُحوِّل منه:' : 'Sender Account:'}</span><p className="font-mono font-bold" dir="ltr">{selected.senderAccount ?? '—'}</p></div>
               <div><span className="text-slate-500">{lang === 'ar' ? 'رقم المرجع:' : 'Reference:'}</span><p className="font-mono font-bold" dir="ltr">{selected.transferReference}</p></div>
+              {selected.status === 'APPROVED' && (Number(selected.bloggerReleasedAmount ?? 0) > 0 || Number(selected.platformShareAmount ?? 0) > 0) && (
+                <>
+                  <div>
+                    <span className="text-slate-500">{lang === 'ar' ? 'عمولة البلوجر المُحرّرة:' : 'Blogger Released:'}</span>
+                    <p className="font-extrabold text-emerald-700">{selected.bloggerReleasedAmount ?? 0} {cur}</p>
+                  </div>
+                  <div>
+                    <span className="text-slate-500">{lang === 'ar' ? 'حصة منصة ريفيرا:' : 'Platform Share:'}</span>
+                    <p className="font-extrabold text-[#0F4C5C]">{selected.platformShareAmount ?? 0} {cur}</p>
+                  </div>
+                </>
+              )}
             </div>
             {selected.status === 'REJECTED' && (
               <div className="p-3 rounded-xl bg-rose-50 border border-rose-200 text-rose-700 text-xs font-bold flex items-start gap-2">

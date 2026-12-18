@@ -260,6 +260,20 @@ export function AdminFinancePage() {
                     {new Date(s.createdAt).toLocaleString(lang === 'ar' ? 'ar-EG' : 'en-US')}
                     {s.clinicCity ? ` • ${s.clinicCity}` : ''}
                   </p>
+                  {s.status === 'APPROVED' && (Number(s.bloggerReleasedAmount ?? 0) > 0 || Number(s.platformShareAmount ?? 0) > 0) && (
+                    <div className="flex flex-wrap items-center gap-1.5 pt-1 text-[11px] font-bold">
+                      <span className="px-2 py-0.5 rounded-lg bg-emerald-50 text-emerald-800 border border-emerald-200">
+                        {lang === 'ar'
+                          ? `تم تحريره للبلوجر: ${s.bloggerReleasedAmount ?? 0} ${cur}`
+                          : `Blogger Released: ${s.bloggerReleasedAmount ?? 0} ${cur}`}
+                      </span>
+                      <span className="px-2 py-0.5 rounded-lg bg-[#EAF4F6] text-[#0F4C5C] border border-[#0F4C5C]/20">
+                        {lang === 'ar'
+                          ? `حصة المنصة: ${s.platformShareAmount ?? 0} ${cur}`
+                          : `Platform Share: ${s.platformShareAmount ?? 0} ${cur}`}
+                      </span>
+                    </div>
+                  )}
                 </div>
 
                 <div className="flex items-center gap-2 flex-wrap">
@@ -440,6 +454,18 @@ export function AdminFinancePage() {
                 <span className="text-slate-500">{lang === 'ar' ? 'رقم مرجع التحويل:' : 'Transfer Reference:'}</span>
                 <p className="font-mono font-extrabold text-slate-900 text-sm" dir="ltr">{activeSettlement.transferReference}</p>
               </div>
+              {activeSettlement.status === 'APPROVED' && (Number(activeSettlement.bloggerReleasedAmount ?? 0) > 0 || Number(activeSettlement.platformShareAmount ?? 0) > 0) && (
+                <>
+                  <div>
+                    <span className="text-slate-500">{lang === 'ar' ? 'عمولة البلوجر المُحرّرة:' : 'Blogger Released:'}</span>
+                    <p className="font-extrabold text-emerald-700">{activeSettlement.bloggerReleasedAmount ?? 0} {cur}</p>
+                  </div>
+                  <div>
+                    <span className="text-slate-500">{lang === 'ar' ? 'حصة منصة ريفيرا:' : 'Platform Share:'}</span>
+                    <p className="font-extrabold text-[#0F4C5C]">{activeSettlement.platformShareAmount ?? 0} {cur}</p>
+                  </div>
+                </>
+              )}
               {activeSettlement.reviewedAt && (
                 <div className="col-span-2 pt-2 border-t border-slate-200">
                   <span className="text-slate-500">{lang === 'ar' ? 'تمت المراجعة بواسطة:' : 'Reviewed by:'}</span>{' '}

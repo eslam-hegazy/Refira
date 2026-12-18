@@ -87,6 +87,12 @@ public class Booking {
     @Column(name = "settled_with_clinic", nullable = false)
     private boolean settledWithClinic = false;
 
+    @Column(name = "settled_amount", nullable = false, precision = 12, scale = 2)
+    private BigDecimal settledAmount = BigDecimal.ZERO;
+
+    @Column(name = "blogger_released_amount", nullable = false, precision = 12, scale = 2)
+    private BigDecimal bloggerReleasedAmount = BigDecimal.ZERO;
+
     @Column(name = "created_at", nullable = false, updatable = false)
     private Instant createdAt;
 
@@ -161,6 +167,10 @@ public class Booking {
     public void setCheckedInAt(Instant checkedInAt) { this.checkedInAt = checkedInAt; }
     public boolean isSettledWithClinic() { return settledWithClinic; }
     public void setSettledWithClinic(boolean settledWithClinic) { this.settledWithClinic = settledWithClinic; }
+    public BigDecimal getSettledAmount() { return settledAmount != null ? settledAmount : BigDecimal.ZERO; }
+    public void setSettledAmount(BigDecimal settledAmount) { this.settledAmount = settledAmount != null ? settledAmount : BigDecimal.ZERO; }
+    public BigDecimal getBloggerReleasedAmount() { return bloggerReleasedAmount != null ? bloggerReleasedAmount : BigDecimal.ZERO; }
+    public void setBloggerReleasedAmount(BigDecimal bloggerReleasedAmount) { this.bloggerReleasedAmount = bloggerReleasedAmount != null ? bloggerReleasedAmount : BigDecimal.ZERO; }
     public Instant getCreatedAt() { return createdAt; }
     public Instant getUpdatedAt() { return updatedAt; }
 }

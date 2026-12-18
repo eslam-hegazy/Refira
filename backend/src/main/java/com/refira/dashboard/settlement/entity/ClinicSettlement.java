@@ -37,6 +37,12 @@ public class ClinicSettlement {
     @Column(nullable = false, length = 20)
     private String status = "PENDING"; // PENDING, APPROVED, REJECTED
 
+    @Column(name = "blogger_released_amount", nullable = false, precision = 12, scale = 2)
+    private BigDecimal bloggerReleasedAmount = BigDecimal.ZERO;
+
+    @Column(name = "platform_share_amount", nullable = false, precision = 12, scale = 2)
+    private BigDecimal platformShareAmount = BigDecimal.ZERO;
+
     @Column(name = "admin_note", length = 300)
     private String adminNote;
 
@@ -74,6 +80,10 @@ public class ClinicSettlement {
     public void setReceiptUrl(String receiptUrl) { this.receiptUrl = receiptUrl; }
     public String getStatus() { return status; }
     public void setStatus(String status) { this.status = status; }
+    public BigDecimal getBloggerReleasedAmount() { return bloggerReleasedAmount != null ? bloggerReleasedAmount : BigDecimal.ZERO; }
+    public void setBloggerReleasedAmount(BigDecimal bloggerReleasedAmount) { this.bloggerReleasedAmount = bloggerReleasedAmount != null ? bloggerReleasedAmount : BigDecimal.ZERO; }
+    public BigDecimal getPlatformShareAmount() { return platformShareAmount != null ? platformShareAmount : BigDecimal.ZERO; }
+    public void setPlatformShareAmount(BigDecimal platformShareAmount) { this.platformShareAmount = platformShareAmount != null ? platformShareAmount : BigDecimal.ZERO; }
     public String getAdminNote() { return adminNote; }
     public void setAdminNote(String adminNote) { this.adminNote = adminNote; }
     public Long getSubmittedByUserId() { return submittedByUserId; }

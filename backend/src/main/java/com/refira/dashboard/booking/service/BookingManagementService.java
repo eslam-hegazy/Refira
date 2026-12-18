@@ -348,14 +348,19 @@ public class BookingManagementService {
         booking.setPartnerReferrerUserId(referralSplits.isEmpty() ? null : referralSplits.getFirst().getRecipientUserId());
 
         BigDecimal totalCharge = booking.totalClinicCharge();
+        BigDecimal prepaidUsed = BigDecimal.ZERO;
         if (totalCharge.compareTo(BigDecimal.ZERO) > 0) {
             if (clinic.getPrepaidBalance().compareTo(totalCharge) >= 0) {
                 clinic.setPrepaidBalance(clinic.getPrepaidBalance().subtract(totalCharge));
+                prepaidUsed = totalCharge;
+                booking.setSettledAmount(totalCharge);
                 booking.setSettledWithClinic(true);
             } else {
-                BigDecimal remainder = totalCharge.subtract(clinic.getPrepaidBalance());
+                prepaidUsed = clinic.getPrepaidBalance();
+                BigDecimal remainder = totalCharge.subtract(prepaidUsed);
                 clinic.setPrepaidBalance(BigDecimal.ZERO);
                 clinic.setCurrentDebt(clinic.getCurrentDebt().add(remainder));
+                booking.setSettledAmount(prepaidUsed);
             }
             // Auto-pause clinic offers when debt reaches or exceeds credit_limit
             if (clinic.getCurrentDebt().compareTo(clinic.getCreditLimit()) >= 0) {
@@ -385,23 +390,50 @@ public class BookingManagementService {
                     });
 
             BigDecimal comm = booking.getBloggerCommissionAmount();
+            BigDecimal immediateAvail;
             if (booking.isSettledWithClinic()) {
-                wallet.setAvailableBalance(wallet.getAvailableBalance().add(comm));
+                immediateAvail = comm;
+            } else if (prepaidUsed.compareTo(BigDecimal.ZERO) > 0 && totalCharge.compareTo(BigDecimal.ZERO) > 0) {
+                immediateAvail = comm.multiply(prepaidUsed)
+                        .divide(totalCharge, 2, java.math.RoundingMode.HALF_UP)
+                        .min(comm);
             } else {
-                wallet.setPendingBalance(wallet.getPendingBalance().add(comm));
+                immediateAvail = BigDecimal.ZERO;
+            }
+            BigDecimal pendingPart = comm.subtract(immediateAvail).max(BigDecimal.ZERO);
+
+            if (immediateAvail.compareTo(BigDecimal.ZERO) > 0) {
+                wallet.setAvailableBalance(wallet.getAvailableBalance().add(immediateAvail));
+                booking.setBloggerReleasedAmount(immediateAvail);
+            }
+            if (pendingPart.compareTo(BigDecimal.ZERO) > 0) {
+                wallet.setPendingBalance(wallet.getPendingBalance().add(pendingPart));
             }
             wallet.setTotalEarned(wallet.getTotalEarned().add(comm));
             walletRepository.save(wallet);
 
-            LedgerTransaction bloggerTx = new LedgerTransaction();
-            bloggerTx.setTxType(booking.isSettledWithClinic() ? "BLOGGER_COMMISSION_AVAILABLE" : "BLOGGER_COMMISSION_PENDING");
-            bloggerTx.setWalletId(wallet.getId());
-            bloggerTx.setBookingId(booking.getId());
-            bloggerTx.setAmount(comm);
-            bloggerTx.setDirection("CREDIT");
-            bloggerTx.setDescription("Blogger commission for booking " + booking.getBookingCode());
-            bloggerTx.setCreatedByUserId(actorUserId);
-            ledgerRepository.save(bloggerTx);
+            if (immediateAvail.compareTo(BigDecimal.ZERO) > 0) {
+                LedgerTransaction availTx = new LedgerTransaction();
+                availTx.setTxType("BLOGGER_COMMISSION_AVAILABLE");
+                availTx.setWalletId(wallet.getId());
+                availTx.setBookingId(booking.getId());
+                availTx.setAmount(immediateAvail);
+                availTx.setDirection("CREDIT");
+                availTx.setDescription("Blogger commission available immediately (covered by clinic prepaid balance) for " + booking.getBookingCode());
+                availTx.setCreatedByUserId(actorUserId);
+                ledgerRepository.save(availTx);
+            }
+            if (pendingPart.compareTo(BigDecimal.ZERO) > 0) {
+                LedgerTransaction pendingTx = new LedgerTransaction();
+                pendingTx.setTxType("BLOGGER_COMMISSION_PENDING");
+                pendingTx.setWalletId(wallet.getId());
+                pendingTx.setBookingId(booking.getId());
+                pendingTx.setAmount(pendingPart);
+                pendingTx.setDirection("CREDIT");
+                pendingTx.setDescription("Blogger commission pending clinic settlement for " + booking.getBookingCode());
+                pendingTx.setCreatedByUserId(actorUserId);
+                ledgerRepository.save(pendingTx);
+            }
         }
 
         // Credit all referral recipients (Blogger L1/L2 uplines + Doctor referral) and persist split rows

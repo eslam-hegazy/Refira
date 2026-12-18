@@ -352,6 +352,8 @@ export interface ClinicSettlement {
   clinicCurrentDebt?: number;
   clinicCreditLimit?: number;
   amount: number;
+  bloggerReleasedAmount?: number;
+  platformShareAmount?: number;
   settlementType: 'DEBT_PAYMENT' | 'PREPAID_TOPUP';
   paymentMethod: 'INSTAPAY' | 'E_WALLET';
   senderAccount?: string;

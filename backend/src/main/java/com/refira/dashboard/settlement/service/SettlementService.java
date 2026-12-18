@@ -29,6 +29,7 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 import java.math.BigDecimal;
+import java.math.RoundingMode;
 import java.time.Instant;
 import java.util.*;
 import java.util.function.Function;
@@ -74,6 +75,8 @@ public class SettlementService {
             BigDecimal clinicCurrentDebt,
             BigDecimal clinicCreditLimit,
             BigDecimal amount,
+            BigDecimal bloggerReleasedAmount,
+            BigDecimal platformShareAmount,
             String settlementType,
             String paymentMethod,
             String senderAccount,
@@ -204,6 +207,8 @@ public class SettlementService {
                 clinic != null ? clinic.getCurrentDebt() : BigDecimal.ZERO,
                 clinic != null ? clinic.getCreditLimit() : BigDecimal.ZERO,
                 s.getAmount(),
+                s.getBloggerReleasedAmount(),
+                s.getPlatformShareAmount(),
                 s.getSettlementType(),
                 s.getPaymentMethod(),
                 s.getSenderAccount(),
@@ -258,8 +263,12 @@ public class SettlementService {
                 clinic.setPrepaidBalance(clinic.getPrepaidBalance().add(surplus));
             }
         }
-        // Release pending commissions for all completed bookings now fully covered by cumulative payments / prepaid balance (FIFO)
-        releaseBloggerCommissionsForSettledBookings(clinic.getId(), debtPaid, clinic.getCurrentDebt(), s.getId(), admin.userId());
+        // Release pending commissions proportionally (pro-rata) for all unsettled completed bookings (FIFO)
+        ReleaseSummary released = releaseBloggerCommissionsForSettledBookings(
+                clinic.getId(), debtPaid, clinic.getCurrentDebt(), s.getId(), admin.userId());
+        s.setBloggerReleasedAmount(released.bloggerReleased());
+        s.setPlatformShareAmount(released.platformShare());
+
         // Auto-resume bookings if clinic was paused due to credit limit and is now under limit
         if ((clinic.getStatus() == com.refira.dashboard.clinic.entity.ClinicStatus.ACTIVE
                 || clinic.getStatus() == com.refira.dashboard.clinic.entity.ClinicStatus.RESTRICTED)
@@ -274,64 +283,152 @@ public class SettlementService {
         tx.setReferenceId(s.getId());
         tx.setAmount(s.getAmount());
         tx.setDirection("CREDIT");
-        tx.setDescription("Clinic settlement approved (" + s.getPaymentMethod() + " ref: " + s.getTransferReference() + ")");
+        tx.setDescription("Clinic settlement approved (" + s.getPaymentMethod() + " ref: " + s.getTransferReference()
+                + ") — Blogger released: " + released.bloggerReleased().toPlainString()
+                + ", Platform share: " + released.platformShare().toPlainString()
+                + ", Remaining debt: " + clinic.getCurrentDebt().toPlainString());
         tx.setCreatedByUserId(admin.userId());
         ledgerRepository.save(tx);
 
         return settlementRepository.save(s);
     }
 
-    private void releaseBloggerCommissionsForSettledBookings(Long clinicId, BigDecimal paidAmount, BigDecimal remainingClinicDebt, Long settlementId, Long adminId) {
+    private record ReleaseSummary(BigDecimal bloggerReleased, BigDecimal platformShare) {}
+
+    private ReleaseSummary releaseBloggerCommissionsForSettledBookings(Long clinicId, BigDecimal paidAmount, BigDecimal remainingClinicDebt, Long settlementId, Long adminId) {
         List<Booking> unsettled = bookingRepository.findUnsettledCompletedByClinicId(clinicId);
         if (unsettled.isEmpty()) {
-            return;
+            return new ReleaseSummary(BigDecimal.ZERO, BigDecimal.ZERO);
         }
-        BigDecimal totalUnsettledCharges = unsettled.stream()
-                .map(Booking::totalClinicCharge)
+
+        // Compute remaining pool to apply across unsettled bookings (handles partial payments & prior prepaid coverage)
+        BigDecimal totalRemainingCharges = unsettled.stream()
+                .map(b -> b.totalClinicCharge().subtract(b.getSettledAmount()).max(BigDecimal.ZERO))
                 .reduce(BigDecimal.ZERO, BigDecimal::add);
         BigDecimal safeDebt = remainingClinicDebt != null ? remainingClinicDebt : BigDecimal.ZERO;
-        BigDecimal coveredAmount = totalUnsettledCharges.subtract(safeDebt).max(BigDecimal.ZERO);
-        BigDecimal pool = coveredAmount.max(paidAmount != null ? paidAmount : BigDecimal.ZERO);
+        BigDecimal coveredFromRemaining = totalRemainingCharges.subtract(safeDebt).max(BigDecimal.ZERO);
+        BigDecimal pool = coveredFromRemaining.max(paidAmount != null ? paidAmount : BigDecimal.ZERO);
+
+        BigDecimal totalBloggerReleased = BigDecimal.ZERO;
+        BigDecimal totalPlatformShare = BigDecimal.ZERO;
+
         for (Booking b : unsettled) {
-            BigDecimal charge = b.totalClinicCharge();
-            if (pool.compareTo(charge) < 0) {
+            if (pool.compareTo(BigDecimal.ZERO) <= 0) {
                 break;
             }
-            pool = pool.subtract(charge);
-            b.setSettledWithClinic(true);
-            bookingRepository.save(b);
+            BigDecimal charge = b.totalClinicCharge();
+            if (charge.compareTo(BigDecimal.ZERO) <= 0) {
+                b.setSettledWithClinic(true);
+                bookingRepository.save(b);
+                continue;
+            }
 
+            BigDecimal alreadySettled = b.getSettledAmount();
+            BigDecimal remainingCharge = charge.subtract(alreadySettled).max(BigDecimal.ZERO);
+            if (remainingCharge.compareTo(BigDecimal.ZERO) <= 0) {
+                b.setSettledWithClinic(true);
+                bookingRepository.save(b);
+                continue;
+            }
+
+            BigDecimal apply = pool.min(remainingCharge);
+            pool = pool.subtract(apply);
+            BigDecimal newSettled = alreadySettled.add(apply);
+            boolean nowFullySettled = newSettled.compareTo(charge) >= 0;
+            if (nowFullySettled) {
+                newSettled = charge;
+            }
+            b.setSettledAmount(newSettled);
+            b.setSettledWithClinic(nowFullySettled);
+
+            BigDecimal pctSettled = newSettled.multiply(new BigDecimal("100"))
+                    .divide(charge, 0, RoundingMode.HALF_UP);
+
+            // Pro-rata blogger commission release (exact remaining on full settlement to avoid any rounding drift)
+            BigDecimal bloggerReleaseNow = BigDecimal.ZERO;
             if (b.getBloggerUserId() != null && b.getBloggerCommissionAmount().compareTo(BigDecimal.ZERO) > 0) {
-                Wallet wallet = walletRepository.findByUserIdForUpdate(b.getBloggerUserId()).orElse(null);
-                if (wallet != null) {
-                    BigDecimal release = b.getBloggerCommissionAmount().min(wallet.getPendingBalance());
-                    if (release.compareTo(BigDecimal.ZERO) > 0) {
-                        wallet.setPendingBalance(wallet.getPendingBalance().subtract(release));
-                        wallet.setAvailableBalance(wallet.getAvailableBalance().add(release));
-                        walletRepository.save(wallet);
+                BigDecimal targetBloggerTotal = nowFullySettled
+                        ? b.getBloggerCommissionAmount()
+                        : b.getBloggerCommissionAmount().multiply(newSettled)
+                                .divide(charge, 2, RoundingMode.HALF_UP)
+                                .min(b.getBloggerCommissionAmount());
+                BigDecimal incremental = targetBloggerTotal.subtract(b.getBloggerReleasedAmount()).max(BigDecimal.ZERO);
 
-                        LedgerTransaction tx = new LedgerTransaction();
-                        tx.setTxType("BLOGGER_COMMISSION_RELEASED");
-                        tx.setWalletId(wallet.getId());
-                        tx.setBookingId(b.getId());
-                        tx.setReferenceId(settlementId);
-                        tx.setAmount(release);
-                        tx.setDirection("CREDIT");
-                        tx.setDescription("Released to available balance after clinic settlement for " + b.getBookingCode());
-                        tx.setCreatedByUserId(adminId);
-                        ledgerRepository.save(tx);
+                if (incremental.compareTo(BigDecimal.ZERO) > 0) {
+                    Wallet wallet = walletRepository.findByUserIdForUpdate(b.getBloggerUserId()).orElse(null);
+                    if (wallet != null) {
+                        BigDecimal release = incremental.min(wallet.getPendingBalance());
+                        if (release.compareTo(BigDecimal.ZERO) > 0) {
+                            wallet.setPendingBalance(wallet.getPendingBalance().subtract(release));
+                            wallet.setAvailableBalance(wallet.getAvailableBalance().add(release));
+                            walletRepository.save(wallet);
+
+                            b.setBloggerReleasedAmount(b.getBloggerReleasedAmount().add(release));
+                            bloggerReleaseNow = release;
+                            totalBloggerReleased = totalBloggerReleased.add(release);
+
+                            BigDecimal platformSliceForLog = b.getPlatformFeeAmount().multiply(apply)
+                                    .divide(charge, 2, RoundingMode.HALF_UP);
+
+                            LedgerTransaction tx = new LedgerTransaction();
+                            tx.setTxType("BLOGGER_COMMISSION_RELEASED");
+                            tx.setWalletId(wallet.getId());
+                            tx.setBookingId(b.getId());
+                            tx.setReferenceId(settlementId);
+                            tx.setAmount(release);
+                            tx.setDirection("CREDIT");
+                            tx.setDescription((nowFullySettled ? "Full settlement (" : "Partial settlement (")
+                                    + pctSettled.toPlainString() + "%) for " + b.getBookingCode()
+                                    + " — clinic paid " + apply.toPlainString() + " of " + charge.toPlainString()
+                                    + " (your share: " + release.toPlainString()
+                                    + ", platform share: " + platformSliceForLog.toPlainString() + ")");
+                            tx.setCreatedByUserId(adminId);
+                            ledgerRepository.save(tx);
+                        }
                     }
                 }
             }
 
-            List<BookingReferralCommission> unsettledRefs = referralCommissionRepository.findByBookingIdAndSettledFalse(b.getId());
-            if (!unsettledRefs.isEmpty()) {
-                for (BookingReferralCommission ref : unsettledRefs) {
-                    ref.setSettled(true);
-                    referralCommissionRepository.save(ref);
-                    Wallet refWallet = walletRepository.findByUserIdForUpdate(ref.getRecipientUserId()).orElse(null);
-                    if (refWallet != null && ref.getAmount().compareTo(BigDecimal.ZERO) > 0) {
-                        BigDecimal release = ref.getAmount().min(refWallet.getPendingBalance());
+            // Platform share from this payment slice
+            BigDecimal partnerRefAmt = b.getPartnerReferralAmount() != null ? b.getPartnerReferralAmount() : BigDecimal.ZERO;
+            BigDecimal platformShareNow = partnerRefAmt.compareTo(BigDecimal.ZERO) > 0
+                    ? b.getPlatformFeeAmount().multiply(apply).divide(charge, 2, RoundingMode.HALF_UP)
+                    : apply.subtract(bloggerReleaseNow).max(BigDecimal.ZERO);
+            totalPlatformShare = totalPlatformShare.add(platformShareNow);
+
+            bookingRepository.save(b);
+
+            if (nowFullySettled) {
+                List<BookingReferralCommission> unsettledRefs = referralCommissionRepository.findByBookingIdAndSettledFalse(b.getId());
+                if (!unsettledRefs.isEmpty()) {
+                    for (BookingReferralCommission ref : unsettledRefs) {
+                        ref.setSettled(true);
+                        referralCommissionRepository.save(ref);
+                        Wallet refWallet = walletRepository.findByUserIdForUpdate(ref.getRecipientUserId()).orElse(null);
+                        if (refWallet != null && ref.getAmount().compareTo(BigDecimal.ZERO) > 0) {
+                            BigDecimal release = ref.getAmount().min(refWallet.getPendingBalance());
+                            if (release.compareTo(BigDecimal.ZERO) > 0) {
+                                refWallet.setPendingBalance(refWallet.getPendingBalance().subtract(release));
+                                refWallet.setAvailableBalance(refWallet.getAvailableBalance().add(release));
+                                walletRepository.save(refWallet);
+
+                                LedgerTransaction tx = new LedgerTransaction();
+                                tx.setTxType("PARTNER_REFERRAL_RELEASED");
+                                tx.setWalletId(refWallet.getId());
+                                tx.setBookingId(b.getId());
+                                tx.setReferenceId(settlementId);
+                                tx.setAmount(release);
+                                tx.setDirection("CREDIT");
+                                tx.setDescription(ref.getReferralType() + " released after clinic settlement for " + b.getBookingCode());
+                                tx.setCreatedByUserId(adminId);
+                                ledgerRepository.save(tx);
+                            }
+                        }
+                    }
+                } else if (b.getPartnerReferrerUserId() != null && partnerRefAmt.compareTo(BigDecimal.ZERO) > 0) {
+                    Wallet refWallet = walletRepository.findByUserIdForUpdate(b.getPartnerReferrerUserId()).orElse(null);
+                    if (refWallet != null) {
+                        BigDecimal release = partnerRefAmt.min(refWallet.getPendingBalance());
                         if (release.compareTo(BigDecimal.ZERO) > 0) {
                             refWallet.setPendingBalance(refWallet.getPendingBalance().subtract(release));
                             refWallet.setAvailableBalance(refWallet.getAvailableBalance().add(release));
@@ -344,35 +441,15 @@ public class SettlementService {
                             tx.setReferenceId(settlementId);
                             tx.setAmount(release);
                             tx.setDirection("CREDIT");
-                            tx.setDescription(ref.getReferralType() + " released after clinic settlement for " + b.getBookingCode());
+                            tx.setDescription("Partner referral escrow released after clinic settlement for " + b.getBookingCode());
                             tx.setCreatedByUserId(adminId);
                             ledgerRepository.save(tx);
                         }
                     }
                 }
-            } else if (b.getPartnerReferrerUserId() != null && b.getPartnerReferralAmount() != null
-                    && b.getPartnerReferralAmount().compareTo(BigDecimal.ZERO) > 0) {
-                Wallet refWallet = walletRepository.findByUserIdForUpdate(b.getPartnerReferrerUserId()).orElse(null);
-                if (refWallet != null) {
-                    BigDecimal release = b.getPartnerReferralAmount().min(refWallet.getPendingBalance());
-                    if (release.compareTo(BigDecimal.ZERO) > 0) {
-                        refWallet.setPendingBalance(refWallet.getPendingBalance().subtract(release));
-                        refWallet.setAvailableBalance(refWallet.getAvailableBalance().add(release));
-                        walletRepository.save(refWallet);
-
-                        LedgerTransaction tx = new LedgerTransaction();
-                        tx.setTxType("PARTNER_REFERRAL_RELEASED");
-                        tx.setWalletId(refWallet.getId());
-                        tx.setBookingId(b.getId());
-                        tx.setReferenceId(settlementId);
-                        tx.setAmount(release);
-                        tx.setDirection("CREDIT");
-                        tx.setDescription("Partner referral escrow released after clinic settlement for " + b.getBookingCode());
-                        tx.setCreatedByUserId(adminId);
-                        ledgerRepository.save(tx);
-                    }
-                }
             }
         }
+
+        return new ReleaseSummary(totalBloggerReleased, totalPlatformShare);
     }
 }
