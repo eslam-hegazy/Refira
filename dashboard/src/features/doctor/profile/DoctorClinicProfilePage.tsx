@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import { Building2, CheckCircle2, ExternalLink, FileText, ImagePlus, Images, MapPin, Phone, Plus, Share2, Sparkles, Trash2, Users } from 'lucide-react';
+import { AlertCircle, Building2, CheckCircle2, ExternalLink, FileText, ImagePlus, Images, MapPin, Pencil, Phone, Plus, Share2, Sparkles, Trash2, Users, X } from 'lucide-react';
 import { StatusBadge } from '../../../components/ui/StatusBadge';
 import { Skeleton, SkeletonGroup } from '../../../components/ui/Skeleton';
 import { LoadingButton, Spinner } from '../../../components/ui/Spinner';
@@ -43,6 +43,9 @@ export function DoctorClinicProfilePage() {
   const [doctorIdPreviews, setDoctorIdPreviews] = useState<Record<string, string>>({});
   const [uploadingDoctorPhotoIdx, setUploadingDoctorPhotoIdx] = useState<number | null>(null);
   const [uploadingDoctorCvIdx, setUploadingDoctorCvIdx] = useState<number | null>(null);
+  const [doctorEntryModes, setDoctorEntryModes] = useState<Record<number, 'cv' | 'manual'>>({});
+  const [doctorMissingAfterCv, setDoctorMissingAfterCv] = useState<Record<number, string[]>>({});
+  const [editingPostId, setEditingPostId] = useState<number | null>(null);
   const [localClinicPreview, setLocalClinicPreview] = useState<string>('');
   const [socialLinks, setSocialLinks] = useState<SocialLinkItem[]>([{ platform: 'INSTAGRAM', url: '' }]);
   const [posts, setPosts] = useState<ClinicPostItem[]>([]);
@@ -199,34 +202,56 @@ export function DoctorClinicProfilePage() {
       >('/api/v1/doctor/clinic/parse-doctor-cv', form);
 
       const { cvUrl, extracted } = res.data.data;
+      const current = clinicDoctors[idx];
+      const mergedName = current?.name?.trim() ? current.name : extracted?.name || '';
+      const mergedTitle = current?.title?.trim() ? current.title : extracted?.title || '';
+      const mergedBio = extracted?.bio || current?.bio || '';
+      const mergedYears = extracted?.experienceYears ?? current?.experienceYears;
+      const mergedQuals =
+        extracted?.qualifications && extracted.qualifications.length > 0
+          ? extracted.qualifications
+          : current?.qualifications ?? [];
+      const mergedHighlights =
+        extracted?.experienceHighlights && extracted.experienceHighlights.length > 0
+          ? extracted.experienceHighlights
+          : current?.experienceHighlights ?? [];
+
       setClinicDoctors((prev) =>
         prev.map((d, i) => {
           if (i !== idx) return d;
           return {
             ...d,
             cvUrl,
-            name: d.name.trim() ? d.name : extracted?.name || d.name,
-            title: d.title.trim() ? d.title : extracted?.title || d.title,
+            name: mergedName,
+            title: mergedTitle,
             specialty: extracted?.specialty || d.specialty || clinic?.specialty || 'DERMATOLOGY',
-            bio: extracted?.bio || d.bio || '',
-            experienceYears: extracted?.experienceYears ?? d.experienceYears,
-            qualifications:
-              extracted?.qualifications && extracted.qualifications.length > 0
-                ? extracted.qualifications
-                : d.qualifications ?? [],
-            experienceHighlights:
-              extracted?.experienceHighlights && extracted.experienceHighlights.length > 0
-                ? extracted.experienceHighlights
-                : d.experienceHighlights ?? [],
+            bio: mergedBio,
+            experienceYears: mergedYears,
+            qualifications: mergedQuals,
+            experienceHighlights: mergedHighlights,
           };
         })
       );
+
+      // Compute missing fields so the clinic owner sees exactly what to fill/review
+      const missing: string[] = [];
+      if (!mergedName.trim()) missing.push(lang === 'ar' ? 'اسم الدكتور' : 'Doctor Name');
+      if (!mergedTitle.trim()) missing.push(lang === 'ar' ? 'اللقب الطبي' : 'Medical Title');
+      if (!mergedYears) missing.push(lang === 'ar' ? 'سنوات الخبرة' : 'Years of Experience');
+      if (!mergedBio.trim()) missing.push(lang === 'ar' ? 'النبذة التعريفية' : 'Short Bio');
+      if (mergedQuals.filter((q) => q.trim()).length === 0) missing.push(lang === 'ar' ? 'المؤهلات العلمية' : 'Qualifications');
+      if (mergedHighlights.filter((h) => h.trim()).length === 0) missing.push(lang === 'ar' ? 'الخبرات السابقة' : 'Experience Highlights');
+      if (!current?.photoUrl) missing.push(lang === 'ar' ? 'الصورة الشخصية للدكتور' : 'Doctor Photo');
+      if (!current?.idCardUrl) missing.push(lang === 'ar' ? 'وش البطاقة الشخصية (مطلوب)' : 'ID Card Front (Required)');
+      if (!current?.idCardBackUrl) missing.push(lang === 'ar' ? 'ضهر البطاقة الشخصية (مطلوب)' : 'ID Card Back (Required)');
+      setDoctorMissingAfterCv((prev) => ({ ...prev, [idx]: missing }));
+
       setMsg({
         type: 'ok',
         text:
           lang === 'ar'
-            ? 'تم رفع الـ CV وتجهيز بروفايل الدكتور التعريفي ✓ — يمكنك مراجعة وتعديل الخبرات والمؤهلات أدناه ثم الضغط على حفظ.'
-            : 'CV uploaded and doctor profile pre-filled ✓ — review/edit details below and click Save.',
+            ? 'تم رفع الـ CV وتجهيز بروفايل الدكتور التعريفي ✓ — راجع الحقول المحددة باللون البرتقالي أدناه لاستكمال أي بيانات ناقصة ثم اضغط حفظ.'
+            : 'CV uploaded & parsed ✓ — review any highlighted missing fields below and click Save.',
       });
     } catch (err) {
       setMsg({ type: 'err', text: extractErrorMessage(err) });
@@ -285,25 +310,47 @@ export function DoctorClinicProfilePage() {
     }
   };
 
+  const startEditPost = (p: ClinicPostItem) => {
+    setEditingPostId(p.id);
+    setPostTitle(p.title);
+    setPostDesc(p.description ?? '');
+    setPostBeforeUrl(p.beforeImageUrl ?? '');
+    setPostAfterUrl(p.afterImageUrl);
+    setPostMsg(null);
+  };
+
+  const cancelEditPost = () => {
+    setEditingPostId(null);
+    setPostTitle('');
+    setPostDesc('');
+    setPostBeforeUrl('');
+    setPostAfterUrl('');
+  };
+
   const handlePublishPost = async (e: React.FormEvent) => {
     e.preventDefault();
     if (publishingPost || !postTitle.trim() || !postAfterUrl.trim()) return;
     setPublishingPost(true);
     setPostMsg(null);
     try {
-      const res = await api.post<ApiResponse<ClinicPostItem>>('/api/v1/doctor/clinic/posts', {
+      const payload = {
         title: postTitle.trim(),
         description: postDesc.trim() || undefined,
         specialty: clinic?.specialty,
         beforeImageUrl: postBeforeUrl.trim() || undefined,
         afterImageUrl: postAfterUrl.trim(),
-      });
-      setPosts((prev) => [res.data.data, ...prev]);
-      setPostTitle('');
-      setPostDesc('');
-      setPostBeforeUrl('');
-      setPostAfterUrl('');
-      setPostMsg({ type: 'ok', text: lang === 'ar' ? 'تم نشر الحالة في معرض العيادة بنجاح ✓' : 'Before/After post published ✓' });
+      };
+      if (editingPostId != null) {
+        const res = await api.put<ApiResponse<ClinicPostItem>>(`/api/v1/doctor/clinic/posts/${editingPostId}`, payload);
+        setPosts((prev) => prev.map((p) => (p.id === editingPostId ? res.data.data : p)));
+        cancelEditPost();
+        setPostMsg({ type: 'ok', text: lang === 'ar' ? 'تم تعديل الحالة في معرض العيادة بنجاح ✓' : 'Post updated ✓' });
+      } else {
+        const res = await api.post<ApiResponse<ClinicPostItem>>('/api/v1/doctor/clinic/posts', payload);
+        setPosts((prev) => [res.data.data, ...prev]);
+        cancelEditPost();
+        setPostMsg({ type: 'ok', text: lang === 'ar' ? 'تم نشر الحالة في معرض العيادة بنجاح ✓' : 'Before/After post published ✓' });
+      }
     } catch (err) {
       setPostMsg({ type: 'err', text: extractErrorMessage(err) });
     } finally {
@@ -635,44 +682,129 @@ export function DoctorClinicProfilePage() {
                       ? 'أضف أسماء وتخصصات الأطباء العاملين في العيادة (بشرط رفع صورة البطاقة الشخصية وش وضهر لكل دكتور مضاف):'
                       : 'Add doctors working at your clinic (National ID card front & back photos are required for each added doctor):'}
                   </p>
-                  {clinicDoctors.map((doc, idx) => (
-                    <div key={idx} className="p-3 rounded-xl bg-white border border-slate-200 space-y-2">
+                  {clinicDoctors.map((doc, idx) => {
+                    const entryMode = doctorEntryModes[idx] ?? 'cv';
+                    const missingFields = doctorMissingAfterCv[idx] ?? [];
+                    return (
+                    <div key={idx} className="p-3.5 rounded-2xl bg-white border border-slate-200 space-y-3 shadow-2xs">
+                      {/* 2-Option Mode Switch: Upload CV (Auto-Extract) vs Manual Entry */}
+                      <div className="flex flex-wrap items-center justify-between gap-2 pb-2 border-b border-slate-100">
+                        <div className="inline-flex rounded-xl bg-slate-100 p-1 gap-1">
+                          <button
+                            type="button"
+                            onClick={() => setDoctorEntryModes((prev) => ({ ...prev, [idx]: 'cv' }))}
+                            className={`px-3 py-1.5 rounded-lg text-[11px] font-extrabold inline-flex items-center gap-1.5 transition ${
+                              entryMode === 'cv' ? 'bg-[#0F4C5C] text-white shadow-2xs' : 'text-slate-600 hover:text-slate-900'
+                            }`}
+                          >
+                            <Sparkles className="w-3.5 h-3.5" />
+                            <span>{lang === 'ar' ? 'رفع الـ CV (استخراج تلقائي)' : 'Upload CV (Auto-Extract)'}</span>
+                          </button>
+                          <button
+                            type="button"
+                            onClick={() => setDoctorEntryModes((prev) => ({ ...prev, [idx]: 'manual' }))}
+                            className={`px-3 py-1.5 rounded-lg text-[11px] font-extrabold inline-flex items-center gap-1.5 transition ${
+                              entryMode === 'manual' ? 'bg-[#0F4C5C] text-white shadow-2xs' : 'text-slate-600 hover:text-slate-900'
+                            }`}
+                          >
+                            <Pencil className="w-3.5 h-3.5" />
+                            <span>{lang === 'ar' ? 'إدخال البيانات يدوياً' : 'Manual Entry'}</span>
+                          </button>
+                        </div>
+                        {clinicDoctors.length > 1 && (
+                          <button
+                            type="button"
+                            onClick={() => removeDoctorRow(idx)}
+                            className="p-1.5 rounded-lg text-rose-600 hover:bg-rose-50 shrink-0"
+                            aria-label={lang === 'ar' ? 'حذف الطبيب' : 'Remove doctor'}
+                          >
+                            <Trash2 className="w-4 h-4" />
+                          </button>
+                        )}
+                      </div>
+
+                      {entryMode === 'cv' && (
+                        <div className="p-3 rounded-xl bg-[#EAF4F6]/60 border border-dashed border-[#0F4C5C]/40 flex flex-wrap items-center justify-between gap-2">
+                          <div className="text-xs">
+                            <p className="font-extrabold text-[#0F4C5C]">
+                              {lang === 'ar'
+                                ? 'ارفع CV الدكتور وسيتم استخراج الاسم والخبرات والمؤهلات تلقائياً'
+                                : 'Upload Doctor CV to auto-extract name, bio, qualifications & experience'}
+                            </p>
+                            <p className="text-[11px] text-slate-600">
+                              {lang === 'ar'
+                                ? 'أي بيانات غير موجودة في الـ CV هتظهرلك فوراً لتكملتها أو تعديلها في أي وقت.'
+                                : 'Any fields not found in the CV will be highlighted so you can complete or edit them anytime.'}
+                            </p>
+                          </div>
+                          <label className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-[#0F4C5C] hover:bg-[#0A3743] text-white text-xs font-extrabold cursor-pointer shrink-0">
+                            {uploadingDoctorCvIdx === idx ? <Spinner className="w-3.5 h-3.5" /> : <FileText className="w-3.5 h-3.5" />}
+                            <span>
+                              {uploadingDoctorCvIdx === idx
+                                ? (lang === 'ar' ? 'جاري قراءة الـ CV...' : 'Parsing CV...')
+                                : doc.cvUrl
+                                  ? (lang === 'ar' ? '✓ تم رفع الـ CV (استبدال)' : '✓ CV Uploaded (Replace)')
+                                  : (lang === 'ar' ? 'اختيار ملف CV (PDF / صورة)' : 'Choose CV File (PDF / Image)')}
+                            </span>
+                            <input
+                              type="file"
+                              accept="application/pdf,image/*"
+                              disabled={uploadingDoctorCvIdx === idx}
+                              className="hidden"
+                              onChange={(e) => void uploadDoctorCv(idx, e.target.files?.[0])}
+                            />
+                          </label>
+                        </div>
+                      )}
+
+                      {missingFields.length > 0 && (
+                        <div className="p-3 rounded-xl bg-amber-50 border border-amber-300 text-xs text-amber-950 space-y-1">
+                          <p className="font-extrabold flex items-center gap-1.5">
+                            <AlertCircle className="w-4 h-4 text-amber-600 shrink-0" />
+                            <span>
+                              {lang === 'ar'
+                                ? 'البيانات التالية لم تُوجد في الـ CV وتحتاج استكمالها أو تعديلها:'
+                                : 'The following fields were not found in the CV — please complete or edit them:'}
+                            </span>
+                          </p>
+                          <div className="flex flex-wrap gap-1.5 pt-0.5">
+                            {missingFields.map((f, fi) => (
+                              <span key={fi} className="px-2 py-0.5 rounded-md bg-white border border-amber-300 text-[11px] font-bold text-amber-900">
+                                {f}
+                              </span>
+                            ))}
+                          </div>
+                        </div>
+                      )}
+
                       <div className="grid sm:grid-cols-3 gap-2">
                         <input
                           value={doc.name}
                           onChange={(e) => updateDoctorRow(idx, { name: e.target.value })}
-                          placeholder={lang === 'ar' ? 'اسم الطبيب (مثال: د. سلمى طارق)' : 'Doctor name'}
-                          className="px-3 py-2 rounded-xl border border-slate-300 bg-white text-xs"
+                          placeholder={lang === 'ar' ? 'اسم الطبيب (مثال: د. سلمى طارق) *' : 'Doctor name *'}
+                          className={`px-3 py-2 rounded-xl border bg-white text-xs ${
+                            missingFields.length > 0 && !doc.name.trim() ? 'border-amber-400 ring-1 ring-amber-300' : 'border-slate-300'
+                          }`}
                         />
                         <input
                           value={doc.title}
                           onChange={(e) => updateDoctorRow(idx, { title: e.target.value })}
                           placeholder={lang === 'ar' ? 'اللقب (مثال: استشاري جلدية)' : 'Title (e.g. Consultant)'}
-                          className="px-3 py-2 rounded-xl border border-slate-300 bg-white text-xs"
+                          className={`px-3 py-2 rounded-xl border bg-white text-xs ${
+                            missingFields.length > 0 && !doc.title.trim() ? 'border-amber-400 ring-1 ring-amber-300' : 'border-slate-300'
+                          }`}
                         />
-                        <div className="flex items-center gap-1.5">
-                          <select
-                            value={doc.specialty || clinic?.specialty || 'DERMATOLOGY'}
-                            onChange={(e) => updateDoctorRow(idx, { specialty: e.target.value })}
-                            className="flex-1 px-2.5 py-2 rounded-xl border border-slate-300 bg-white text-xs font-bold text-slate-700"
-                          >
-                            {CLINIC_SPECIALTIES.map((sp) => (
-                              <option key={sp} value={sp}>
-                                {tSpecialty(sp, lang)}
-                              </option>
-                            ))}
-                          </select>
-                          {clinicDoctors.length > 1 && (
-                            <button
-                              type="button"
-                              onClick={() => removeDoctorRow(idx)}
-                              className="p-2 rounded-xl text-rose-600 hover:bg-rose-50 shrink-0"
-                              aria-label={lang === 'ar' ? 'حذف الطبيب' : 'Remove doctor'}
-                            >
-                              <Trash2 className="w-4 h-4" />
-                            </button>
-                          )}
-                        </div>
+                        <select
+                          value={doc.specialty || clinic?.specialty || 'DERMATOLOGY'}
+                          onChange={(e) => updateDoctorRow(idx, { specialty: e.target.value })}
+                          className="px-2.5 py-2 rounded-xl border border-slate-300 bg-white text-xs font-bold text-slate-700"
+                        >
+                          {CLINIC_SPECIALTIES.map((sp) => (
+                            <option key={sp} value={sp}>
+                              {tSpecialty(sp, lang)}
+                            </option>
+                          ))}
+                        </select>
                       </div>
                       <div className="flex flex-wrap items-center gap-2">
                         {doc.photoUrl && (
@@ -868,7 +1000,8 @@ export function DoctorClinicProfilePage() {
                         </div>
                       </div>
                     </div>
-                  ))}
+                    );
+                  })}
                   <button
                     type="button"
                     onClick={addDoctorRow}
@@ -1036,16 +1169,32 @@ export function DoctorClinicProfilePage() {
                 </p>
               )}
 
-              <LoadingButton
-                type="submit"
-                loading={publishingPost}
-                disabled={!postTitle.trim() || !postAfterUrl.trim() || uploadingPostImg != null}
-                loadingText={lang === 'ar' ? 'جاري النشر...' : 'Publishing...'}
-                className="px-5 py-2 rounded-xl bg-[#F59E0B] hover:bg-[#D97706] text-slate-950 font-extrabold text-xs"
-              >
-                <Plus className="w-4 h-4" />
-                <span>{lang === 'ar' ? 'نشر الحالة في معرض العيادة' : 'Publish Before/After Post'}</span>
-              </LoadingButton>
+              <div className="flex flex-wrap items-center gap-2">
+                <LoadingButton
+                  type="submit"
+                  loading={publishingPost}
+                  disabled={!postTitle.trim() || !postAfterUrl.trim() || uploadingPostImg != null}
+                  loadingText={lang === 'ar' ? 'جاري الحفظ...' : 'Saving...'}
+                  className="px-5 py-2 rounded-xl bg-[#F59E0B] hover:bg-[#D97706] text-slate-950 font-extrabold text-xs"
+                >
+                  <Plus className="w-4 h-4" />
+                  <span>
+                    {editingPostId != null
+                      ? (lang === 'ar' ? 'حفظ تعديلات الحالة' : 'Save Post Changes')
+                      : (lang === 'ar' ? 'نشر الحالة في معرض العيادة' : 'Publish Before/After Post')}
+                  </span>
+                </LoadingButton>
+                {editingPostId != null && (
+                  <button
+                    type="button"
+                    onClick={cancelEditPost}
+                    className="inline-flex items-center gap-1 px-4 py-2 rounded-xl bg-white border border-slate-300 text-slate-700 font-bold text-xs hover:bg-slate-100"
+                  >
+                    <X className="w-3.5 h-3.5" />
+                    <span>{lang === 'ar' ? 'إلغاء التعديل' : 'Cancel Edit'}</span>
+                  </button>
+                )}
+              </div>
             </form>
 
             {posts.length === 0 ? (
@@ -1077,14 +1226,24 @@ export function DoctorClinicProfilePage() {
                         <p className="text-xs font-extrabold text-slate-900 truncate">{p.title}</p>
                         {p.description && <p className="text-[11px] text-slate-500 line-clamp-2 mt-0.5">{p.description}</p>}
                       </div>
-                      <button
-                        type="button"
-                        onClick={() => void handleDeletePost(p.id)}
-                        className="p-1.5 rounded-lg text-rose-600 hover:bg-rose-50 shrink-0"
-                        title={lang === 'ar' ? 'حذف الحالة' : 'Delete post'}
-                      >
-                        <Trash2 className="w-3.5 h-3.5" />
-                      </button>
+                      <div className="flex items-center gap-1 shrink-0">
+                        <button
+                          type="button"
+                          onClick={() => startEditPost(p)}
+                          className="p-1.5 rounded-lg text-[#0F4C5C] hover:bg-[#EAF4F6]"
+                          title={lang === 'ar' ? 'تعديل الحالة' : 'Edit post'}
+                        >
+                          <Pencil className="w-3.5 h-3.5" />
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => void handleDeletePost(p.id)}
+                          className="p-1.5 rounded-lg text-rose-600 hover:bg-rose-50"
+                          title={lang === 'ar' ? 'حذف الحالة' : 'Delete post'}
+                        >
+                          <Trash2 className="w-3.5 h-3.5" />
+                        </button>
+                      </div>
                     </div>
                   </div>
                 ))}

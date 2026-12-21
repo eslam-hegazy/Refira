@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useState } from 'react';
-import { CreditCard, Plus, Smartphone, Trash2, Wallet as WalletIcon } from 'lucide-react';
+import { CreditCard, Pencil, Plus, Smartphone, Trash2, Wallet as WalletIcon, X } from 'lucide-react';
 import { LoadingButton } from '../ui/Spinner';
 import { useLanguage } from '../../app/providers/LanguageContext';
 import { api, extractErrorMessage } from '../../services/api/client';
@@ -105,8 +105,24 @@ export function SavedWalletsManager({
   const [method, setMethod] = useState<'INSTAPAY' | 'E_WALLET'>('INSTAPAY');
   const [label, setLabel] = useState('');
   const [account, setAccount] = useState('');
+  const [editingId, setEditingId] = useState<string | null>(null);
   const [saving, setSaving] = useState(false);
   const [msg, setMsg] = useState<{ type: 'ok' | 'err'; text: string } | null>(null);
+
+  const startEdit = (w: SavedWalletItem) => {
+    setEditingId(w.id);
+    setMethod(w.method);
+    setLabel(w.label);
+    setAccount(w.account);
+    setMsg(null);
+  };
+
+  const cancelEdit = () => {
+    setEditingId(null);
+    setMethod('INSTAPAY');
+    setLabel('');
+    setAccount('');
+  };
 
   const handleAdd = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -114,19 +130,32 @@ export function SavedWalletsManager({
     setSaving(true);
     setMsg(null);
     try {
-      const next: SavedWalletItem[] = [
-        ...wallets,
-        {
-          id: `${Date.now()}-${Math.random().toString(36).slice(2, 7)}`,
-          label: label.trim() || (method === 'INSTAPAY' ? (lang === 'ar' ? 'حساب إنستاباي' : 'InstaPay') : (lang === 'ar' ? 'فودافون كاش' : 'Vodafone Cash')),
-          method,
-          account: account.trim(),
-        },
-      ];
+      const resolvedLabel =
+        label.trim() ||
+        (method === 'INSTAPAY'
+          ? lang === 'ar' ? 'حساب إنستاباي' : 'InstaPay'
+          : lang === 'ar' ? 'فودافون كاش' : 'Vodafone Cash');
+      const next: SavedWalletItem[] = editingId
+        ? wallets.map((w) =>
+            w.id === editingId ? { ...w, label: resolvedLabel, method, account: account.trim() } : w
+          )
+        : [
+            ...wallets,
+            {
+              id: `${Date.now()}-${Math.random().toString(36).slice(2, 7)}`,
+              label: resolvedLabel,
+              method,
+              account: account.trim(),
+            },
+          ];
       await onSave(next);
-      setLabel('');
-      setAccount('');
-      setMsg({ type: 'ok', text: lang === 'ar' ? 'تم حفظ المحفظة بنجاح ✓' : 'Wallet saved ✓' });
+      cancelEdit();
+      setMsg({
+        type: 'ok',
+        text: editingId
+          ? lang === 'ar' ? 'تم تعديل المحفظة بنجاح ✓' : 'Wallet updated ✓'
+          : lang === 'ar' ? 'تم حفظ المحفظة بنجاح ✓' : 'Wallet saved ✓',
+      });
     } catch (err) {
       setMsg({ type: 'err', text: extractErrorMessage(err) });
     } finally {
@@ -188,15 +217,26 @@ export function SavedWalletsManager({
                   </p>
                 </div>
               </div>
-              <button
-                type="button"
-                disabled={saving}
-                onClick={() => void handleDelete(w.id)}
-                className="p-1.5 rounded-lg text-rose-600 hover:bg-rose-50 shrink-0"
-                aria-label={lang === 'ar' ? 'حذف المحفظة' : 'Remove wallet'}
-              >
-                <Trash2 className="w-4 h-4" />
-              </button>
+              <div className="flex items-center gap-1 shrink-0">
+                <button
+                  type="button"
+                  disabled={saving}
+                  onClick={() => startEdit(w)}
+                  className="p-1.5 rounded-lg text-[#0F4C5C] hover:bg-[#EAF4F6]"
+                  aria-label={lang === 'ar' ? 'تعديل المحفظة' : 'Edit wallet'}
+                >
+                  <Pencil className="w-4 h-4" />
+                </button>
+                <button
+                  type="button"
+                  disabled={saving}
+                  onClick={() => void handleDelete(w.id)}
+                  className="p-1.5 rounded-lg text-rose-600 hover:bg-rose-50"
+                  aria-label={lang === 'ar' ? 'حذف المحفظة' : 'Remove wallet'}
+                >
+                  <Trash2 className="w-4 h-4" />
+                </button>
+              </div>
             </div>
           ))}
         </div>
@@ -229,15 +269,27 @@ export function SavedWalletsManager({
           dir="ltr"
           className="sm:col-span-4 px-3 py-2.5 rounded-xl border border-slate-300 text-xs"
         />
-        <LoadingButton
-          type="submit"
-          loading={saving}
-          loadingText={lang === 'ar' ? 'حفظ...' : 'Saving...'}
-          className="sm:col-span-2 py-2.5 px-3 rounded-xl bg-[#0F4C5C] hover:bg-[#0A3743] text-white text-xs font-extrabold"
-        >
-          <Plus className="w-3.5 h-3.5" />
-          <span>{lang === 'ar' ? 'إضافة' : 'Add'}</span>
-        </LoadingButton>
+        <div className="sm:col-span-2 flex items-center gap-1.5">
+          <LoadingButton
+            type="submit"
+            loading={saving}
+            loadingText={lang === 'ar' ? 'حفظ...' : 'Saving...'}
+            className="flex-1 py-2.5 px-3 rounded-xl bg-[#0F4C5C] hover:bg-[#0A3743] text-white text-xs font-extrabold"
+          >
+            <Plus className="w-3.5 h-3.5" />
+            <span>{editingId ? (lang === 'ar' ? 'تحديث' : 'Update') : (lang === 'ar' ? 'إضافة' : 'Add')}</span>
+          </LoadingButton>
+          {editingId && (
+            <button
+              type="button"
+              onClick={cancelEdit}
+              className="p-2.5 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-600"
+              aria-label={lang === 'ar' ? 'إلغاء' : 'Cancel'}
+            >
+              <X className="w-3.5 h-3.5" />
+            </button>
+          )}
+        </div>
       </form>
 
       {msg && (
