@@ -75,6 +75,15 @@ public class User {
     @Column(name = "saved_wallets_json", columnDefinition = "TEXT")
     private String savedWalletsJson;
 
+    @Column(name = "telegram_chat_id", length = 64)
+    private String telegramChatId;
+
+    @Column(name = "telegram_username", length = 100)
+    private String telegramUsername;
+
+    @Column(name = "telegram_link_token", length = 64)
+    private String telegramLinkToken;
+
     @Column(name = "deleted_at")
     private Instant deletedAt;
 
@@ -137,6 +146,12 @@ public class User {
     public void setIdCardBackUrl(String idCardBackUrl) { this.idCardBackUrl = idCardBackUrl; }
     public String getSavedWalletsJson() { return savedWalletsJson; }
     public void setSavedWalletsJson(String savedWalletsJson) { this.savedWalletsJson = savedWalletsJson; }
+    public String getTelegramChatId() { return telegramChatId; }
+    public void setTelegramChatId(String telegramChatId) { this.telegramChatId = telegramChatId; }
+    public String getTelegramUsername() { return telegramUsername; }
+    public void setTelegramUsername(String telegramUsername) { this.telegramUsername = telegramUsername; }
+    public String getTelegramLinkToken() { return telegramLinkToken; }
+    public void setTelegramLinkToken(String telegramLinkToken) { this.telegramLinkToken = telegramLinkToken; }
     public Instant getDeletedAt() { return deletedAt; }
     public void setDeletedAt(Instant deletedAt) { this.deletedAt = deletedAt; }
     public Instant getCreatedAt() { return createdAt; }

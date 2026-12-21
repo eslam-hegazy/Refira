@@ -7,6 +7,7 @@ import com.refira.dashboard.booking.repository.BookingRepository;
 import com.refira.dashboard.clinic.entity.Clinic;
 import com.refira.dashboard.clinic.repository.ClinicRepository;
 import com.refira.dashboard.common.exception.BusinessException;
+import com.refira.dashboard.common.notify.TelegramBotService;
 import com.refira.dashboard.common.util.MessageResolver;
 import com.refira.dashboard.config.settings.PlatformSettingService;
 import com.refira.dashboard.ledger.entity.LedgerTransaction;
@@ -100,6 +101,7 @@ public class SettlementService {
     private final UserRepository userRepository;
     private final PlatformSettingService settingService;
     private final MessageResolver messages;
+    private final TelegramBotService telegramBotService;
 
     public SettlementService(ClinicSettlementRepository settlementRepository,
                              ClinicRepository clinicRepository,
@@ -109,7 +111,8 @@ public class SettlementService {
                              LedgerTransactionRepository ledgerRepository,
                              UserRepository userRepository,
                              PlatformSettingService settingService,
-                             MessageResolver messages) {
+                             MessageResolver messages,
+                             TelegramBotService telegramBotService) {
         this.settlementRepository = settlementRepository;
         this.clinicRepository = clinicRepository;
         this.bookingRepository = bookingRepository;
@@ -119,6 +122,7 @@ public class SettlementService {
         this.userRepository = userRepository;
         this.settingService = settingService;
         this.messages = messages;
+        this.telegramBotService = telegramBotService;
     }
 
     @Transactional(readOnly = true)
@@ -168,7 +172,14 @@ public class SettlementService {
         s.setReceiptUrl(req.receiptUrl());
         s.setStatus("PENDING");
         s.setSubmittedByUserId(doctor.userId());
-        return settlementRepository.save(s);
+        ClinicSettlement saved = settlementRepository.save(s);
+        telegramBotService.notifySuperAdminsAsync(
+                "💳 <b>طلب تسوية عيادة جديد</b>\n"
+                        + "🏥 العيادة #" + saved.getClinicId() + "\n"
+                        + "💵 المبلغ: <b>" + saved.getAmount().toPlainString() + " ج.م</b> (" + saved.getPaymentMethod() + ")\n"
+                        + "🔖 المرجع: <code>" + TelegramBotService.escapeHtml(saved.getTransferReference()) + "</code>"
+        );
+        return saved;
     }
 
     @Transactional(readOnly = true)
@@ -290,7 +301,14 @@ public class SettlementService {
         tx.setCreatedByUserId(admin.userId());
         ledgerRepository.save(tx);
 
-        return settlementRepository.save(s);
+        ClinicSettlement saved = settlementRepository.save(s);
+        telegramBotService.notifyClinicOwnerAsync(
+                clinic.getId(),
+                "✅ <b>تم اعتماد تسويتك المالية في ريفيرا</b>\n"
+                        + "💵 المبلغ: <b>" + saved.getAmount().toPlainString() + " ج.م</b>\n"
+                        + "📉 المديونية المتبقية: " + clinic.getCurrentDebt().toPlainString() + " ج.م"
+        );
+        return saved;
     }
 
     private record ReleaseSummary(BigDecimal bloggerReleased, BigDecimal platformShare) {}

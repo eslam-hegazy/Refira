@@ -224,6 +224,8 @@ export interface BookingView {
   patientName: string;
   patientPhone: string;
   preferredDate?: string;
+  assignedDoctorId?: string | null;
+  assignedDoctorName?: string | null;
   priceSnapshot: number;
   bloggerCommissionPercentSnapshot: number;
   bloggerCommissionAmount: number;

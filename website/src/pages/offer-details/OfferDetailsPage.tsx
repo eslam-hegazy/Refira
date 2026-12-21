@@ -33,10 +33,11 @@ export function OfferDetailsPage() {
   const [notFound, setNotFound] = useState(false);
 
   // Fast Booking Form
-  const [patientName, setPatientName] = useState('');
-  const [patientPhone, setPatientPhone] = useState('');
+  const [patientName, setPatientName] = useState(() => localStorage.getItem('refira_patient_name') || '');
+  const [patientPhone, setPatientPhone] = useState(() => localStorage.getItem('refira_patient_phone') || '');
   const [preferredDate, setPreferredDate] = useState(() => new Date(Date.now() + 86400000).toISOString().slice(0, 10));
   const [selectedSlot, setSelectedSlot] = useState('');
+  const [selectedDoctorKey, setSelectedDoctorKey] = useState('');
   const [promoCode, setPromoCode] = useState('');
   const [websiteHp, setWebsiteHp] = useState(''); // Honeypot
   const [submitting, setSubmitting] = useState(false);
@@ -64,6 +65,10 @@ export function OfferDetailsPage() {
         if (slots.length > 0) {
           setSelectedSlot(`${slots[0].day} ${slots[0].from}-${slots[0].to}`);
         }
+        const offerDocs = parseDoctors(r.data.data.performingDoctors);
+        if (offerDocs.length > 0) {
+          setSelectedDoctorKey(offerDocs[0].id || offerDocs[0].name);
+        }
       })
       .catch(() => setNotFound(true))
       .finally(() => setLoading(false));
@@ -76,16 +81,24 @@ export function OfferDetailsPage() {
     setSubmitting(true);
     try {
       const storedRef = refFromUrl || getAttribution(offer.offerToken) || getClinicAttribution(offer.clinicToken);
+      const offerDocs = parseDoctors(offer.performingDoctors);
+      const chosenDoc =
+        offerDocs.find((d) => (d.id || d.name) === selectedDoctorKey) ??
+        (offerDocs.length === 1 ? offerDocs[0] : undefined);
       const res = await api.post<ApiResponse<BookingConfirmation>>('/api/v1/public/bookings', {
         offerToken: offer.offerToken,
         patientName,
         patientPhone,
         preferredDate: preferredDate || undefined,
         preferredSlot: selectedSlot || undefined,
+        assignedDoctorId: chosenDoc?.id || undefined,
+        assignedDoctorName: chosenDoc?.name || undefined,
         refCode: storedRef || undefined,
         promoCode: promoCode.trim() || undefined,
         website: websiteHp,
       });
+      localStorage.setItem('refira_patient_phone', patientPhone.trim());
+      localStorage.setItem('refira_patient_name', patientName.trim());
       sessionStorage.setItem('refira_last_booking', JSON.stringify(res.data.data));
       navigate('/booking-success', { state: res.data.data });
     } catch (err) {
@@ -424,6 +437,25 @@ export function OfferDetailsPage() {
                 className="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 font-mono"
               />
             </div>
+
+            {docs.length > 1 && (
+              <div>
+                <label className="block text-xs font-bold text-slate-700 mb-1">
+                  {lang === 'ar' ? 'اختر الدكتور المفضل للزيارة' : 'Choose Your Preferred Doctor'}
+                </label>
+                <select
+                  value={selectedDoctorKey}
+                  onChange={(e) => setSelectedDoctorKey(e.target.value)}
+                  className="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 bg-white text-xs font-bold"
+                >
+                  {docs.map((d, i) => (
+                    <option key={i} value={d.id || d.name}>
+                      {d.name}{d.title ? ` — ${d.title}` : ''}
+                    </option>
+                  ))}
+                </select>
+              </div>
+            )}
 
             <div>
               <label className="block text-xs font-bold text-slate-700 mb-1">

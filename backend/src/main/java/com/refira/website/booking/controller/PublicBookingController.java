@@ -23,4 +23,9 @@ public class PublicBookingController {
         return ResponseEntity.status(HttpStatus.CREATED)
                 .body(ApiResponse.ok("Booking confirmed", bookingService.createBooking(req)));
     }
+
+    @GetMapping("/by-phone")
+    public ApiResponse<java.util.List<PatientBookingHistoryItem>> listByPhone(@RequestParam String phone) {
+        return ApiResponse.ok(bookingService.listByPatientPhone(phone));
+    }
 }

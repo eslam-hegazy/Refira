@@ -7,6 +7,7 @@ import { LoadingButton } from '../../../components/ui/Spinner';
 import { Pagination, paginateSlice } from '../../../components/ui/Pagination';
 import { SupportBanner } from '../../../components/common/SupportBanner';
 import { SavedWalletDropdown, SavedWalletsManager, useSavedWallets } from '../../../components/common/SavedWalletsSection';
+import { TelegramConnectCard } from '../../../components/common/TelegramConnectCard';
 import { useAuth } from '../../../app/providers/AuthContext';
 import { useLanguage } from '../../../app/providers/LanguageContext';
 import { tCurrency, tPaymentMethod, tTxType } from '../../../lib/i18n/labels';
@@ -266,6 +267,11 @@ export function BloggerWalletPage() {
           {lang === 'ar' ? 'تأكيد طلب السحب' : 'Submit Withdrawal Request'}
         </LoadingButton>
       </form>
+
+      <TelegramConnectCard
+        subtitleAr="اربط تليجرام لتصلك إشعارات فورية ومجانية عند اعتماد وتحويل أرباحك."
+        subtitleEn="Link Telegram to receive instant free notifications when your payouts are approved."
+      />
 
       <SavedWalletsManager wallets={savedWallets} onSave={saveWallets} />
 

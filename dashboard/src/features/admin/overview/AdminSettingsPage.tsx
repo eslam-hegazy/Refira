@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react';
 import { Award, Calculator, DatabaseBackup, Download, Layers, Percent, Save, Upload } from 'lucide-react';
 import { Skeleton, SkeletonGroup } from '../../../components/ui/Skeleton';
 import { LoadingButton, Spinner } from '../../../components/ui/Spinner';
+import { TelegramConnectCard } from '../../../components/common/TelegramConnectCard';
 import { useAuth } from '../../../app/providers/AuthContext';
 import { useLanguage } from '../../../app/providers/LanguageContext';
 import { tCurrency, tSetting } from '../../../lib/i18n/labels';
@@ -211,6 +212,11 @@ export function AdminSettingsPage() {
             : 'Configure platform + blogger commission split, credit limits, and payment accounts'}
         </p>
       </div>
+
+      <TelegramConnectCard
+        subtitleAr="اربط حساب السوبر أدمن ببوت تليجرام لتصلك إشعارات فورية ومجانية عند تسجيل دكتور/بلوجر جديد أو طلب سحب أو تسوية."
+        subtitleEn="Link Super Admin Telegram to get instant free alerts for new signups, payouts, and settlements."
+      />
 
       {msg && (
         <div

@@ -7,6 +7,7 @@ import com.refira.dashboard.clinic.entity.Clinic;
 import com.refira.dashboard.clinic.entity.ClinicStatus;
 import com.refira.dashboard.clinic.repository.ClinicRepository;
 import com.refira.dashboard.common.exception.BusinessException;
+import com.refira.dashboard.common.notify.TelegramBotService;
 import com.refira.dashboard.common.util.CryptoUtil;
 import com.refira.dashboard.common.util.MessageResolver;
 import com.refira.dashboard.config.AppProperties;
@@ -50,6 +51,7 @@ public class AuthService {
     private final AppProperties props;
     private final MessageResolver messages;
     private final BloggerTierService bloggerTierService;
+    private final TelegramBotService telegramBotService;
 
     public AuthService(UserRepository userRepository,
                        RefreshTokenRepository refreshTokenRepository,
@@ -61,7 +63,8 @@ public class AuthService {
                        JwtService jwtService,
                        AppProperties props,
                        MessageResolver messages,
-                       BloggerTierService bloggerTierService) {
+                       BloggerTierService bloggerTierService,
+                       TelegramBotService telegramBotService) {
         this.userRepository = userRepository;
         this.refreshTokenRepository = refreshTokenRepository;
         this.clinicRepository = clinicRepository;
@@ -73,6 +76,7 @@ public class AuthService {
         this.props = props;
         this.messages = messages;
         this.bloggerTierService = bloggerTierService;
+        this.telegramBotService = telegramBotService;
     }
 
     @Transactional
@@ -193,6 +197,16 @@ public class AuthService {
             clinic.setStatus(ClinicStatus.PENDING_APPROVAL);
             clinicId = clinicRepository.save(clinic).getId();
         }
+
+        telegramBotService.notifySuperAdminsAsync(
+                "🆕 <b>طلب تسجيل حساب جديد في ريفيرا</b>\n"
+                        + "👤 الاسم: " + TelegramBotService.escapeHtml(user.getFullName()) + "\n"
+                        + "🏷️ النوع: " + (user.getRole() == Role.DOCTOR ? "دكتور / عيادة" : "بلوجر / صانع محتوى") + "\n"
+                        + "📞 واتساب: <code>" + TelegramBotService.escapeHtml(user.getWhatsappPhone()) + "</code>\n"
+                        + "📧 البريد: " + TelegramBotService.escapeHtml(user.getEmail())
+                        + (req.accountType() == Role.DOCTOR && req.clinicName() != null ? "\n🏥 العيادة: " + TelegramBotService.escapeHtml(req.clinicName().trim()) : "")
+                        + "\n⏳ بانتظار المراجعة والتفعيل في لوحة الأدمن."
+        );
 
         return toProfile(user, clinicId);
     }

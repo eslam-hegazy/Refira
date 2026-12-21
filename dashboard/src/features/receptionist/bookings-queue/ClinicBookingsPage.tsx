@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
 import { Html5Qrcode } from 'html5-qrcode';
-import { Banknote, Camera, CheckCircle2, Keyboard, MessageCircle, Phone, QrCode, X } from 'lucide-react';
+import { Banknote, Camera, CheckCircle2, Keyboard, MessageCircle, Phone, QrCode, Stethoscope, X } from 'lucide-react';
 import { StatusBadge } from '../../../components/ui/StatusBadge';
 import { Pagination } from '../../../components/ui/Pagination';
 import { SkeletonList } from '../../../components/ui/Skeleton';
@@ -23,6 +23,7 @@ export function ClinicBookingsPage() {
   const [bookings, setBookings] = useState<BookingView[]>([]);
   const [loading, setLoading] = useState(true);
   const [statusFilter, setStatusFilter] = useState<string>('');
+  const [doctorFilter, setDoctorFilter] = useState<string>('');
   const [page, setPage] = useState(0);
   const [totalPages, setTotalPages] = useState(1);
   const [totalElements, setTotalElements] = useState(0);
@@ -212,12 +213,52 @@ export function ClinicBookingsPage() {
         ))}
       </div>
 
+      {/* Per-Doctor Tabs (Reception sees all doctors + can filter by any doctor) */}
+      {(() => {
+        const docNames = Array.from(
+          new Set(bookings.map((b) => (b.assignedDoctorName ?? '').trim()).filter(Boolean))
+        );
+        if (docNames.length === 0) return null;
+        return (
+          <div className="flex flex-wrap items-center gap-2 p-3 rounded-2xl bg-[#EAF4F6]/60 border border-[#0F4C5C]/15">
+            <span className="inline-flex items-center gap-1 text-xs font-extrabold text-[#0F4C5C]">
+              <Stethoscope className="w-4 h-4" />
+              <span>{lang === 'ar' ? 'حجوزات حسب الدكتور:' : 'Filter by Doctor:'}</span>
+            </span>
+            <button
+              type="button"
+              onClick={() => setDoctorFilter('')}
+              className={`px-3 py-1.5 rounded-xl text-xs font-extrabold border ${
+                doctorFilter === '' ? 'bg-[#0F4C5C] text-white border-[#0F4C5C]' : 'bg-white text-slate-700 border-slate-200'
+              }`}
+            >
+              {lang === 'ar' ? `كل الأطباء (${bookings.length})` : `All Doctors (${bookings.length})`}
+            </button>
+            {docNames.map((dn) => {
+              const cnt = bookings.filter((b) => (b.assignedDoctorName ?? '').trim() === dn).length;
+              return (
+                <button
+                  key={dn}
+                  type="button"
+                  onClick={() => setDoctorFilter(dn)}
+                  className={`px-3 py-1.5 rounded-xl text-xs font-extrabold border ${
+                    doctorFilter === dn ? 'bg-[#0F4C5C] text-white border-[#0F4C5C]' : 'bg-white text-[#0F4C5C] border-slate-200'
+                  }`}
+                >
+                  {dn} ({cnt})
+                </button>
+              );
+            })}
+          </div>
+        );
+      })()}
+
       {/* Responsive Cards */}
       {loading ? (
         <SkeletonList rows={4} withAction />
       ) : (
       <div className="grid gap-3 rf-fade-in">
-        {bookings.map((b) => (
+        {(doctorFilter ? bookings.filter((b) => (b.assignedDoctorName ?? '').trim() === doctorFilter) : bookings).map((b) => (
           <div key={b.id} className="bg-white rounded-2xl border border-slate-200 p-4 sm:p-5 flex flex-col lg:flex-row lg:items-center justify-between gap-4">
             <div className="space-y-1">
               <div className="flex items-center gap-2 flex-wrap">
@@ -226,6 +267,12 @@ export function ClinicBookingsPage() {
                 </span>
                 <h3 className="font-extrabold text-slate-900">{b.patientName}</h3>
                 <StatusBadge status={b.status} />
+                {b.assignedDoctorName && (
+                  <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full bg-[#EAF4F6] text-[#0F4C5C] text-xs font-extrabold">
+                    <Stethoscope className="w-3.5 h-3.5" />
+                    <span>{b.assignedDoctorName}</span>
+                  </span>
+                )}
                 <span
                   className={`inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-xs font-black border ${
                     b.status === 'COMPLETED' || b.status === 'FORCE_COMPLETED'

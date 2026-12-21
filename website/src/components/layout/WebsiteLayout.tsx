@@ -10,6 +10,7 @@ export function WebsiteLayout({ children }: { children: ReactNode }) {
   const navLinks = [
     { to: '/', label: lang === 'ar' ? 'الرئيسية' : 'Home', end: true },
     { to: '/offers', label: lang === 'ar' ? 'كل العروض' : 'All Offers', end: false },
+    { to: '/my-bookings', label: lang === 'ar' ? 'حجوزاتي' : 'My Bookings', end: false },
   ];
 
   return (

@@ -1,6 +1,7 @@
 package com.refira.dashboard.payout.service;
 
 import com.refira.dashboard.common.exception.BusinessException;
+import com.refira.dashboard.common.notify.TelegramBotService;
 import com.refira.dashboard.common.util.MessageResolver;
 import com.refira.dashboard.config.settings.PlatformSettingService;
 import com.refira.dashboard.ledger.entity.LedgerTransaction;
@@ -104,19 +105,22 @@ public class PayoutService {
     private final UserRepository userRepository;
     private final PlatformSettingService settingService;
     private final MessageResolver messages;
+    private final TelegramBotService telegramBotService;
 
     public PayoutService(WalletRepository walletRepository,
                          PayoutRequestRepository payoutRepository,
                          LedgerTransactionRepository ledgerRepository,
                          UserRepository userRepository,
                          PlatformSettingService settingService,
-                         MessageResolver messages) {
+                         MessageResolver messages,
+                         TelegramBotService telegramBotService) {
         this.walletRepository = walletRepository;
         this.payoutRepository = payoutRepository;
         this.ledgerRepository = ledgerRepository;
         this.userRepository = userRepository;
         this.settingService = settingService;
         this.messages = messages;
+        this.telegramBotService = telegramBotService;
     }
 
     @Transactional
@@ -244,6 +248,12 @@ public class PayoutService {
         ledgerRepository.save(tx);
 
         User user = userRepository.findById(blogger.userId()).orElse(null);
+        telegramBotService.notifySuperAdminsAsync(
+                "💸 <b>طلب سحب أرباح جديد</b>\n"
+                        + "👤 الشريك: " + TelegramBotService.escapeHtml(user != null ? user.getFullName() : "#" + blogger.userId()) + "\n"
+                        + "💵 المبلغ: <b>" + pr.getAmount().toPlainString() + " ج.م</b> (" + pr.getPaymentMethod() + ")\n"
+                        + "🏦 الحساب: <code>" + TelegramBotService.escapeHtml(pr.getDestinationAccount()) + "</code>"
+        );
         return toDetailView(pr, user, null);
     }
 
@@ -347,6 +357,12 @@ public class PayoutService {
         pr = payoutRepository.save(pr);
         User bloggerUser = userRepository.findById(pr.getBloggerUserId()).orElse(null);
         User adminUser = userRepository.findById(admin.userId()).orElse(null);
+        telegramBotService.notifyUserAsync(
+                pr.getBloggerUserId(),
+                req.approved()
+                        ? "✅ <b>تم تحويل أرباحك بنجاح من ريفيرا!</b>\n💵 المبلغ: <b>" + pr.getAmount().toPlainString() + " ج.م</b>\n🏦 الحساب: <code>" + TelegramBotService.escapeHtml(pr.getDestinationAccount()) + "</code>"
+                        : "❌ <b>تم رفض طلب السحب وإرجاع المبلغ لرصيدك المتاح</b>\n💵 المبلغ: " + pr.getAmount().toPlainString() + " ج.م"
+        );
         return toDetailView(pr, bloggerUser, adminUser);
     }
 

@@ -44,6 +44,12 @@ public class PublicBooking {
     @Column(name = "preferred_date")
     private LocalDate preferredDate;
 
+    @Column(name = "assigned_doctor_id", length = 64)
+    private String assignedDoctorId;
+
+    @Column(name = "assigned_doctor_name", length = 150)
+    private String assignedDoctorName;
+
     @Column(name = "price_snapshot", nullable = false, precision = 12, scale = 2)
     private BigDecimal priceSnapshot;
 
@@ -116,6 +122,10 @@ public class PublicBooking {
     public void setPatientPhone(String patientPhone) { this.patientPhone = patientPhone; }
     public LocalDate getPreferredDate() { return preferredDate; }
     public void setPreferredDate(LocalDate preferredDate) { this.preferredDate = preferredDate; }
+    public String getAssignedDoctorId() { return assignedDoctorId; }
+    public void setAssignedDoctorId(String assignedDoctorId) { this.assignedDoctorId = assignedDoctorId; }
+    public String getAssignedDoctorName() { return assignedDoctorName; }
+    public void setAssignedDoctorName(String assignedDoctorName) { this.assignedDoctorName = assignedDoctorName; }
     public BigDecimal getPriceSnapshot() { return priceSnapshot; }
     public void setPriceSnapshot(BigDecimal priceSnapshot) { this.priceSnapshot = priceSnapshot; }
     public BigDecimal getBloggerCommissionPercentSnapshot() { return bloggerCommissionPercentSnapshot; }

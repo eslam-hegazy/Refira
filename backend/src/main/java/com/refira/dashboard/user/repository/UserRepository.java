@@ -13,6 +13,8 @@ import java.util.Optional;
 public interface UserRepository extends JpaRepository<User, Long> {
     Optional<User> findByEmailIgnoreCase(String email);
     Optional<User> findByInviteCodeIgnoreCase(String inviteCode);
+    Optional<User> findByTelegramLinkToken(String telegramLinkToken);
+    List<User> findByRoleAndTelegramChatIdIsNotNullAndDeletedAtIsNull(Role role);
     List<User> findByReferredByUserIdOrderByCreatedAtDesc(Long referredByUserId);
     boolean existsByEmailIgnoreCase(String email);
     boolean existsBySourceLeadId(Long sourceLeadId);

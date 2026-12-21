@@ -4,6 +4,7 @@ import { StatusBadge } from '../../../components/ui/StatusBadge';
 import { Skeleton, SkeletonGroup } from '../../../components/ui/Skeleton';
 import { LoadingButton, Spinner } from '../../../components/ui/Spinner';
 import { SupportBanner } from '../../../components/common/SupportBanner';
+import { TelegramConnectCard } from '../../../components/common/TelegramConnectCard';
 import { useLanguage } from '../../../app/providers/LanguageContext';
 import { CLINIC_SPECIALTIES, parseDoctors, tCurrency, tSpecialty, type ParsedDoctor } from '../../../lib/i18n/labels';
 import { compressImageForUpload } from '../../../lib/utils/imageCompress';
@@ -444,6 +445,11 @@ export function DoctorClinicProfilePage() {
             : 'Update your clinic details, photo, map location, and contact phone numbers'}
         </p>
       </div>
+
+      <TelegramConnectCard
+        subtitleAr="اربط تليجرام العيادة لتصلك إشعارات فورية ومجانية عند كل حجز مريض جديد أو اعتماد تسوية."
+        subtitleEn="Link your clinic's Telegram to receive free instant alerts for every new booking or settlement."
+      />
 
       {loading ? (
         <SkeletonGroup className="space-y-6" label={lang === 'ar' ? 'جاري تحميل ملف العيادة...' : 'Loading clinic profile...'}>
