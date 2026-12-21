@@ -68,6 +68,7 @@ export interface PublicClinic {
   licenseNumber?: string;
   verified: boolean;
   socialLinksJson?: string;
+  doctorsJson?: string;
   offers: PublicOffer[];
   posts?: PublicClinicPost[];
 }

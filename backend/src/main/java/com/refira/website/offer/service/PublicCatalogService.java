@@ -1,5 +1,9 @@
 package com.refira.website.offer.service;
 
+import com.fasterxml.jackson.databind.JsonNode;
+import com.fasterxml.jackson.databind.ObjectMapper;
+import com.fasterxml.jackson.databind.node.ArrayNode;
+import com.fasterxml.jackson.databind.node.ObjectNode;
 import com.refira.dashboard.config.AppProperties;
 import com.refira.website.clinic.entity.PublicClinic;
 import com.refira.website.clinic.repository.PublicClinicRepository;
@@ -106,6 +110,7 @@ public class PublicCatalogService {
             String licenseNumber,
             boolean verified,
             String socialLinksJson,
+            String doctorsJson,
             List<PublicOfferView> offers,
             List<PublicClinicPostView> posts
     ) {}
@@ -115,17 +120,20 @@ public class PublicCatalogService {
     private final AppProperties props;
     private final PublicIdCipher idCipher;
     private final JdbcTemplate jdbc;
+    private final ObjectMapper objectMapper;
 
     public PublicCatalogService(PublicServiceRepository serviceRepository,
                                 PublicClinicRepository clinicRepository,
                                 AppProperties props,
                                 PublicIdCipher idCipher,
-                                JdbcTemplate jdbc) {
+                                JdbcTemplate jdbc,
+                                ObjectMapper objectMapper) {
         this.serviceRepository = serviceRepository;
         this.clinicRepository = clinicRepository;
         this.props = props;
         this.idCipher = idCipher;
         this.jdbc = jdbc;
+        this.objectMapper = objectMapper;
     }
 
     @Transactional(readOnly = true)
@@ -327,11 +335,16 @@ public class PublicCatalogService {
                     );
                 })
                 .toList();
+        List<String> rawDoctorsRows = jdbc.queryForList(
+                "SELECT clinic_doctors_json FROM clinics WHERE id = ?", String.class, clinicId
+        );
+        String sanitizedDoctors = sanitizePublicDoctors(rawDoctorsRows.isEmpty() ? null : rawDoctorsRows.getFirst());
+
         PublicClinicView view = new PublicClinicView(
                 idCipher.encodeClinicId(c.getId()), c.getName(), c.getSpecialty(), c.getCity(),
                 c.getAddress(), c.getLocationUrl(), resolveMediaUrl(c.getImageUrl()),
                 c.getPhone(), c.getAdditionalPhones(), c.getLicenseNumber(),
-                c.getVerifiedAt() != null, c.getSocialLinksJson(), offers, posts
+                c.getVerifiedAt() != null, c.getSocialLinksJson(), sanitizedDoctors, offers, posts
         );
         if (clinicCache.size() > MAX_CACHE_ENTRIES) clinicCache.clear();
         clinicCache.put(clinicToken, new CacheEntry<>(view, System.currentTimeMillis() + CACHE_TTL_MILLIS));
@@ -349,6 +362,45 @@ public class PublicCatalogService {
                 s.getWaitingTimeMinutes(), s.getAvailableSlots(), s.getPerformingDoctors(),
                 s.getPortfolioJson(), bookingsCount, s.isFeatured()
         );
+    }
+
+    /** Strips private National ID fields (idCardUrl / idCardBackUrl) and resolves public media URLs. */
+    private String sanitizePublicDoctors(String rawJson) {
+        if (rawJson == null || rawJson.isBlank()) return "[]";
+        try {
+            JsonNode root = objectMapper.readTree(rawJson);
+            if (!root.isArray()) return "[]";
+            ArrayNode out = objectMapper.createArrayNode();
+            int idx = 0;
+            for (JsonNode n : root) {
+                String name = n.path("name").asText("").trim();
+                if (name.isEmpty()) continue;
+                ObjectNode doc = objectMapper.createObjectNode();
+                String id = n.path("id").asText("").trim();
+                doc.put("id", id.isEmpty() ? "doc-" + (++idx) : id);
+                doc.put("name", name);
+                if (!n.path("title").asText("").isBlank()) doc.put("title", n.path("title").asText().trim());
+                if (!n.path("specialty").asText("").isBlank()) doc.put("specialty", n.path("specialty").asText().trim());
+                String photo = resolveMediaUrl(n.path("photoUrl").asText(null));
+                if (photo != null) doc.put("photoUrl", photo);
+                if (!n.path("bio").asText("").isBlank()) doc.put("bio", n.path("bio").asText().trim());
+                if (n.hasNonNull("experienceYears") && n.path("experienceYears").isNumber()) {
+                    doc.put("experienceYears", n.path("experienceYears").asInt());
+                }
+                if (n.has("qualifications") && n.path("qualifications").isArray()) {
+                    doc.set("qualifications", n.path("qualifications"));
+                }
+                if (n.has("experienceHighlights") && n.path("experienceHighlights").isArray()) {
+                    doc.set("experienceHighlights", n.path("experienceHighlights"));
+                }
+                String cv = resolveMediaUrl(n.path("cvUrl").asText(null));
+                if (cv != null) doc.put("cvUrl", cv);
+                out.add(doc);
+            }
+            return objectMapper.writeValueAsString(out);
+        } catch (Exception ex) {
+            return "[]";
+        }
     }
 
     private String resolveMediaUrl(String path) {

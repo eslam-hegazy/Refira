@@ -226,7 +226,7 @@ export function DoctorBillingPage() {
           }}
         />
         <div className="grid sm:grid-cols-2 lg:grid-cols-3 gap-3">
-          <input type="number" required min="1" value={amount} onChange={(e) => setAmount(e.target.value)} placeholder={lang === 'ar' ? 'المبلغ المحوّل (ج.م) *' : 'Transfer Amount (EGP) *'} className="px-3.5 py-2.5 rounded-xl border border-slate-300" />
+          <input type="number" step="0.01" required min="1" value={amount} onChange={(e) => setAmount(e.target.value)} placeholder={lang === 'ar' ? 'المبلغ المحوّل (ج.م) *' : 'Transfer Amount (EGP) *'} className="px-3.5 py-2.5 rounded-xl border border-slate-300" />
           <select value={paymentMethod} onChange={(e) => setPaymentMethod(e.target.value as 'INSTAPAY' | 'E_WALLET')} className="px-3.5 py-2.5 rounded-xl border border-slate-300 bg-white">
             <option value="INSTAPAY">{lang === 'ar' ? 'إنستاباي (InstaPay)' : 'InstaPay'}</option>
             <option value="E_WALLET">{lang === 'ar' ? 'فودافون كاش / محفظة إلكترونية' : 'Vodafone Cash / E-Wallet'}</option>

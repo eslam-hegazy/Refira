@@ -262,24 +262,37 @@ export function OfferDetailsPage() {
                   </h2>
                   <div className="grid sm:grid-cols-2 gap-2.5">
                     {docs.map((d, i) => (
-                      <div key={i} className="p-3 rounded-xl bg-slate-50 border border-slate-200/80 flex items-center gap-2.5">
-                        {d.photoUrl && (
+                      <Link
+                        key={i}
+                        to={`/clinics/${offer.clinicToken}/doctors/${encodeURIComponent(d.id || d.name)}`}
+                        className="p-3 rounded-xl bg-slate-50 hover:bg-[#EAF4F6]/60 border border-slate-200/80 hover:border-[#0F4C5C]/30 flex items-center gap-2.5 transition-colors group"
+                      >
+                        {d.photoUrl ? (
                           <img
                             src={resolveMediaUrl(d.photoUrl)}
                             alt={d.name}
-                            className="w-10 h-10 rounded-full object-cover border border-slate-200 shrink-0"
+                            className="w-11 h-11 rounded-full object-cover border border-slate-200 shrink-0"
                           />
+                        ) : (
+                          <div className="w-11 h-11 rounded-full bg-[#EAF4F6] text-[#0F4C5C] flex items-center justify-center shrink-0">
+                            <Stethoscope className="w-5 h-5" />
+                          </div>
                         )}
-                        <div>
-                          <p className="font-extrabold text-sm text-slate-900">{d.name}</p>
-                          {d.title && <p className="text-xs text-slate-500">{d.title}</p>}
-                          {d.specialty && (
-                            <span className="inline-block mt-1 px-2 py-0.5 rounded-md bg-[#EAF4F6] text-[#0F4C5C] text-[10px] font-extrabold">
-                              {tSpecialty(d.specialty, lang)}
+                        <div className="min-w-0 flex-1">
+                          <p className="font-extrabold text-sm text-slate-900 group-hover:text-[#0F4C5C] truncate">{d.name}</p>
+                          {d.title && <p className="text-xs text-slate-500 truncate">{d.title}</p>}
+                          <div className="flex flex-wrap items-center gap-1.5 mt-1">
+                            {d.specialty && (
+                              <span className="inline-block px-2 py-0.5 rounded-md bg-[#EAF4F6] text-[#0F4C5C] text-[10px] font-extrabold">
+                                {tSpecialty(d.specialty, lang)}
+                              </span>
+                            )}
+                            <span className="text-[10px] font-extrabold text-[#0F4C5C] group-hover:underline">
+                              {lang === 'ar' ? 'عرض البروفايل والخبرات ←' : 'View Profile →'}
                             </span>
-                          )}
+                          </div>
                         </div>
-                      </div>
+                      </Link>
                     ))}
                   </div>
                 </div>

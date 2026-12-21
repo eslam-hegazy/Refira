@@ -78,10 +78,16 @@ export interface ParsedSlot {
 }
 
 export interface ParsedDoctor {
+  id?: string;
   name: string;
   title: string;
   specialty?: string;
   photoUrl?: string;
+  bio?: string;
+  experienceYears?: number;
+  qualifications?: string[];
+  experienceHighlights?: string[];
+  cvUrl?: string;
 }
 
 export function parseSlots(raw?: string): ParsedSlot[] {

@@ -236,6 +236,7 @@ export function BloggerWalletPage() {
         <div className="grid sm:grid-cols-3 gap-3">
           <input
             type="number"
+            step="0.01"
             required
             min={Number(wallet?.minPayoutAmount ?? 0) > 0 ? wallet?.minPayoutAmount : 1}
             max={Number(wallet?.maxPayoutAmount ?? 0) > 0 ? wallet?.maxPayoutAmount : undefined}

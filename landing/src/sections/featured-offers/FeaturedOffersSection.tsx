@@ -16,8 +16,26 @@ interface PublicFeaturedOffer {
   featured: boolean;
 }
 
-const DASHBOARD_API_BASE =
-  (import.meta.env.VITE_DASHBOARD_API_URL as string | undefined)?.replace(/\/$/, '') ?? '';
+const SPECIALTY_AR: Record<string, string> = {
+  DERMATOLOGY: 'جلدية وبشرة',
+  COSMETICS: 'تجميل وعناية',
+  LASER: 'ليزر وإزالة شعر',
+  DENTAL: 'أسنان وتجميل',
+  PLASTIC_SURGERY: 'جراحة تجميل',
+  HAIR_TRANSPLANT: 'زراعة وعلاج الشعر',
+  NUTRITION: 'تغذية وعلاج السمنة',
+  OPHTHALMOLOGY: 'عيون وليزك',
+  OBGYN: 'نساء وتوليد',
+  ORTHOPEDICS: 'عظام وعلاج طبيعي',
+  ENT: 'أنف وأذن وحنجرة',
+  MULTI_SPECIALTY: 'مركز متعدد التخصصات',
+};
+
+const DASHBOARD_API_BASE = (
+  (import.meta.env.VITE_DASHBOARD_API_URL as string | undefined) ||
+  (import.meta.env.VITE_API_BASE_URL as string | undefined) ||
+  ''
+).replace(/\/$/, '');
 
 export function FeaturedOffersSection() {
   const { lang } = useLanguage();
@@ -77,7 +95,7 @@ export function FeaturedOffersSection() {
               <div className="space-y-2.5">
                 <div className="flex items-center justify-between gap-2">
                   <span className="px-2.5 py-1 rounded-full bg-[#EAF4F6] text-[#0F4C5C] text-xs font-extrabold">
-                    {o.specialty}
+                    {lang === 'ar' ? (SPECIALTY_AR[o.specialty?.toUpperCase()] ?? o.specialty) : o.specialty}
                   </span>
                   <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full bg-[#FEF3C7] text-[#92400E] text-xs font-extrabold">
                     <Star className="w-3.5 h-3.5 fill-[#F59E0B] text-[#F59E0B]" />
@@ -100,9 +118,13 @@ export function FeaturedOffersSection() {
 
               <div className="pt-4 border-t border-slate-100 flex items-center justify-between gap-3">
                 <div className="flex items-baseline gap-2">
-                  <span className="text-xl font-black text-[#0F4C5C]">{o.offerPrice} EGP</span>
+                  <span className="text-xl font-black text-[#0F4C5C]">
+                    {o.offerPrice} {lang === 'ar' ? 'ج.م' : 'EGP'}
+                  </span>
                   {o.originalPrice && o.originalPrice > o.offerPrice && (
-                    <span className="text-xs text-slate-400 line-through">{o.originalPrice} EGP</span>
+                    <span className="text-xs text-slate-400 line-through">
+                      {o.originalPrice} {lang === 'ar' ? 'ج.م' : 'EGP'}
+                    </span>
                   )}
                 </div>
                 <a

@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import { Building2, CheckCircle2, ExternalLink, ImagePlus, Images, MapPin, Phone, Plus, Share2, Trash2, Users } from 'lucide-react';
+import { Building2, CheckCircle2, ExternalLink, FileText, ImagePlus, Images, MapPin, Phone, Plus, Share2, Sparkles, Trash2, Users } from 'lucide-react';
 import { StatusBadge } from '../../../components/ui/StatusBadge';
 import { Skeleton, SkeletonGroup } from '../../../components/ui/Skeleton';
 import { LoadingButton, Spinner } from '../../../components/ui/Spinner';
@@ -42,6 +42,7 @@ export function DoctorClinicProfilePage() {
   const [uploadingDoctorId, setUploadingDoctorId] = useState<{ idx: number; side: 'front' | 'back' } | null>(null);
   const [doctorIdPreviews, setDoctorIdPreviews] = useState<Record<string, string>>({});
   const [uploadingDoctorPhotoIdx, setUploadingDoctorPhotoIdx] = useState<number | null>(null);
+  const [uploadingDoctorCvIdx, setUploadingDoctorCvIdx] = useState<number | null>(null);
   const [localClinicPreview, setLocalClinicPreview] = useState<string>('');
   const [socialLinks, setSocialLinks] = useState<SocialLinkItem[]>([{ platform: 'INSTAGRAM', url: '' }]);
   const [posts, setPosts] = useState<ClinicPostItem[]>([]);
@@ -138,7 +139,20 @@ export function DoctorClinicProfilePage() {
   const addDoctorRow = () =>
     setClinicDoctors((prev) => [
       ...prev,
-      { name: '', title: '', specialty: clinic?.specialty || 'DERMATOLOGY', photoUrl: '', idCardUrl: '', idCardBackUrl: '' },
+      {
+        id: `doc-${Date.now().toString(36)}`,
+        name: '',
+        title: '',
+        specialty: clinic?.specialty || 'DERMATOLOGY',
+        photoUrl: '',
+        idCardUrl: '',
+        idCardBackUrl: '',
+        bio: '',
+        experienceYears: undefined,
+        qualifications: [],
+        experienceHighlights: [],
+        cvUrl: '',
+      },
     ]);
   const updateDoctorRow = (idx: number, patch: Partial<ParsedDoctor>) =>
     setClinicDoctors((prev) => prev.map((d, i) => (i === idx ? { ...d, ...patch } : d)));
@@ -158,6 +172,66 @@ export function DoctorClinicProfilePage() {
       setMsg({ type: 'err', text: extractErrorMessage(err) });
     } finally {
       setUploadingDoctorPhotoIdx(null);
+    }
+  };
+
+  const uploadDoctorCv = async (idx: number, file: File | undefined) => {
+    if (!file) return;
+    setUploadingDoctorCvIdx(idx);
+    setMsg(null);
+    try {
+      const form = new FormData();
+      form.append('file', file);
+      const res = await api.post<
+        ApiResponse<{
+          cvUrl: string;
+          extractionSource: string;
+          extracted: {
+            name?: string;
+            title?: string;
+            specialty?: string;
+            bio?: string;
+            experienceYears?: number | null;
+            qualifications?: string[];
+            experienceHighlights?: string[];
+          };
+        }>
+      >('/api/v1/doctor/clinic/parse-doctor-cv', form);
+
+      const { cvUrl, extracted } = res.data.data;
+      setClinicDoctors((prev) =>
+        prev.map((d, i) => {
+          if (i !== idx) return d;
+          return {
+            ...d,
+            cvUrl,
+            name: d.name.trim() ? d.name : extracted?.name || d.name,
+            title: d.title.trim() ? d.title : extracted?.title || d.title,
+            specialty: extracted?.specialty || d.specialty || clinic?.specialty || 'DERMATOLOGY',
+            bio: extracted?.bio || d.bio || '',
+            experienceYears: extracted?.experienceYears ?? d.experienceYears,
+            qualifications:
+              extracted?.qualifications && extracted.qualifications.length > 0
+                ? extracted.qualifications
+                : d.qualifications ?? [],
+            experienceHighlights:
+              extracted?.experienceHighlights && extracted.experienceHighlights.length > 0
+                ? extracted.experienceHighlights
+                : d.experienceHighlights ?? [],
+          };
+        })
+      );
+      setMsg({
+        type: 'ok',
+        text:
+          lang === 'ar'
+            ? 'تم رفع الـ CV وتجهيز بروفايل الدكتور التعريفي ✓ — يمكنك مراجعة وتعديل الخبرات والمؤهلات أدناه ثم الضغط على حفظ.'
+            : 'CV uploaded and doctor profile pre-filled ✓ — review/edit details below and click Save.',
+      });
+    } catch (err) {
+      setMsg({ type: 'err', text: extractErrorMessage(err) });
+    } finally {
+      setUploadingDoctorCvIdx(null);
     }
   };
 
@@ -261,13 +335,19 @@ export function DoctorClinicProfilePage() {
     try {
       const cleanedExtra = extraPhones.map((p) => p.trim()).filter(Boolean).join(',');
       const cleanedDoctors = clinicDoctors
-        .map((d) => ({
+        .map((d, idx) => ({
+          id: (d.id ?? '').trim() || `doc-${idx + 1}`,
           name: d.name.trim(),
           title: d.title.trim(),
           specialty: (d.specialty ?? '').trim() || clinic?.specialty || 'DERMATOLOGY',
           photoUrl: (d.photoUrl ?? '').trim() || undefined,
           idCardUrl: (d.idCardUrl ?? '').trim(),
           idCardBackUrl: (d.idCardBackUrl ?? '').trim(),
+          bio: (d.bio ?? '').trim() || undefined,
+          experienceYears: d.experienceYears != null && !Number.isNaN(Number(d.experienceYears)) ? Number(d.experienceYears) : undefined,
+          qualifications: (d.qualifications ?? []).map((x) => x.trim()).filter(Boolean),
+          experienceHighlights: (d.experienceHighlights ?? []).map((x) => x.trim()).filter(Boolean),
+          cvUrl: (d.cvUrl ?? '').trim() || undefined,
         }))
         .filter((d) => d.name.length > 0);
       if (isMultiDoctor && cleanedDoctors.some((d) => !d.idCardUrl || !d.idCardBackUrl)) {
@@ -673,6 +753,117 @@ export function DoctorClinicProfilePage() {
                                 className="w-full h-24 object-cover rounded-lg border border-amber-200 bg-white"
                               />
                             )}
+                          </div>
+                        </div>
+
+                        {/* Doctor CV Upload + Editable Public Profile Page Fields */}
+                        <div className="w-full mt-2 p-3 rounded-xl bg-slate-50 border border-slate-200/80 space-y-2.5">
+                          <div className="flex flex-wrap items-center justify-between gap-2">
+                            <span className="text-[11px] font-extrabold text-[#0F4C5C] inline-flex items-center gap-1.5">
+                              <Sparkles className="w-3.5 h-3.5 text-[#F59E0B]" />
+                              <span>
+                                {lang === 'ar'
+                                  ? 'الـ CV والصفحة التعريفية للدكتور (تظهر للمرضى ويمكنك تعديلها في أي وقت)'
+                                  : 'Doctor CV & Public Profile (Visible to Patients — Editable Anytime)'}
+                              </span>
+                            </span>
+                            <label className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-[#0F4C5C] hover:bg-[#0A3743] text-white text-[11px] font-extrabold cursor-pointer">
+                              {uploadingDoctorCvIdx === idx ? <Spinner className="w-3.5 h-3.5" /> : <FileText className="w-3.5 h-3.5" />}
+                              <span>
+                                {uploadingDoctorCvIdx === idx
+                                  ? (lang === 'ar' ? 'جاري قراءة الـ CV...' : 'Parsing CV...')
+                                  : doc.cvUrl
+                                    ? (lang === 'ar' ? '✓ تم رفع الـ CV (استبدال)' : '✓ CV Uploaded (Replace)')
+                                    : (lang === 'ar' ? 'رفع CV الدكتور (PDF / صورة)' : 'Upload Doctor CV (PDF / Image)')}
+                              </span>
+                              <input
+                                type="file"
+                                accept="application/pdf,image/*"
+                                disabled={uploadingDoctorCvIdx === idx}
+                                className="hidden"
+                                onChange={(e) => void uploadDoctorCv(idx, e.target.files?.[0])}
+                              />
+                            </label>
+                          </div>
+
+                          <div className="grid sm:grid-cols-4 gap-2">
+                            <div>
+                              <label className="block text-[10px] font-bold text-slate-500 mb-1">
+                                {lang === 'ar' ? 'سنوات الخبرة' : 'Years of Experience'}
+                              </label>
+                              <input
+                                type="number"
+                                min="0"
+                                max="60"
+                                value={doc.experienceYears ?? ''}
+                                onChange={(e) =>
+                                  updateDoctorRow(idx, {
+                                    experienceYears: e.target.value ? Number(e.target.value) : undefined,
+                                  })
+                                }
+                                placeholder="10"
+                                className="w-full px-2.5 py-2 rounded-lg border border-slate-300 bg-white text-xs"
+                              />
+                            </div>
+                            <div className="sm:col-span-3">
+                              <label className="block text-[10px] font-bold text-slate-500 mb-1">
+                                {lang === 'ar' ? 'نبذة تعريفية عن الدكتور' : 'Doctor Short Bio'}
+                              </label>
+                              <textarea
+                                rows={2}
+                                value={doc.bio ?? ''}
+                                onChange={(e) => updateDoctorRow(idx, { bio: e.target.value })}
+                                placeholder={
+                                  lang === 'ar'
+                                    ? 'استشاري متخصص في التجميل والليزر بخبرة تزيد عن 10 سنوات...'
+                                    : 'Consultant with 10+ years of clinical experience...'
+                                }
+                                className="w-full px-2.5 py-1.5 rounded-lg border border-slate-300 bg-white text-xs"
+                              />
+                            </div>
+                          </div>
+
+                          <div className="grid sm:grid-cols-2 gap-2">
+                            <div>
+                              <label className="block text-[10px] font-bold text-slate-500 mb-1">
+                                {lang === 'ar' ? 'المؤهلات العلمية والشهادات (كل شهادة في سطر)' : 'Qualifications & Degrees (one per line)'}
+                              </label>
+                              <textarea
+                                rows={2}
+                                value={(doc.qualifications ?? []).join('\n')}
+                                onChange={(e) =>
+                                  updateDoctorRow(idx, {
+                                    qualifications: e.target.value.split('\n'),
+                                  })
+                                }
+                                placeholder={
+                                  lang === 'ar'
+                                    ? 'ماجستير الأمراض الجلدية والتجميل - جامعة القاهرة\nزمالة الليزر الطبي'
+                                    : 'MSc Dermatology - Cairo University\nMedical Laser Fellowship'
+                                }
+                                className="w-full px-2.5 py-1.5 rounded-lg border border-slate-300 bg-white text-xs"
+                              />
+                            </div>
+                            <div>
+                              <label className="block text-[10px] font-bold text-slate-500 mb-1">
+                                {lang === 'ar' ? 'الخبرات السابقة ومجالات التميز (كل خبرة في سطر)' : 'Experience Highlights (one per line)'}
+                              </label>
+                              <textarea
+                                rows={2}
+                                value={(doc.experienceHighlights ?? []).join('\n')}
+                                onChange={(e) =>
+                                  updateDoctorRow(idx, {
+                                    experienceHighlights: e.target.value.split('\n'),
+                                  })
+                                }
+                                placeholder={
+                                  lang === 'ar'
+                                    ? 'رئيس قسم التجميل سابقاً بمركز ...\nأكثر من 3000 حالة حقن فيلر وبوتوكس'
+                                    : 'Former Head of Aesthetics...\n3000+ successful filler & botox cases'
+                                }
+                                className="w-full px-2.5 py-1.5 rounded-lg border border-slate-300 bg-white text-xs"
+                              />
+                            </div>
                           </div>
                         </div>
                       </div>

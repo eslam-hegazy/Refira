@@ -146,10 +146,13 @@ export function DoctorServicesPage() {
 
   const toggleRosterDoctor = (doc: ParsedDoctor) => {
     const publicDoc: ParsedDoctor = {
+      id: doc.id,
       name: doc.name.trim(),
       title: (doc.title ?? '').trim(),
       specialty: doc.specialty,
       photoUrl: doc.photoUrl,
+      bio: doc.bio,
+      experienceYears: doc.experienceYears,
     };
     setDoctors((prev) =>
       prev.some((d) => d.name.trim() === publicDoc.name && (d.title ?? '').trim() === publicDoc.title)
