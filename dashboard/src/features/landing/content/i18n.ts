@@ -13,6 +13,7 @@ export const TRANSLATIONS = {
         { href: '#comparison', label: 'المميزات' },
         { href: '#roi-calculator', label: 'حاسبة الأرباح' },
         { href: '#specialties', label: 'التخصصات' },
+        { href: '#contact', label: 'تواصل معنا' },
         { href: '#faq', label: 'الأسئلة الشائعة' },
       ],
       doctorCta: 'سجل عيادتك الآن',
@@ -23,14 +24,14 @@ export const TRANSLATIONS = {
       closeMenu: 'إغلاق القائمة',
     },
     hero: {
-      badge: '🔥 عرض خاص: أعلى عمولة لأول 20 بلوجر + 0 جنيه إعلانات مقدمة للعيادات',
+      badge: 'منصة ريفيرا متاحة الآن — 0 جنيه إعلانات مقدمة للعيادات وسحب فوري للبلوجرز',
       titleStart: 'اكسب من محتواك أو زوّد حجوزات عيادتك.. ',
       titleHighlight: 'بكل بساطة ومن غير أي مخاطرة!',
       subtitleBrand: 'ريفيرا (Refira)',
       subtitleRest:
         ' بتربط العيادات الطبية والتجميلية بصناع المحتوى والبلوجرز: العيادة بتدفع بس لما المريض يجي الكشف (4% للمنصة + من 12% للبلوجر)، والبلوجر بياخد لينك جاهز ويسحب أرباحه في أي وقت بدون حد أدنى!',
       doctorCta: 'سجل عيادتك مجاناً',
-      bloggerCta: 'انضم كبلوجر (أول 20 مقعد)',
+      bloggerCta: 'انضم كبلوجر الآن',
       trust: [
         '0 ج.م اشتراك أو إعلانات مقدمة',
         'سحب فوري للبلوجر بدون حد أدنى',
@@ -282,7 +283,7 @@ export const TRANSLATIONS = {
         {
           question: 'هل فعلاً لا أدفع أي اشتراك شهري أو تكلفة إعلانات مقدمة؟',
           answer:
-            'نعم تماماً. الانضمام لمنصة ريفيرا مجاني بالكامل للعيادات، ولأول 50 عيادة مسجلة في مرحلة الإطلاق نقدم 0% رسوم منصة لمدة 3 شهور كاملة. تدفع فقط العمولة المتفق عليها بعد حضور المريض وإتمام الخدمة.',
+            'نعم تماماً. الانضمام لمنصة ريفيرا مجاني بالكامل للعيادات بدون أي اشتراك شهري أو تكلفة إعلانات مقدمة. تدفع فقط العمولة المتفق عليها بعد حضور المريض وإتمام الخدمة فعلياً.',
         },
         {
           question: 'كيف تضمن المنصة أن الحجز حقيقي والمريض حضر فعلاً للعيادة؟',
@@ -300,9 +301,9 @@ export const TRANSLATIONS = {
             'بمجرد حضور المريض وتأكيد الزيارة في العيادة، تُضاف العمولة فوراً إلى محفظة البلوجر في لوحة التحكم، ويمكن سحب الأرباح بسهولة عبر إنستاباي (InstaPay) أو فودافون كاش بمجرد الوصول للحد الأدنى للسحب.',
         },
         {
-          question: 'ماذا يحدث بعد ملء نموذج التسجيل المبكر الآن؟',
+          question: 'كيف أبدأ الآن وأنشئ حسابي على المنصة؟',
           answer:
-            'سيتواصل معك فريق التأسيس في ريفيرا عبر الواتساب خلال 24 ساعة لتفعيل أولويتك في الإطلاق، ومساعدتك في تجهيز أول عروضك للعيادة أو تفعيل حسابك وكودك الخاص كبلوجر.',
+            'اضغط على "ابدأ الآن" في أعلى الصفحة لإنشاء حسابك مباشرة كعيادة أو بلوجر، أو سجّل الدخول للوحة التحكم فوراً. ولأي استفسار تقدر تبعتلنا رسالة على businessrefira@gmail.com أو عبر الواتساب.',
         },
       ],
     },
@@ -313,9 +314,9 @@ export const TRANSLATIONS = {
       terms: 'الشروط والأحكام',
       privacy: 'سياسة الخصوصية',
       medicalPolicy: 'سياسة الإعلان الطبي والعمولات',
-      launchTitle: 'مرحلة الإطلاق',
-      launchDesc: 'نبدأ الإطلاق في القاهرة الكبرى والإسكندرية للتخصصات الطبية والتجميلية.',
-      launchCta: 'سجل في القائمة المبكرة',
+      launchTitle: 'ابدأ وتواصل معنا',
+      launchDesc: 'منصة ريفيرا متاحة الآن للعيادات الطبية والتجميلية وصناع المحتوى في مصر.',
+      launchCta: 'ابدأ الآن / دخول',
       copyright: 'ريفيرا (Refira). جميع الحقوق محفوظة.',
       responsiveNote: 'صُمم ليعمل بكفاءة على جميع الهواتف والأجهزة اللوحية والمتصفحات.',
     },
@@ -332,6 +333,7 @@ export const TRANSLATIONS = {
         { href: '#comparison', label: 'Why Refira' },
         { href: '#roi-calculator', label: 'ROI Calculator' },
         { href: '#specialties', label: 'Specialties' },
+        { href: '#contact', label: 'Contact Us' },
         { href: '#faq', label: 'FAQ' },
       ],
       doctorCta: 'Register Clinic',
@@ -342,7 +344,7 @@ export const TRANSLATIONS = {
       closeMenu: 'Close menu',
     },
     hero: {
-      badge: 'Founding Offer for First 50 Clinics: 0% Platform Fees for 3 Months',
+      badge: 'Refira is Live Now — 0 EGP Upfront Ad Spend for Clinics & Instant Payouts for Creators',
       titleStart: 'Grow Your Confirmed Clinic Bookings with Zero Upfront Ad Spend — ',
       titleHighlight: 'Pay Only for Actual Patients!',
       subtitleBrand: 'Refira',
@@ -603,7 +605,7 @@ export const TRANSLATIONS = {
         {
           question: 'Are there really no monthly subscriptions or upfront ad fees?',
           answer:
-            'Yes, 100%. Joining Refira is completely free for clinics, and the first 50 founding clinics enjoy 0% platform fees for their first 3 months. You only pay the agreed commission after a patient visits and completes the service.',
+            'Yes, 100%. Joining Refira is completely free for clinics with zero monthly subscriptions or upfront ad costs. You only pay the agreed commission after a patient visits and completes the service.',
         },
         {
           question: 'How does Refira verify that the patient actually attended?',
@@ -621,9 +623,9 @@ export const TRANSLATIONS = {
             'Once a patient visit is confirmed as completed by the clinic, the commission is credited to the creator’s wallet and can be withdrawn via InstaPay or Vodafone Cash upon reaching the minimum payout threshold.',
         },
         {
-          question: 'What happens after I submit the early access form?',
+          question: 'How do I get started on Refira right now?',
           answer:
-            'Our founding onboarding team will contact you on WhatsApp within 24 hours to activate your launch priority, help set up your clinic’s first offers, or issue your creator tracking code.',
+            'Click "Start Now" at the top of the page to create your clinic or creator account directly, or sign in to your dashboard. For any inquiry, email us at businessrefira@gmail.com or submit a ticket above.',
         },
       ],
     },
@@ -634,9 +636,9 @@ export const TRANSLATIONS = {
       terms: 'Terms & Conditions',
       privacy: 'Privacy Policy',
       medicalPolicy: 'Medical Ad & Affiliate Policy',
-      launchTitle: 'Launch Phase',
-      launchDesc: 'Launching across Greater Cairo and Alexandria for medical & aesthetic specialties.',
-      launchCta: 'Join Early Access',
+      launchTitle: 'Get Started & Contact',
+      launchDesc: 'Refira is live across Egypt for medical & aesthetic clinics and vetted content creators.',
+      launchCta: 'Start Now / Sign In',
       copyright: 'Refira. All rights reserved.',
       responsiveNote: 'Engineered for seamless experience across phones, tablets, and desktop browsers.',
     },

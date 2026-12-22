@@ -1,31 +1,36 @@
 import { useEffect, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
-import { Globe, LayoutDashboard, LogIn, Menu, Sparkles, Stethoscope, X } from 'lucide-react';
+import { ArrowLeft, ArrowRight, Globe, LayoutDashboard, LogIn, Menu, UserPlus, X } from 'lucide-react';
 import { AnimatePresence, motion } from 'framer-motion';
 import { RefiraLogo } from '../../components/common/RefiraLogo';
 import { useLanguage } from '../../context/LanguageContext';
 import { getHomeRouteForRole, useAuth } from '../../../../app/providers/AuthContext';
 import { getTranslations } from '../../content/i18n';
-import type { LeadType } from '../../services/api/leadsApi';
 
-interface NavbarProps {
-  onSelectLeadType: (type: LeadType) => void;
-}
-
-export function Navbar({ onSelectLeadType }: NavbarProps) {
-  const { lang, toggleLang } = useLanguage();
+export function Navbar() {
+  const { lang, isRtl, toggleLang } = useLanguage();
   const { user } = useAuth();
   const navigate = useNavigate();
   const t = getTranslations(lang);
+  const ArrowIcon = isRtl ? ArrowLeft : ArrowRight;
   const [menuOpen, setMenuOpen] = useState(false);
   const [scrolled, setScrolled] = useState(false);
 
-  const handleStartNow = () => {
+  const handleLoginOrDashboard = () => {
     setMenuOpen(false);
     if (user) {
       navigate(getHomeRouteForRole(user.role));
     } else {
       navigate('/login');
+    }
+  };
+
+  const handleRegister = () => {
+    setMenuOpen(false);
+    if (user) {
+      navigate(getHomeRouteForRole(user.role));
+    } else {
+      navigate('/register');
     }
   };
 
@@ -35,11 +40,6 @@ export function Navbar({ onSelectLeadType }: NavbarProps) {
     window.addEventListener('scroll', onScroll, { passive: true });
     return () => window.removeEventListener('scroll', onScroll);
   }, []);
-
-  const handleCta = (type: LeadType) => {
-    setMenuOpen(false);
-    onSelectLeadType(type);
-  };
 
   return (
     <header
@@ -73,7 +73,7 @@ export function Navbar({ onSelectLeadType }: NavbarProps) {
           </nav>
 
           {/* Desktop Actions */}
-          <div className="hidden lg:flex items-center gap-2">
+          <div className="hidden lg:flex items-center gap-2.5">
             <button
               type="button"
               onClick={toggleLang}
@@ -83,34 +83,37 @@ export function Navbar({ onSelectLeadType }: NavbarProps) {
               <Globe className="w-4 h-4 text-[#0F4C5C]" />
               <span>{t.nav.langSwitch}</span>
             </button>
-            <button
-              type="button"
-              onClick={handleStartNow}
-              className="inline-flex items-center justify-center gap-2 min-h-[44px] px-4 py-2 text-sm font-extrabold text-white bg-[#0F4C5C] hover:bg-[#0A3743] shadow-sm rounded-xl transition-all cursor-pointer whitespace-nowrap"
-            >
-              {user ? <LayoutDashboard className="w-4 h-4 text-[#FCD34D]" /> : <LogIn className="w-4 h-4 text-[#FCD34D]" />}
-              <span>
-                {user
-                  ? (lang === 'ar' ? 'لوحة التحكم' : 'Dashboard')
-                  : (lang === 'ar' ? 'ابدأ الآن / دخول' : 'Start Now / Login')}
-              </span>
-            </button>
-            <button
-              type="button"
-              onClick={() => handleCta('BLOGGER')}
-              className="inline-flex items-center justify-center gap-2 min-h-[44px] px-4 py-2 text-sm font-bold text-[#0F4C5C] bg-white border-2 border-[#0F4C5C]/20 hover:border-[#0F4C5C] hover:bg-[#EAF4F6]/50 rounded-xl transition-all cursor-pointer whitespace-nowrap"
-            >
-              <Sparkles className="w-4 h-4 text-[#F59E0B]" />
-              <span>{t.nav.bloggerCta}</span>
-            </button>
-            <button
-              type="button"
-              onClick={() => handleCta('DOCTOR')}
-              className="inline-flex items-center justify-center gap-2 min-h-[44px] px-4 py-2 text-sm font-bold text-slate-950 bg-[#F59E0B] hover:bg-[#D97706] hover:text-white shadow-sm shadow-[#F59E0B]/25 rounded-xl transition-all cursor-pointer whitespace-nowrap"
-            >
-              <Stethoscope className="w-4 h-4" />
-              <span>{t.nav.doctorCta}</span>
-            </button>
+            {user ? (
+              <button
+                type="button"
+                onClick={handleLoginOrDashboard}
+                className="inline-flex items-center justify-center gap-2 min-h-[44px] px-5 py-2 text-sm font-extrabold text-white bg-[#0F4C5C] hover:bg-[#0A3743] shadow-sm rounded-xl transition-all cursor-pointer whitespace-nowrap"
+              >
+                <LayoutDashboard className="w-4 h-4 text-[#FCD34D]" />
+                <span>{lang === 'ar' ? 'لوحة التحكم' : 'Dashboard'}</span>
+                <ArrowIcon className="w-4 h-4" />
+              </button>
+            ) : (
+              <>
+                <button
+                  type="button"
+                  onClick={handleLoginOrDashboard}
+                  className="inline-flex items-center justify-center gap-2 min-h-[44px] px-4 py-2 text-sm font-extrabold text-[#0F4C5C] bg-white border-2 border-[#0F4C5C]/25 hover:border-[#0F4C5C] hover:bg-[#EAF4F6]/60 rounded-xl transition-all cursor-pointer whitespace-nowrap"
+                >
+                  <LogIn className="w-4 h-4" />
+                  <span>{lang === 'ar' ? 'تسجيل الدخول' : 'Sign In'}</span>
+                </button>
+                <button
+                  type="button"
+                  onClick={handleRegister}
+                  className="inline-flex items-center justify-center gap-2 min-h-[44px] px-5 py-2 text-sm font-extrabold text-slate-950 bg-[#F59E0B] hover:bg-[#D97706] hover:text-white shadow-md shadow-[#F59E0B]/25 rounded-xl transition-all cursor-pointer whitespace-nowrap"
+                >
+                  <UserPlus className="w-4 h-4" />
+                  <span>{lang === 'ar' ? 'ابدأ الآن مجاناً' : 'Start Now Free'}</span>
+                  <ArrowIcon className="w-4 h-4" />
+                </button>
+              </>
+            )}
           </div>
 
           {/* Mobile Actions: Language Switcher + Hamburger */}
@@ -161,32 +164,26 @@ export function Navbar({ onSelectLeadType }: NavbarProps) {
               <div className="pt-3 mt-2 border-t border-slate-100 grid grid-cols-1 sm:grid-cols-2 gap-2.5">
                 <button
                   type="button"
-                  onClick={handleStartNow}
-                  className="sm:col-span-2 inline-flex items-center justify-center gap-2 min-h-[48px] px-4 text-base font-extrabold text-white bg-[#0F4C5C] hover:bg-[#0A3743] rounded-xl transition-colors cursor-pointer"
+                  onClick={handleLoginOrDashboard}
+                  className="inline-flex items-center justify-center gap-2 min-h-[48px] px-4 text-base font-extrabold text-white bg-[#0F4C5C] hover:bg-[#0A3743] rounded-xl transition-colors cursor-pointer"
                 >
                   {user ? <LayoutDashboard className="w-4 h-4 text-[#FCD34D]" /> : <LogIn className="w-4 h-4 text-[#FCD34D]" />}
                   <span>
                     {user
                       ? (lang === 'ar' ? 'الدخول للوحة التحكم' : 'Open Dashboard')
-                      : (lang === 'ar' ? 'ابدأ الآن / تسجيل الدخول' : 'Start Now / Sign In')}
+                      : (lang === 'ar' ? 'تسجيل الدخول' : 'Sign In')}
                   </span>
                 </button>
-                <button
-                  type="button"
-                  onClick={() => handleCta('DOCTOR')}
-                  className="inline-flex items-center justify-center gap-2 min-h-[48px] px-4 text-base font-bold text-slate-950 bg-[#F59E0B] hover:bg-[#D97706] hover:text-white rounded-xl transition-colors cursor-pointer"
-                >
-                  <Stethoscope className="w-4 h-4" />
-                  <span>{t.nav.doctorCta}</span>
-                </button>
-                <button
-                  type="button"
-                  onClick={() => handleCta('BLOGGER')}
-                  className="inline-flex items-center justify-center gap-2 min-h-[48px] px-4 text-base font-bold text-[#0F4C5C] bg-[#EAF4F6]/70 hover:bg-[#EAF4F6] rounded-xl transition-colors cursor-pointer"
-                >
-                  <Sparkles className="w-4 h-4 text-[#F59E0B]" />
-                  <span>{t.nav.bloggerCta}</span>
-                </button>
+                {!user && (
+                  <button
+                    type="button"
+                    onClick={handleRegister}
+                    className="inline-flex items-center justify-center gap-2 min-h-[48px] px-4 text-base font-extrabold text-slate-950 bg-[#F59E0B] hover:bg-[#D97706] hover:text-white rounded-xl transition-colors cursor-pointer"
+                  >
+                    <UserPlus className="w-4 h-4" />
+                    <span>{lang === 'ar' ? 'ابدأ الآن مجاناً' : 'Start Now Free'}</span>
+                  </button>
+                )}
               </div>
             </div>
           </motion.div>

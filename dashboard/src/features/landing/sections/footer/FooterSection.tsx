@@ -1,9 +1,15 @@
-import { MessageCircle } from 'lucide-react';
+import { Link } from 'react-router-dom';
+import { Mail, MessageCircle } from 'lucide-react';
 import { RefiraLogo } from '../../components/common/RefiraLogo';
 import { useLanguage } from '../../context/LanguageContext';
 import { getTranslations } from '../../content/i18n';
 import type { LegalDocType } from '../../content/legalContent';
-import { buildPlatformWhatsAppUrl, PLATFORM_WHATSAPP_LOCAL } from '../../lib/constants/contact';
+import {
+  buildPlatformWhatsAppUrl,
+  OFFICIAL_BUSINESS_EMAIL,
+  OFFICIAL_BUSINESS_NAME,
+  PLATFORM_WHATSAPP_LOCAL,
+} from '../../lib/constants/contact';
 
 interface FooterSectionProps {
   onOpenLegal: (doc: LegalDocType) => void;
@@ -76,22 +82,38 @@ export function FooterSection({ onOpenLegal }: FooterSectionProps) {
             </ul>
           </div>
 
-          {/* Launch Info */}
+          {/* Contact & Direct Access */}
           <div className="sm:col-span-2 lg:col-span-3">
             <h3 className="text-sm font-extrabold text-[#F59E0B] mb-3.5">{f.launchTitle}</h3>
             <p className="text-sm text-white/80 leading-relaxed">{f.launchDesc}</p>
-            <a
-              href="#early-access"
-              className="mt-4 inline-flex items-center justify-center min-h-[44px] px-5 py-2 rounded-xl bg-[#F59E0B] hover:bg-[#D97706] text-slate-950 hover:text-white text-sm font-extrabold transition-colors"
-            >
-              {f.launchCta}
-            </a>
-            <div className="mt-3">
+            <div className="mt-4 flex flex-wrap gap-2">
+              <Link
+                to="/login"
+                className="inline-flex items-center justify-center min-h-[42px] px-4 py-2 rounded-xl bg-[#F59E0B] hover:bg-[#D97706] text-slate-950 hover:text-white text-sm font-extrabold transition-colors"
+              >
+                {f.launchCta}
+              </Link>
+              <a
+                href="#contact"
+                className="inline-flex items-center justify-center min-h-[42px] px-4 py-2 rounded-xl bg-white/10 hover:bg-white/20 text-white text-sm font-bold transition-colors"
+              >
+                {lang === 'ar' ? 'ابعت تذكرة' : 'Send Ticket'}
+              </a>
+            </div>
+            <div className="mt-4 space-y-1.5">
+              <a
+                href={`mailto:${OFFICIAL_BUSINESS_EMAIL}`}
+                className="inline-flex items-center gap-2 text-sm font-semibold text-[#FCD34D] hover:text-amber-200 transition-colors py-0.5"
+              >
+                <Mail className="w-4 h-4 shrink-0" />
+                <span dir="ltr">{OFFICIAL_BUSINESS_EMAIL}</span>
+              </a>
+              <p className="text-xs text-white/65">{OFFICIAL_BUSINESS_NAME}</p>
               <a
                 href={buildPlatformWhatsAppUrl(
                   lang === 'ar'
-                    ? 'مرحباً فريق ريفيرا، عندي استفسار بخصوص الانضمام للمنصة'
-                    : 'Hello Refira team, I have a question about joining the platform'
+                    ? 'مرحباً فريق ريفيرا، عندي استفسار بخصوص المنصة'
+                    : 'Hello Refira team, I have a question about the platform'
                 )}
                 target="_blank"
                 rel="noopener noreferrer"

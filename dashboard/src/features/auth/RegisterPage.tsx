@@ -23,7 +23,9 @@ export function RegisterPage() {
   const [searchParams] = useSearchParams();
   const { supportWhatsappPhone, partnerReferralPercent } = usePublicPlatformConfig();
 
-  const [accountType, setAccountType] = useState<'DOCTOR' | 'BLOGGER'>('DOCTOR');
+  const [accountType, setAccountType] = useState<'DOCTOR' | 'BLOGGER'>(() =>
+    searchParams.get('role')?.toUpperCase() === 'BLOGGER' ? 'BLOGGER' : 'DOCTOR'
+  );
   const [fullName, setFullName] = useState('');
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
