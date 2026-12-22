@@ -30,7 +30,6 @@ export function AdminApprovalsPage() {
   const [busyService, setBusyService] = useState<{ id: number; decision: 'APPROVED' | 'REJECTED' } | null>(null);
   const [busyUser, setBusyUser] = useState<{ id: number; status: 'ACTIVE' | 'SUSPENDED' } | null>(null);
   const [deletingUserId, setDeletingUserId] = useState<number | null>(null);
-  const [openingPdfId, setOpeningPdfId] = useState<number | null>(null);
   const [staffName, setStaffName] = useState('');
   const [staffEmail, setStaffEmail] = useState('');
   const [staffPassword, setStaffPassword] = useState('');
@@ -131,18 +130,6 @@ export function AdminApprovalsPage() {
       setUsersTotalElements((c) => Math.max(0, c - 1));
     } finally {
       setDeletingUserId(null);
-    }
-  };
-
-  const openVerificationPdf = async (userId: number, url: string) => {
-    if (openingPdfId === userId) return;
-    setOpeningPdfId(userId);
-    try {
-      const res = await api.get<Blob>(url, { responseType: 'blob' });
-      const blobUrl = URL.createObjectURL(res.data);
-      window.open(blobUrl, '_blank', 'noopener,noreferrer');
-    } finally {
-      setOpeningPdfId(null);
     }
   };
 
@@ -407,22 +394,13 @@ export function AdminApprovalsPage() {
                             <FileCheck2 className="w-4 h-4" />
                             <span>{lang === 'ar' ? 'مستند إثبات العيادة المرفق:' : 'Attached Clinic Verification Document:'}</span>
                           </p>
-                          {u.verificationDocUrl.endsWith('.pdf') ? (
-                            <LoadingButton
-                              type="button"
-                              loading={openingPdfId === u.id}
-                              loadingText={lang === 'ar' ? 'جاري الفتح...' : 'Opening...'}
-                              onClick={() => void openVerificationPdf(u.id, u.verificationDocUrl!)}
-                              className="px-3 py-1.5 rounded-lg bg-[#0F4C5C] text-white text-xs font-bold hover:bg-[#0A3743]"
-                            >
-                              <ExternalLink className="w-3.5 h-3.5" />
-                              <span>{lang === 'ar' ? 'فتح ومعاينة ملف PDF' : 'Open PDF Document'}</span>
-                            </LoadingButton>
-                          ) : (
-                            <div className="max-w-xs">
-                              <AuthImage src={u.verificationDocUrl} alt="Clinic verification document" className="w-full max-h-52 object-contain rounded-xl border border-slate-200 bg-white" />
-                            </div>
-                          )}
+                          <div className={u.verificationDocUrl.toLowerCase().endsWith('.pdf') ? 'w-full' : 'max-w-xs'}>
+                            <AuthImage
+                              src={u.verificationDocUrl}
+                              alt={lang === 'ar' ? 'مستند إثبات العيادة' : 'Clinic verification document'}
+                              className="w-full max-h-52 object-contain rounded-xl border border-slate-200 bg-white"
+                            />
+                          </div>
                         </div>
                       )}
                       {u.isMultiDoctor && (

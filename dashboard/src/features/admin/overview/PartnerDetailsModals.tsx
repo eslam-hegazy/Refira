@@ -4,7 +4,6 @@ import {
   Check,
   Copy,
   ExternalLink,
-  FileText,
   KeyRound,
   Layers,
   MapPin,
@@ -371,23 +370,8 @@ export function DoctorDetailsModal({
 }) {
   const ar = lang === 'ar';
   const cur = tCurrency(lang);
-  const [openingPdf, setOpeningPdf] = useState(false);
   const clinicDocs = parseDoctors(doctor.clinicDoctorsJson ?? undefined);
   const waUrl = doctor.whatsappPhone ? `https://wa.me/2${doctor.whatsappPhone.replace(/^\+?2/, '')}` : null;
-
-  const openVerificationPdf = async () => {
-    if (!doctor.verificationDocUrl || openingPdf) return;
-    setOpeningPdf(true);
-    try {
-      const res = await api.get<Blob>(doctor.verificationDocUrl, { responseType: 'blob' });
-      const blobUrl = URL.createObjectURL(res.data);
-      window.open(blobUrl, '_blank', 'noopener,noreferrer');
-    } catch {
-      // handled silently
-    } finally {
-      setOpeningPdf(false);
-    }
-  };
 
   return (
     <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-900/60" onClick={onClose}>
@@ -623,23 +607,11 @@ export function DoctorDetailsModal({
               <h4 className="text-xs font-extrabold text-[#0F4C5C]">
                 {ar ? 'أوراق إثبات العيادة (الترخيص / الكارنيه)' : 'Clinic Verification Document'}
               </h4>
-              {doctor.verificationDocUrl.endsWith('.pdf') ? (
-                <LoadingButton
-                  loading={openingPdf}
-                  loadingText={ar ? 'جاري فتح الملف...' : 'Opening PDF...'}
-                  onClick={() => void openVerificationPdf()}
-                  className="px-4 py-2.5 rounded-xl bg-[#EAF4F6] text-[#0F4C5C] text-xs font-extrabold"
-                >
-                  <FileText className="w-4 h-4" />
-                  <span>{ar ? 'فتح ملف PDF لإثبات العيادة' : 'Open Verification PDF'}</span>
-                </LoadingButton>
-              ) : (
-                <AuthImage
-                  src={doctor.verificationDocUrl}
-                  alt={doctor.clinicName || doctor.doctorName}
-                  className="w-full max-h-64 object-contain rounded-xl border border-slate-200 bg-slate-50"
-                />
-              )}
+              <AuthImage
+                src={doctor.verificationDocUrl}
+                alt={doctor.clinicName || doctor.doctorName}
+                className="w-full max-h-64 object-contain rounded-xl border border-slate-200 bg-slate-50"
+              />
             </section>
           )}
         </div>
