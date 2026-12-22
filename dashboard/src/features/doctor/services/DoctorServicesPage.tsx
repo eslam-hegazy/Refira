@@ -1,6 +1,22 @@
 import { useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
-import { CalendarClock, Check, ChevronDown, Clock, ImagePlus, Images, Pencil, Plus, Star, Stethoscope, Trash2, UserPlus, X } from 'lucide-react';
+import {
+  CalendarClock,
+  Check,
+  ChevronDown,
+  Clock,
+  ImagePlus,
+  Images,
+  Pencil,
+  Plus,
+  SlidersHorizontal,
+  Sparkles,
+  Star,
+  Stethoscope,
+  Trash2,
+  UserPlus,
+  X,
+} from 'lucide-react';
 import { StatusBadge } from '../../../components/ui/StatusBadge';
 import { Pagination, paginateSlice } from '../../../components/ui/Pagination';
 import { SkeletonList } from '../../../components/ui/Skeleton';
@@ -36,9 +52,26 @@ function parsePortfolio(raw?: string): PortfolioItem[] {
   }
 }
 
+const SPECIALTY_OPTIONS = [
+  { value: 'DERMATOLOGY', ar: 'جلدية وبشرة', en: 'Dermatology & Skin' },
+  { value: 'COSMETICS', ar: 'تجميل وعناية', en: 'Aesthetics & Cosmetics' },
+  { value: 'LASER', ar: 'ليزر وإزالة شعر', en: 'Laser & Hair Removal' },
+  { value: 'DENTAL', ar: 'أسنان وتجميل', en: 'Dental & Cosmetic' },
+  { value: 'PLASTIC_SURGERY', ar: 'جراحة تجميل', en: 'Plastic Surgery' },
+  { value: 'HAIR_TRANSPLANT', ar: 'زراعة وعلاج الشعر', en: 'Hair Transplant' },
+  { value: 'NUTRITION', ar: 'تغذية وعلاج السمنة', en: 'Nutrition & Slimming' },
+  { value: 'OPHTHALMOLOGY', ar: 'عيون وليزك', en: 'Ophthalmology & LASIK' },
+  { value: 'OBGYN', ar: 'نساء وتوليد', en: 'OB/GYN' },
+  { value: 'ORTHOPEDICS', ar: 'عظام وعلاج طبيعي', en: 'Orthopedics & Physio' },
+  { value: 'ENT', ar: 'أنف وأذن وحنجرة', en: 'ENT' },
+  { value: 'MULTI_SPECIALTY', ar: 'مركز متعدد التخصصات', en: 'Multi-Specialty Center' },
+];
+
 export function DoctorServicesPage() {
   const { lang } = useLanguage();
+  const ar = lang === 'ar';
   const cur = tCurrency(lang);
+
   const [services, setServices] = useState<ClinicServiceItem[]>([]);
   const [page, setPage] = useState(0);
   const [loading, setLoading] = useState(true);
@@ -47,18 +80,25 @@ export function DoctorServicesPage() {
   const [featuringId, setFeaturingId] = useState<number | null>(null);
   const [minCommission, setMinCommission] = useState<number>(12);
   const [platformFeePercent, setPlatformFeePercent] = useState<number>(4);
+
+  // Clean modal + optional advanced drawer
+  const [formOpen, setFormOpen] = useState(false);
+  const [showAdvanced, setShowAdvanced] = useState(false);
   const [editingId, setEditingId] = useState<number | null>(null);
+
+  // Core 4 fields
   const [title, setTitle] = useState('');
   const [specialty, setSpecialty] = useState('DERMATOLOGY');
   const [originalPrice, setOriginalPrice] = useState('');
   const [offerPrice, setOfferPrice] = useState('');
   const [bloggerCommissionPercent, setBloggerCommissionPercent] = useState('12');
+
+  // Optional / Advanced fields
   const [maxDailyBookings, setMaxDailyBookings] = useState('15');
   const [waitingTimeMinutes, setWaitingTimeMinutes] = useState('15');
   const [slots, setSlots] = useState<ParsedSlot[]>([{ day: 'SAT', from: '14:00', to: '20:00', slotMinutes: 30 }]);
   const [clinicRoster, setClinicRoster] = useState<ParsedDoctor[]>([]);
   const [doctors, setDoctors] = useState<ParsedDoctor[]>([]);
-  const [doctorDropdownOpen, setDoctorDropdownOpen] = useState(false);
   const [portfolio, setPortfolio] = useState<PortfolioItem[]>([]);
   const [uploadingPortfolio, setUploadingPortfolio] = useState(false);
   const [description, setDescription] = useState('');
@@ -78,6 +118,9 @@ export function DoctorServicesPage() {
       .then((r) => {
         const parsed = parseDoctors(r.data.data?.clinicDoctorsJson).filter((d) => d.name?.trim());
         setClinicRoster(parsed);
+        if (r.data.data?.specialty) {
+          setSpecialty((prev) => prev || r.data.data.specialty);
+        }
       })
       .catch(() => {});
     api
@@ -107,11 +150,17 @@ export function DoctorServicesPage() {
     setWaitingTimeMinutes('15');
     setSlots([{ day: 'SAT', from: '14:00', to: '20:00', slotMinutes: 30 }]);
     setDoctors([]);
-    setDoctorDropdownOpen(false);
     setPortfolio([]);
     setDescription('');
     setFeatured(false);
+    setShowAdvanced(false);
     setError('');
+  };
+
+  const openNewForm = () => {
+    resetForm();
+    setMsg('');
+    setFormOpen(true);
   };
 
   const startEdit = (s: ClinicServiceItem) => {
@@ -125,15 +174,14 @@ export function DoctorServicesPage() {
     setWaitingTimeMinutes(s.waitingTimeMinutes != null ? String(s.waitingTimeMinutes) : '15');
     const parsedSlots = parseSlots(s.availableSlots);
     setSlots(parsedSlots.length > 0 ? parsedSlots : [{ day: 'SAT', from: '14:00', to: '20:00', slotMinutes: 30 }]);
-    const parsedDocs = parseDoctors(s.performingDoctors);
-    setDoctors(parsedDocs);
-    setDoctorDropdownOpen(false);
+    setDoctors(parseDoctors(s.performingDoctors));
     setPortfolio(parsePortfolio(s.portfolioJson));
     setDescription(s.description ?? '');
     setFeatured(Boolean(s.featured));
+    setShowAdvanced(Boolean(s.description || parsePortfolio(s.portfolioJson).length > 0 || parsedSlots.length > 1));
     setError('');
     setMsg('');
-    window.scrollTo({ top: 0, behavior: 'smooth' });
+    setFormOpen(true);
   };
 
   const addSlot = () => setSlots((p) => [...p, { day: 'MON', from: '16:00', to: '21:00', slotMinutes: 30 }]);
@@ -160,8 +208,6 @@ export function DoctorServicesPage() {
         : [...prev, publicDoc]
     );
   };
-
-  const removeDoctor = (idx: number) => setDoctors((p) => p.filter((_, i) => i !== idx));
 
   const uploadPortfolioPhoto = async (file: File | undefined) => {
     if (!file) return;
@@ -208,20 +254,17 @@ export function DoctorServicesPage() {
     try {
       if (editingId != null) {
         await api.put(`/api/v1/doctor/services/${editingId}`, payload);
-        setMsg(
-          lang === 'ar'
-            ? 'تم تحديث ونشر الخدمة مباشرة بنجاح ✓'
-            : 'Service updated and published immediately ✓'
-        );
+        setMsg(ar ? 'تم تحديث ونشر الخدمة مباشرة بنجاح ✓' : 'Service updated and published immediately ✓');
       } else {
         await api.post('/api/v1/doctor/services', payload);
         setMsg(
-          lang === 'ar'
+          ar
             ? 'تم نشر الخدمة بنجاح وظهرت الآن مباشرة للمرضى والبلوجرز ✓'
             : 'Service published immediately and is now live for patients & bloggers ✓'
         );
       }
       resetForm();
+      setFormOpen(false);
       load();
     } catch (err) {
       setError(extractErrorMessage(err));
@@ -254,10 +297,10 @@ export function DoctorServicesPage() {
       await api.patch(`/api/v1/doctor/services/${s.id}/featured`, { featured: !s.featured });
       setMsg(
         !s.featured
-          ? lang === 'ar'
+          ? ar
             ? `تم تمييز "${s.title}" ليظهر في قسم العروض المميزة ★`
             : `"${s.title}" marked as Featured ★`
-          : lang === 'ar'
+          : ar
             ? `تم إلغاء تمييز "${s.title}"`
             : `Removed Featured status from "${s.title}"`
       );
@@ -269,436 +312,179 @@ export function DoctorServicesPage() {
     }
   };
 
+  const offerPriceNum = Number(offerPrice) || 0;
+  const origPriceNum = Number(originalPrice) || 0;
+  const commNum = Number(bloggerCommissionPercent) || 0;
+  const discountPct = origPriceNum > offerPriceNum && offerPriceNum > 0
+    ? Math.round(((origPriceNum - offerPriceNum) / origPriceNum) * 100)
+    : 0;
+  const quickCommissionPresets = Array.from(new Set([minCommission, Math.max(minCommission, 15), 20, 25])).sort(
+    (a, b) => a - b
+  );
+
   const paginated = paginateSlice(services, page, 9);
 
   return (
     <div className="space-y-6">
-      <div>
-        <h1 className="text-2xl font-black text-[#0F4C5C]">
-          {lang === 'ar' ? 'إدارة العروض والخدمات والمواعيد' : 'Clinic Services, Slots & Doctors'}
-        </h1>
-        <p className="text-sm text-slate-500">
-          {lang === 'ar'
-            ? `حدّد السعر، نسبة البلوجر (الحد الأدنى ${minCommission}%)، مواعيد الحجز المتاحة، مدة الانتظار، والأطباء القائمين بالكشف`
-            : `Set pricing, blogger commission (min ${minCommission}%), available booking slots, wait time, and performing doctors`}
-        </p>
+      {/* Clean Header + Primary Add Button */}
+      <div className="flex flex-wrap items-center justify-between gap-4 bg-white rounded-2xl border border-slate-200 p-5">
+        <div>
+          <h1 className="text-2xl font-black text-[#0F4C5C]">
+            {ar ? 'العروض والخدمات' : 'Clinic Services & Offers'}
+          </h1>
+          <p className="text-sm text-slate-500 mt-0.5">
+            {ar
+              ? `أضف خدماتك في خطوة واحدة بسيطة — بتتنشر فوراً للمرضى والبلوجرز (${services.length} خدمة حالياً)`
+              : `Publish clinic services in seconds — live immediately for patients & bloggers (${services.length} active)`}
+          </p>
+        </div>
+        <button
+          type="button"
+          onClick={openNewForm}
+          className="inline-flex items-center gap-2 px-5 py-3 rounded-xl bg-[#F59E0B] hover:bg-[#D97706] hover:text-white text-slate-950 font-extrabold text-sm shadow-sm transition cursor-pointer"
+        >
+          <Plus className="w-4 h-4" />
+          <span>{ar ? 'إضافة خدمة جديدة' : 'Add New Service'}</span>
+        </button>
       </div>
 
-      <form onSubmit={handleSubmit} className="bg-white rounded-2xl border border-slate-200 p-5 space-y-5">
-        <div className="flex items-center justify-between">
-          <h2 className="font-extrabold text-[#0F4C5C] flex items-center gap-2">
-            {editingId != null ? <Pencil className="w-4 h-4" /> : <Plus className="w-4 h-4" />}
-            <span>
-              {editingId != null
-                ? lang === 'ar'
-                  ? `تعديل العرض #${editingId}`
-                  : `Edit Service #${editingId}`
-                : lang === 'ar'
-                  ? 'إضافة عرض / خدمة جديدة'
-                  : 'Add New Service'}
-            </span>
-          </h2>
-          {editingId != null && (
-            <button type="button" onClick={resetForm} className="inline-flex items-center gap-1 text-xs font-bold text-slate-500 hover:text-slate-800">
-              <X className="w-4 h-4" />
-              <span>{lang === 'ar' ? 'إلغاء التعديل' : 'Cancel Edit'}</span>
-            </button>
-          )}
+      {msg && (
+        <div className="p-3.5 rounded-xl bg-emerald-50 border border-emerald-200 text-emerald-800 text-xs font-extrabold">
+          {msg}
         </div>
-
-        <div className="grid sm:grid-cols-2 lg:grid-cols-3 gap-4">
-          <input required value={title} onChange={(e) => setTitle(e.target.value)} placeholder={lang === 'ar' ? 'اسم الخدمة (مثلاً: جلسة هيدرافيشل) *' : 'Service Title *'} className="px-3.5 py-2.5 rounded-xl border border-slate-300" />
-          <select value={specialty} onChange={(e) => setSpecialty(e.target.value)} className="px-3.5 py-2.5 rounded-xl border border-slate-300 bg-white">
-            <option value="DERMATOLOGY">{lang === 'ar' ? 'جلدية وبشرة' : 'Dermatology & Skin'}</option>
-            <option value="COSMETICS">{lang === 'ar' ? 'تجميل وعناية' : 'Aesthetics & Cosmetics'}</option>
-            <option value="LASER">{lang === 'ar' ? 'ليزر وإزالة شعر' : 'Laser & Hair Removal'}</option>
-            <option value="DENTAL">{lang === 'ar' ? 'أسنان وتجميل' : 'Dental & Cosmetic'}</option>
-            <option value="PLASTIC_SURGERY">{lang === 'ar' ? 'جراحة تجميل' : 'Plastic Surgery'}</option>
-            <option value="HAIR_TRANSPLANT">{lang === 'ar' ? 'زراعة وعلاج الشعر' : 'Hair Transplant'}</option>
-            <option value="NUTRITION">{lang === 'ar' ? 'تغذية وعلاج السمنة' : 'Nutrition & Slimming'}</option>
-            <option value="OPHTHALMOLOGY">{lang === 'ar' ? 'عيون وليزك' : 'Ophthalmology & LASIK'}</option>
-            <option value="OBGYN">{lang === 'ar' ? 'نساء وتوليد' : 'OB/GYN'}</option>
-            <option value="ORTHOPEDICS">{lang === 'ar' ? 'عظام وعلاج طبيعي' : 'Orthopedics & Physio'}</option>
-            <option value="ENT">{lang === 'ar' ? 'أنف وأذن وحنجرة' : 'ENT'}</option>
-            <option value="MULTI_SPECIALTY">{lang === 'ar' ? 'مركز متعدد التخصصات' : 'Multi-Specialty Center'}</option>
-          </select>
-          <input type="number" value={originalPrice} onChange={(e) => setOriginalPrice(e.target.value)} placeholder={lang === 'ar' ? `السعر الأصلي (${cur} — اختياري)` : `Original Price (${cur})`} className="px-3.5 py-2.5 rounded-xl border border-slate-300" />
-          <input type="number" required min="1" value={offerPrice} onChange={(e) => setOfferPrice(e.target.value)} placeholder={lang === 'ar' ? `سعر العرض (${cur}) *` : `Offer Price (${cur}) *`} className="px-3.5 py-2.5 rounded-xl border border-slate-300" />
-          <input type="number" step="0.5" min={minCommission} max="80" required value={bloggerCommissionPercent} onChange={(e) => setBloggerCommissionPercent(e.target.value)} placeholder={lang === 'ar' ? `نسبة البلوجر % (لا تقل عن ${minCommission})` : `Blogger Commission % (min ${minCommission})`} className="px-3.5 py-2.5 rounded-xl border border-slate-300" />
-          <input type="number" min="1" value={maxDailyBookings} onChange={(e) => setMaxDailyBookings(e.target.value)} placeholder={lang === 'ar' ? 'أقصى حجوزات يومية' : 'Max Daily Bookings'} className="px-3.5 py-2.5 rounded-xl border border-slate-300" />
-          <div className="sm:col-span-2 lg:col-span-3">
-            <label className="block text-xs font-bold text-slate-700 mb-1">
-              {lang === 'ar' ? 'مدة الانتظار المتوقعة في العيادة (بالدقائق)' : 'Expected Waiting Time (Minutes)'}
-            </label>
-            <input type="number" min="0" max="240" value={waitingTimeMinutes} onChange={(e) => setWaitingTimeMinutes(e.target.value)} placeholder="15" className="w-full sm:w-56 px-3.5 py-2 rounded-xl border border-slate-300" />
-          </div>
-
-          {/* Transparent Live Commission Breakdown & Blogger Motivation Tip */}
-          <div className="sm:col-span-2 lg:col-span-3 p-4 rounded-2xl bg-[#EAF4F6]/60 border border-[#0F4C5C]/20 space-y-2">
-            <p className="text-xs font-extrabold text-[#0F4C5C]">
-              {lang === 'ar'
-                ? `تفصيل العمولة الشفاف: عمولة المنصة ثابتة ${platformFeePercent}% + عمولة البلوجر (الحد الأدنى ${minCommission}%)`
-                : `Transparent Commission Breakdown: Platform fee ${platformFeePercent}% + Blogger commission (min ${minCommission}%)`}
-            </p>
-            <p className="text-[11px] font-bold text-amber-900 bg-amber-50 border border-amber-200 rounded-xl px-3 py-2">
-              {lang === 'ar'
-                ? `💡 نصيحة لزيادة حجوزاتك: أقل عمولة للبلوجر هي ${minCommission}%، وكل ما تزوّد النسبة أكتر هيكون فيه دافع قوي لعدد أكبر من البلوجرز إنهم يعملوا محتوى ويشيّروا عرضك ويجيبولك مرضى أكتر!`
-                : `💡 Growth Tip: Minimum blogger commission is ${minCommission}%. Offering a higher % motivates more creators to promote and share your offer!`}
-            </p>
-            {Number(offerPrice) > 0 && Number(bloggerCommissionPercent) > 0 && (
-              <div className="grid grid-cols-3 gap-2 pt-1 text-center text-xs">
-                <div className="p-2 rounded-xl bg-white border border-slate-200">
-                  <p className="text-[10px] text-slate-500 font-bold">{lang === 'ar' ? `عمولة المنصة (${platformFeePercent}%)` : `Platform (${platformFeePercent}%)`}</p>
-                  <p className="font-black text-[#0F4C5C]">{((Number(offerPrice) * platformFeePercent) / 100).toFixed(0)} {cur}</p>
-                </div>
-                <div className="p-2 rounded-xl bg-white border border-slate-200">
-                  <p className="text-[10px] text-slate-500 font-bold">{lang === 'ar' ? `عمولة البلوجر (${bloggerCommissionPercent}%)` : `Blogger (${bloggerCommissionPercent}%)`}</p>
-                  <p className="font-black text-amber-700">{((Number(offerPrice) * Number(bloggerCommissionPercent)) / 100).toFixed(0)} {cur}</p>
-                </div>
-                <div className="p-2 rounded-xl bg-emerald-50 border border-emerald-200">
-                  <p className="text-[10px] text-emerald-700 font-bold">{lang === 'ar' ? 'صافي العيادة' : 'Clinic Net'}</p>
-                  <p className="font-black text-emerald-800">
-                    {(Number(offerPrice) - (Number(offerPrice) * (platformFeePercent + Number(bloggerCommissionPercent))) / 100).toFixed(0)} {cur}
-                  </p>
-                </div>
-              </div>
-            )}
-          </div>
+      )}
+      {error && !formOpen && (
+        <div className="p-3.5 rounded-xl bg-rose-50 border border-rose-200 text-rose-700 text-xs font-extrabold">
+          {error}
         </div>
+      )}
 
-        {/* Booking Slots Builder */}
-        <div className="space-y-2.5 pt-2 border-t border-slate-100">
-          <div className="flex items-center justify-between">
-            <label className="text-xs font-extrabold text-[#0F4C5C] flex items-center gap-1.5">
-              <CalendarClock className="w-4 h-4" />
-              <span>{lang === 'ar' ? 'المواعيد المتاحة للحجز (Slots)' : 'Available Booking Slots'}</span>
-            </label>
-            <button type="button" onClick={addSlot} className="inline-flex items-center gap-1 text-xs font-extrabold text-[#0F4C5C] hover:underline">
-              <Plus className="w-3.5 h-3.5" />
-              <span>{lang === 'ar' ? 'إضافة ميعاد' : 'Add Slot'}</span>
-            </button>
-          </div>
-          <div className="space-y-2">
-            {slots.map((sl, idx) => (
-              <div key={idx} className="grid grid-cols-2 sm:grid-cols-5 gap-2 items-center bg-slate-50 p-2.5 rounded-xl border border-slate-200/70">
-                <select value={sl.day} onChange={(e) => updateSlot(idx, { day: e.target.value })} className="px-2.5 py-2 rounded-lg border border-slate-300 bg-white text-xs font-bold">
-                  {WEEK_DAYS.map((d) => (
-                    <option key={d} value={d}>{tDay(d, lang)}</option>
-                  ))}
-                </select>
-                <input type="time" value={sl.from} onChange={(e) => updateSlot(idx, { from: e.target.value })} className="px-2.5 py-2 rounded-lg border border-slate-300 bg-white text-xs" />
-                <input type="time" value={sl.to} onChange={(e) => updateSlot(idx, { to: e.target.value })} className="px-2.5 py-2 rounded-lg border border-slate-300 bg-white text-xs" />
-                <select value={sl.slotMinutes} onChange={(e) => updateSlot(idx, { slotMinutes: Number(e.target.value) })} className="px-2.5 py-2 rounded-lg border border-slate-300 bg-white text-xs">
-                  {[15, 20, 30, 45, 60].map((m) => (
-                    <option key={m} value={m}>{lang === 'ar' ? `كل ${m} دقيقة` : `Every ${m} min`}</option>
-                  ))}
-                </select>
-                <button type="button" onClick={() => removeSlot(idx)} className="p-2 rounded-lg bg-rose-50 text-rose-600 hover:bg-rose-100 justify-self-end">
-                  <Trash2 className="w-4 h-4" />
-                </button>
-              </div>
-            ))}
-          </div>
-        </div>
-
-        {/* Performing Doctors — Select strictly from verified Clinic Profile roster */}
-        <div className="space-y-2.5 pt-2 border-t border-slate-100">
-          <div className="flex flex-wrap items-center justify-between gap-2">
-            <label className="text-xs font-extrabold text-[#0F4C5C] flex items-center gap-1.5">
-              <Stethoscope className="w-4 h-4" />
-              <span>{lang === 'ar' ? 'الأطباء القائمون بالكشف في هذه الخدمة (من أطباء العيادة المعتمدين)' : 'Performing Doctors (From Verified Clinic Roster)'}</span>
-            </label>
-            <Link
-              to="/doctor/profile"
-              className="inline-flex items-center gap-1 text-xs font-extrabold text-[#0F4C5C] hover:underline"
-            >
-              <UserPlus className="w-3.5 h-3.5" />
-              <span>{lang === 'ar' ? 'إضافة دكتور جديد في ملف العيادة (بصورة البطاقة)' : 'Add New Doctor in Clinic Profile (ID Required)'}</span>
-            </Link>
-          </div>
-
-          {clinicRoster.length === 0 ? (
-            <div className="p-3.5 rounded-xl bg-amber-50/70 border border-amber-200 text-xs text-amber-900 flex flex-wrap items-center justify-between gap-2">
-              <span>
-                {lang === 'ar'
-                  ? 'لا يوجد أطباء مضافون في ملف العيادة بعد. أضف الأطباء مع صورة البطاقة الشخصية من ملف العيادة لتتمكن من اختيارهم هنا.'
-                  : 'No doctors registered in your Clinic Profile yet. Add doctors (with National ID card) in Clinic Profile to select them here.'}
-              </span>
-              <Link
-                to="/doctor/profile"
-                className="px-3 py-1.5 rounded-lg bg-[#0F4C5C] text-white font-bold text-[11px] shrink-0"
-              >
-                {lang === 'ar' ? 'الذهاب لملف العيادة' : 'Go to Clinic Profile'}
-              </Link>
-            </div>
-          ) : (
-            <div className="relative space-y-2.5">
-              <button
-                type="button"
-                onClick={() => setDoctorDropdownOpen((o) => !o)}
-                className="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 bg-white hover:border-[#0F4C5C] flex items-center justify-between text-xs font-bold text-slate-700"
-              >
-                <span>
-                  {doctors.length > 0
-                    ? lang === 'ar'
-                      ? `تم اختيار ${doctors.length} طبيب للخدمة — اضغط لتعديل الاختيار`
-                      : `${doctors.length} doctor(s) selected — click to edit`
-                    : lang === 'ar'
-                      ? 'اختر الدكتور / الأطباء القائمين بالكشف من قائمة العيادة...'
-                      : 'Select performing doctor(s) from clinic roster...'}
-                </span>
-                <ChevronDown className={`w-4 h-4 text-slate-500 transition-transform ${doctorDropdownOpen ? 'rotate-180' : ''}`} />
-              </button>
-
-              {doctorDropdownOpen && (
-                <div className="rounded-xl border border-slate-200 bg-white shadow-lg divide-y divide-slate-100 max-h-64 overflow-y-auto">
-                  {clinicRoster.map((doc, idx) => {
-                    const selected = isDoctorSelected(doc);
-                    return (
-                      <button
-                        key={idx}
-                        type="button"
-                        onClick={() => toggleRosterDoctor(doc)}
-                        className={`w-full px-3.5 py-2.5 flex items-center justify-between gap-3 text-start transition-colors ${
-                          selected ? 'bg-[#EAF4F6]/80' : 'hover:bg-slate-50'
-                        }`}
-                      >
-                        <div className="flex items-center gap-3 min-w-0">
-                          {doc.photoUrl ? (
-                            <img
-                              src={resolveMediaUrl(doc.photoUrl)}
-                              alt={doc.name}
-                              className="w-10 h-10 rounded-full object-cover border border-slate-200 shrink-0"
-                            />
-                          ) : (
-                            <div className="w-10 h-10 rounded-full bg-[#EAF4F6] text-[#0F4C5C] flex items-center justify-center shrink-0">
-                              <Stethoscope className="w-4 h-4" />
-                            </div>
-                          )}
-                          <div className="min-w-0">
-                            <p className="text-xs font-extrabold text-slate-900 truncate">{doc.name}</p>
-                            <div className="flex flex-wrap items-center gap-1.5 mt-0.5">
-                              {doc.title && <span className="text-[11px] text-slate-500">{doc.title}</span>}
-                              {doc.specialty && (
-                                <span className="px-2 py-0.5 rounded-md bg-white border border-slate-200 text-[#0F4C5C] text-[10px] font-extrabold">
-                                  {tSpecialty(doc.specialty, lang)}
-                                </span>
-                              )}
-                            </div>
-                          </div>
-                        </div>
-                        <span
-                          className={`w-5 h-5 rounded-md flex items-center justify-center shrink-0 border ${
-                            selected ? 'bg-[#0F4C5C] border-[#0F4C5C] text-white' : 'border-slate-300 bg-white'
-                          }`}
-                        >
-                          {selected && <Check className="w-3.5 h-3.5" />}
-                        </span>
-                      </button>
-                    );
-                  })}
-                </div>
-              )}
-
-              {doctors.length > 0 && (
-                <div className="flex flex-wrap gap-2">
-                  {doctors.map((doc, idx) => (
-                    <div
-                      key={idx}
-                      className="inline-flex items-center gap-2 px-2.5 py-1.5 rounded-xl bg-[#EAF4F6] border border-[#0F4C5C]/20 text-xs"
-                    >
-                      {doc.photoUrl ? (
-                        <img
-                          src={resolveMediaUrl(doc.photoUrl)}
-                          alt={doc.name}
-                          className="w-7 h-7 rounded-full object-cover border border-white shrink-0"
-                        />
-                      ) : (
-                        <div className="w-7 h-7 rounded-full bg-white text-[#0F4C5C] flex items-center justify-center shrink-0">
-                          <Stethoscope className="w-3.5 h-3.5" />
-                        </div>
-                      )}
-                      <div>
-                        <p className="font-extrabold text-[#0F4C5C] leading-tight">{doc.name}</p>
-                        <p className="text-[10px] text-slate-600 leading-tight">
-                          {[doc.title, doc.specialty ? tSpecialty(doc.specialty, lang) : ''].filter(Boolean).join(' • ')}
-                        </p>
-                      </div>
-                      <button
-                        type="button"
-                        onClick={() => removeDoctor(idx)}
-                        className="p-1 rounded-lg text-rose-600 hover:bg-rose-100"
-                        aria-label={lang === 'ar' ? 'إزالة الطبيب' : 'Remove doctor'}
-                      >
-                        <X className="w-3.5 h-3.5" />
-                      </button>
-                    </div>
-                  ))}
-                </div>
-              )}
-            </div>
-          )}
-        </div>
-
-        {/* Service Portfolio Gallery (Past Work / Before & After) */}
-        <div className="space-y-2.5 pt-2 border-t border-slate-100">
-          <div className="flex flex-wrap items-center justify-between gap-2">
-            <label className="text-xs font-extrabold text-[#0F4C5C] flex items-center gap-1.5">
-              <Images className="w-4 h-4" />
-              <span>{lang === 'ar' ? 'بورتفوليو الخدمة (صور شغل سابق / قبل وبعد لبناء ثقة المريض)' : 'Service Portfolio (Past Work / Before & After Photos)'}</span>
-            </label>
-            <label className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-[#EAF4F6] hover:bg-[#D8ECEF] text-[#0F4C5C] text-xs font-extrabold cursor-pointer">
-              <ImagePlus className="w-3.5 h-3.5" />
-              <span>{uploadingPortfolio ? (lang === 'ar' ? 'جاري الرفع...' : 'Uploading...') : (lang === 'ar' ? 'إضافة صورة للبورتفوليو' : 'Add Portfolio Photo')}</span>
-              <input type="file" accept="image/*" className="hidden" disabled={uploadingPortfolio} onChange={(e) => void uploadPortfolioPhoto(e.target.files?.[0])} />
-            </label>
-          </div>
-          {portfolio.length > 0 && (
-            <div className="grid grid-cols-2 sm:grid-cols-3 gap-3">
-              {portfolio.map((item, idx) => (
-                <div key={idx} className="rounded-xl border border-slate-200 bg-slate-50 overflow-hidden flex flex-col">
-                  <div className="relative h-28 bg-slate-200">
-                    <img src={resolveMediaUrl(item.imageUrl)} alt={item.caption || 'Portfolio'} className="w-full h-full object-cover" />
-                    <button
-                      type="button"
-                      onClick={() => removePortfolioItem(idx)}
-                      className="absolute top-1.5 end-1.5 p-1 rounded-lg bg-rose-600 text-white hover:bg-rose-700"
-                    >
-                      <X className="w-3.5 h-3.5" />
-                    </button>
-                  </div>
-                  <input
-                    value={item.caption ?? ''}
-                    onChange={(e) => updatePortfolioCaption(idx, e.target.value)}
-                    placeholder={lang === 'ar' ? 'وصف الصورة (اختياري)' : 'Caption (optional)'}
-                    className="px-2.5 py-1.5 text-[11px] bg-white border-t border-slate-200"
-                  />
-                </div>
-              ))}
-            </div>
-          )}
-        </div>
-
-        <textarea value={description} onChange={(e) => setDescription(e.target.value)} rows={2} placeholder={lang === 'ar' ? 'وصف العرض والتفاصيل...' : 'Service description...'} className="w-full px-3.5 py-2.5 rounded-xl border border-slate-300" />
-        <label className="flex items-center gap-2.5 px-3.5 py-2.5 rounded-xl bg-amber-50/80 border border-amber-200 cursor-pointer">
-          <input
-            type="checkbox"
-            checked={featured}
-            onChange={(e) => setFeatured(e.target.checked)}
-            className="w-4 h-4 accent-[#F59E0B] rounded"
-          />
-          <Star className={`w-4 h-4 ${featured ? 'fill-[#F59E0B] text-[#F59E0B]' : 'text-amber-600'}`} />
-          <span className="text-xs font-extrabold text-amber-950">
-            {lang === 'ar'
-              ? 'تمييز هذه الخدمة لتظهر في قسم «العروض المميزة» في الموقع الرئيسي وسوق البلوجرز'
-              : 'Mark as Featured Offer (highlighted in Public Website & Blogger Marketplace)'}
-          </span>
-        </label>
-        {error && <p className="text-xs font-bold text-rose-600">{error}</p>}
-        {msg && <p className="text-xs font-bold text-emerald-700">{msg}</p>}
-        <LoadingButton
-          type="submit"
-          loading={submitting}
-          loadingText={
-            editingId != null
-              ? lang === 'ar'
-                ? 'جاري الحفظ...'
-                : 'Saving...'
-              : lang === 'ar'
-                ? 'جاري الإرسال...'
-                : 'Submitting...'
-          }
-          className="px-6 py-2.5 rounded-xl bg-[#F59E0B] hover:bg-[#D97706] text-slate-950 font-extrabold"
-        >
-          {editingId != null
-            ? lang === 'ar'
-              ? 'حفظ التعديلات'
-              : 'Save Changes'
-            : lang === 'ar'
-              ? 'نشر الخدمة فوراً'
-              : 'Publish Service Now'}
-        </LoadingButton>
-      </form>
-
+      {/* Services List */}
       {loading ? (
         <SkeletonList rows={3} withAction />
+      ) : services.length === 0 ? (
+        <div className="bg-white rounded-2xl border border-dashed border-slate-300 p-10 text-center space-y-3">
+          <div className="mx-auto w-14 h-14 rounded-2xl bg-[#EAF4F6] text-[#0F4C5C] flex items-center justify-center">
+            <Sparkles className="w-7 h-7" />
+          </div>
+          <h3 className="text-lg font-black text-slate-900">
+            {ar ? 'لسه مفيش خدمات مضافة في عيادتك' : 'No services added yet'}
+          </h3>
+          <p className="text-sm text-slate-500 max-w-md mx-auto">
+            {ar
+              ? 'أضف أول خدمة في 20 ثانية بس (الاسم، السعر، ونسبة البلوجر) وهتظهر فوراً للمرضى وصناع المحتوى!'
+              : 'Add your first service in 20 seconds (title, price, and blogger commission) to go live immediately!'}
+          </p>
+          <button
+            type="button"
+            onClick={openNewForm}
+            className="inline-flex items-center gap-2 px-6 py-3 rounded-xl bg-[#0F4C5C] hover:bg-[#0A3743] text-white font-extrabold text-sm cursor-pointer"
+          >
+            <Plus className="w-4 h-4 text-[#FCD34D]" />
+            <span>{ar ? 'إضافة أول خدمة الآن' : 'Add Your First Service'}</span>
+          </button>
+        </div>
       ) : (
         <div className="space-y-3 rf-fade-in">
           <div className="grid gap-3">
             {paginated.slice.map((s) => {
-            const sSlots = parseSlots(s.availableSlots);
-            const sDocs = parseDoctors(s.performingDoctors);
-            return (
-              <div key={s.id} className="bg-white rounded-2xl border border-slate-200 p-4 flex flex-wrap items-start justify-between gap-4">
-                <div className="space-y-2">
-                  <div className="flex items-center gap-2 flex-wrap">
-                    <h3 className="font-extrabold text-slate-900">{s.title}</h3>
-                    {s.featured && (
-                      <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full bg-amber-100 text-amber-900 border border-amber-300 text-[11px] font-extrabold">
-                        <Star className="w-3 h-3 fill-[#F59E0B] text-[#F59E0B]" />
-                        {lang === 'ar' ? 'عرض مميز' : 'Featured'}
-                      </span>
+              const sSlots = parseSlots(s.availableSlots);
+              const sDocs = parseDoctors(s.performingDoctors);
+              const sPortfolio = parsePortfolio(s.portfolioJson);
+              return (
+                <div
+                  key={s.id}
+                  className="bg-white rounded-2xl border border-slate-200 p-4 flex flex-wrap items-start justify-between gap-4 hover:border-[#0F4C5C]/30 transition"
+                >
+                  <div className="flex items-start gap-3.5 min-w-0 flex-1">
+                    {sPortfolio[0]?.imageUrl && (
+                      <img
+                        src={resolveMediaUrl(sPortfolio[0].imageUrl)}
+                        alt={s.title}
+                        className="w-16 h-16 rounded-xl object-cover border border-slate-200 shrink-0 hidden sm:block"
+                      />
                     )}
-                    <StatusBadge status={s.approvalStatus} />
-                    <StatusBadge status={s.status} />
+                    <div className="space-y-2 min-w-0">
+                      <div className="flex items-center gap-2 flex-wrap">
+                        <h3 className="font-extrabold text-slate-900">{s.title}</h3>
+                        <span className="px-2 py-0.5 rounded-md bg-slate-100 text-slate-600 text-[11px] font-bold">
+                          {tSpecialty(s.specialty, lang)}
+                        </span>
+                        {s.featured && (
+                          <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full bg-amber-100 text-amber-900 border border-amber-300 text-[11px] font-extrabold">
+                            <Star className="w-3 h-3 fill-[#F59E0B] text-[#F59E0B]" />
+                            {ar ? 'عرض مميز' : 'Featured'}
+                          </span>
+                        )}
+                        <StatusBadge status={s.approvalStatus} />
+                        <StatusBadge status={s.status} />
+                      </div>
+                      <p className="text-xs text-slate-600">
+                        <strong className="text-[#0F4C5C] text-sm">{s.offerPrice} {cur}</strong>
+                        {s.originalPrice && s.originalPrice > s.offerPrice && (
+                          <span className="line-through text-slate-400 ms-1.5">{s.originalPrice} {cur}</span>
+                        )}
+                        {' • '}
+                        {ar ? 'عمولة البلوجر:' : 'Blogger:'} <strong className="text-amber-700">{s.bloggerCommissionPercent}%</strong>
+                        {s.waitingTimeMinutes != null ? ` • ${ar ? 'الانتظار:' : 'Wait:'} ${s.waitingTimeMinutes} ${ar ? 'د' : 'm'}` : ''}
+                      </p>
+                      {sDocs.length > 0 && (
+                        <div className="flex flex-wrap gap-1.5">
+                          {sDocs.map((d, i) => (
+                            <span key={i} className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-lg bg-[#EAF4F6] text-[#0F4C5C] text-[11px] font-bold">
+                              <Stethoscope className="w-3 h-3" />
+                              {d.name}{d.title ? ` (${d.title})` : ''}
+                            </span>
+                          ))}
+                        </div>
+                      )}
+                      {sSlots.length > 0 && (
+                        <div className="flex flex-wrap gap-1.5">
+                          {sSlots.map((sl, i) => (
+                            <span key={i} className="inline-flex items-center gap-1 px-2 py-0.5 rounded-lg bg-slate-100 text-slate-700 text-[11px] font-semibold">
+                              <Clock className="w-3 h-3 text-slate-500" />
+                              {tDay(sl.day, lang)}: <span dir="ltr">{sl.from} - {sl.to}</span>
+                            </span>
+                          ))}
+                        </div>
+                      )}
+                      {s.rejectionReason && <p className="text-xs text-rose-600 mt-1">{s.rejectionReason}</p>}
+                    </div>
                   </div>
-                  <p className="text-xs text-slate-600">
-                    {s.offerPrice} {cur} • {lang === 'ar' ? 'عمولة البلوجر:' : 'Blogger:'} <strong>{s.bloggerCommissionPercent}%</strong>
-                    {s.maxDailyBookings ? ` • ${lang === 'ar' ? 'الحد اليومي:' : 'Max/day:'} ${s.maxDailyBookings}` : ''}
-                    {s.waitingTimeMinutes != null ? ` • ${lang === 'ar' ? 'مدة الانتظار:' : 'Wait:'} ${s.waitingTimeMinutes} ${lang === 'ar' ? 'دقيقة' : 'min'}` : ''}
-                  </p>
-                  {sDocs.length > 0 && (
-                    <div className="flex flex-wrap gap-1.5">
-                      {sDocs.map((d, i) => (
-                        <span key={i} className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-lg bg-[#EAF4F6] text-[#0F4C5C] text-[11px] font-bold">
-                          <Stethoscope className="w-3 h-3" />
-                          {d.name}{d.title ? ` (${d.title})` : ''}
-                        </span>
-                      ))}
-                    </div>
-                  )}
-                  {sSlots.length > 0 && (
-                    <div className="flex flex-wrap gap-1.5">
-                      {sSlots.map((sl, i) => (
-                        <span key={i} className="inline-flex items-center gap-1 px-2 py-0.5 rounded-lg bg-slate-100 text-slate-700 text-[11px] font-semibold">
-                          <Clock className="w-3 h-3 text-slate-500" />
-                          {tDay(sl.day, lang)}: <span dir="ltr">{sl.from} - {sl.to}</span>
-                        </span>
-                      ))}
-                    </div>
-                  )}
-                  {s.rejectionReason && <p className="text-xs text-rose-600 mt-1">{s.rejectionReason}</p>}
+                  <div className="flex flex-wrap gap-2">
+                    <LoadingButton
+                      type="button"
+                      loading={featuringId === s.id}
+                      onClick={() => void toggleFeatured(s)}
+                      className={`inline-flex items-center gap-1 px-3 py-2 rounded-xl text-xs font-bold border ${
+                        s.featured
+                          ? 'bg-amber-100 hover:bg-amber-200 text-amber-900 border-amber-300'
+                          : 'bg-white hover:bg-amber-50 text-slate-700 border-slate-200'
+                      }`}
+                    >
+                      <Star className={`w-3.5 h-3.5 ${s.featured ? 'fill-[#F59E0B] text-[#F59E0B]' : 'text-amber-500'}`} />
+                      <span>{s.featured ? (ar ? 'إلغاء التمييز' : 'Unfeature') : (ar ? 'تمييز' : 'Feature')}</span>
+                    </LoadingButton>
+                    <button
+                      type="button"
+                      onClick={() => startEdit(s)}
+                      className="inline-flex items-center gap-1 px-3 py-2 rounded-xl bg-[#EAF4F6] hover:bg-[#D5EBF0] text-[#0F4C5C] text-xs font-bold cursor-pointer"
+                    >
+                      <Pencil className="w-3.5 h-3.5" />
+                      <span>{ar ? 'تعديل' : 'Edit'}</span>
+                    </button>
+                    <LoadingButton
+                      loading={togglingId === s.id}
+                      loadingText={ar ? 'جاري...' : '...'}
+                      onClick={() => toggleStatus(s)}
+                      className="px-3.5 py-2 rounded-xl bg-slate-100 hover:bg-slate-200 text-xs font-bold text-slate-800"
+                    >
+                      {s.status === 'ACTIVE' ? (ar ? 'إيقاف' : 'Pause') : (ar ? 'تفعيل' : 'Activate')}
+                    </LoadingButton>
+                  </div>
                 </div>
-                <div className="flex flex-wrap gap-2">
-                  <LoadingButton
-                    type="button"
-                    loading={featuringId === s.id}
-                    onClick={() => void toggleFeatured(s)}
-                    className={`inline-flex items-center gap-1 px-3.5 py-2 rounded-xl text-xs font-bold border ${
-                      s.featured
-                        ? 'bg-amber-100 hover:bg-amber-200 text-amber-900 border-amber-300'
-                        : 'bg-white hover:bg-amber-50 text-slate-700 border-slate-200'
-                    }`}
-                  >
-                    <Star className={`w-3.5 h-3.5 ${s.featured ? 'fill-[#F59E0B] text-[#F59E0B]' : 'text-amber-500'}`} />
-                    <span>{s.featured ? (lang === 'ar' ? 'إلغاء التمييز' : 'Unfeature') : (lang === 'ar' ? 'تمييز العرض' : 'Feature')}</span>
-                  </LoadingButton>
-                  <button type="button" onClick={() => startEdit(s)} className="inline-flex items-center gap-1 px-3.5 py-2 rounded-xl bg-[#EAF4F6] text-[#0F4C5C] text-xs font-bold">
-                    <Pencil className="w-3.5 h-3.5" />
-                    <span>{lang === 'ar' ? 'تعديل' : 'Edit'}</span>
-                  </button>
-                  <LoadingButton
-                    loading={togglingId === s.id}
-                    loadingText={lang === 'ar' ? 'جاري التحديث...' : 'Updating...'}
-                    onClick={() => toggleStatus(s)}
-                    className="px-4 py-2 rounded-xl bg-slate-100 hover:bg-slate-200 text-xs font-bold text-slate-800"
-                  >
-                    {s.status === 'ACTIVE' ? (lang === 'ar' ? 'إيقاف مؤقت' : 'Pause') : (lang === 'ar' ? 'تفعيل' : 'Activate')}
-                  </LoadingButton>
-                </div>
-              </div>
-            );
-          })}
+              );
+            })}
           </div>
           <Pagination
             page={paginated.page}
@@ -706,6 +492,418 @@ export function DoctorServicesPage() {
             totalElements={paginated.totalElements}
             onPageChange={setPage}
           />
+        </div>
+      )}
+
+      {/* Simplified Add / Edit Service Modal */}
+      {formOpen && (
+        <div
+          className="fixed inset-0 z-50 flex items-center justify-center p-3 sm:p-5 bg-slate-900/60 backdrop-blur-xs"
+          onClick={() => setFormOpen(false)}
+        >
+          <form
+            onSubmit={handleSubmit}
+            onClick={(e) => e.stopPropagation()}
+            className="bg-white rounded-3xl w-full max-w-2xl max-h-[92vh] flex flex-col overflow-hidden shadow-2xl"
+          >
+            {/* Sticky Modal Header */}
+            <div className="flex items-center justify-between gap-3 px-6 py-4 border-b border-slate-100 bg-slate-50/80">
+              <div className="flex items-center gap-2.5">
+                <div className="w-9 h-9 rounded-xl bg-[#0F4C5C] text-[#FCD34D] flex items-center justify-center">
+                  {editingId != null ? <Pencil className="w-4 h-4" /> : <Plus className="w-5 h-5" />}
+                </div>
+                <div>
+                  <h2 className="font-black text-[#0F4C5C] text-base">
+                    {editingId != null
+                      ? ar
+                        ? `تعديل الخدمة #${editingId}`
+                        : `Edit Service #${editingId}`
+                      : ar
+                        ? 'إضافة خدمة جديدة (سريع)'
+                        : 'Add New Service (Quick)'}
+                  </h2>
+                  <p className="text-[11px] text-slate-500">
+                    {ar ? 'املأ البيانات الأساسية وانشر فوراً — باقي الخيارات اختيارية' : 'Fill the essentials to publish — everything else is optional'}
+                  </p>
+                </div>
+              </div>
+              <button
+                type="button"
+                onClick={() => setFormOpen(false)}
+                className="w-8 h-8 rounded-lg hover:bg-slate-200/70 flex items-center justify-center text-slate-500 cursor-pointer"
+              >
+                <X className="w-4 h-4" />
+              </button>
+            </div>
+
+            {/* Scrollable Body */}
+            <div className="flex-1 overflow-y-auto p-6 space-y-5">
+              {/* Step 1: Service Name & Specialty */}
+              <div className="grid sm:grid-cols-12 gap-3.5">
+                <div className="sm:col-span-7">
+                  <label className="block text-xs font-extrabold text-slate-700 mb-1.5">
+                    {ar ? 'اسم الخدمة / العرض' : 'Service Title'} <span className="text-rose-500">*</span>
+                  </label>
+                  <input
+                    required
+                    value={title}
+                    onChange={(e) => setTitle(e.target.value)}
+                    placeholder={ar ? 'مثال: جلسة هيدرافيشل لتنظيف البشرة' : 'e.g. HydraFacial Session'}
+                    className="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 text-sm focus:outline-none focus:border-[#0F4C5C]"
+                  />
+                </div>
+                <div className="sm:col-span-5">
+                  <label className="block text-xs font-extrabold text-slate-700 mb-1.5">
+                    {ar ? 'التخصص' : 'Specialty'} <span className="text-rose-500">*</span>
+                  </label>
+                  <select
+                    value={specialty}
+                    onChange={(e) => setSpecialty(e.target.value)}
+                    className="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 bg-white text-sm focus:outline-none focus:border-[#0F4C5C]"
+                  >
+                    {SPECIALTY_OPTIONS.map((opt) => (
+                      <option key={opt.value} value={opt.value}>
+                        {ar ? opt.ar : opt.en}
+                      </option>
+                    ))}
+                  </select>
+                </div>
+              </div>
+
+              {/* Step 2: Pricing */}
+              <div className="grid sm:grid-cols-2 gap-3.5">
+                <div>
+                  <label className="block text-xs font-extrabold text-slate-700 mb-1.5">
+                    {ar ? `سعر العرض للمريض (${cur})` : `Offer Price (${cur})`} <span className="text-rose-500">*</span>
+                  </label>
+                  <input
+                    type="number"
+                    required
+                    min="1"
+                    value={offerPrice}
+                    onChange={(e) => setOfferPrice(e.target.value)}
+                    placeholder={ar ? 'مثال: 1500' : 'e.g. 1500'}
+                    className="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 text-sm font-bold focus:outline-none focus:border-[#0F4C5C]"
+                  />
+                </div>
+                <div>
+                  <div className="flex items-center justify-between mb-1.5">
+                    <label className="text-xs font-extrabold text-slate-700">
+                      {ar ? `السعر قبل الخصم (${cur} — اختياري)` : `Original Price (${cur} — optional)`}
+                    </label>
+                    {discountPct > 0 && (
+                      <span className="px-2 py-0.5 rounded-full bg-emerald-100 text-emerald-800 text-[10px] font-black">
+                        {ar ? `خصم ${discountPct}%` : `${discountPct}% OFF`}
+                      </span>
+                    )}
+                  </div>
+                  <input
+                    type="number"
+                    value={originalPrice}
+                    onChange={(e) => setOriginalPrice(e.target.value)}
+                    placeholder={ar ? 'مثال: 2000' : 'e.g. 2000'}
+                    className="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 text-sm focus:outline-none focus:border-[#0F4C5C]"
+                  />
+                </div>
+              </div>
+
+              {/* Step 3: Blogger Commission with Quick Presets + Live Net Breakdown */}
+              <div className="p-4 rounded-2xl bg-[#F5FAFB] border border-[#0F4C5C]/15 space-y-3">
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <label className="text-xs font-extrabold text-[#0F4C5C]">
+                    {ar ? `عمولة البلوجر % (الحد الأدنى ${minCommission}%)` : `Blogger Commission % (min ${minCommission}%)`}
+                  </label>
+                  <div className="flex items-center gap-1.5">
+                    {quickCommissionPresets.map((pct) => {
+                      const active = Number(bloggerCommissionPercent) === pct;
+                      return (
+                        <button
+                          key={pct}
+                          type="button"
+                          onClick={() => setBloggerCommissionPercent(String(pct))}
+                          className={`px-2.5 py-1 rounded-lg text-xs font-extrabold transition cursor-pointer ${
+                            active
+                              ? 'bg-[#0F4C5C] text-white'
+                              : 'bg-white border border-slate-200 text-slate-700 hover:border-[#0F4C5C]'
+                          }`}
+                        >
+                          {pct}%
+                        </button>
+                      );
+                    })}
+                    <input
+                      type="number"
+                      step="0.5"
+                      min={minCommission}
+                      max="80"
+                      required
+                      value={bloggerCommissionPercent}
+                      onChange={(e) => setBloggerCommissionPercent(e.target.value)}
+                      className="w-16 px-2 py-1 rounded-lg border border-slate-300 bg-white text-xs font-extrabold text-center"
+                    />
+                  </div>
+                </div>
+
+                {offerPriceNum > 0 && commNum > 0 ? (
+                  <div className="grid grid-cols-3 gap-2 text-center text-xs">
+                    <div className="p-2.5 rounded-xl bg-emerald-50 border border-emerald-200">
+                      <p className="text-[10px] text-emerald-700 font-bold">{ar ? 'صافي عيادتك' : 'Your Net'}</p>
+                      <p className="font-black text-emerald-900 text-sm">
+                        {(offerPriceNum - (offerPriceNum * (platformFeePercent + commNum)) / 100).toFixed(0)} {cur}
+                      </p>
+                    </div>
+                    <div className="p-2.5 rounded-xl bg-white border border-slate-200">
+                      <p className="text-[10px] text-slate-500 font-bold">{ar ? `للبلوجر (${commNum}%)` : `Blogger (${commNum}%)`}</p>
+                      <p className="font-black text-amber-700 text-sm">{((offerPriceNum * commNum) / 100).toFixed(0)} {cur}</p>
+                    </div>
+                    <div className="p-2.5 rounded-xl bg-white border border-slate-200">
+                      <p className="text-[10px] text-slate-500 font-bold">{ar ? `للمنصة (${platformFeePercent}%)` : `Platform (${platformFeePercent}%)`}</p>
+                      <p className="font-black text-[#0F4C5C] text-sm">{((offerPriceNum * platformFeePercent) / 100).toFixed(0)} {cur}</p>
+                    </div>
+                  </div>
+                ) : (
+                  <p className="text-[11px] text-slate-600">
+                    {ar
+                      ? `عمولة المنصة ثابتة ${platformFeePercent}% + عمولة البلوجر (كل ما تزودها، البلوجرز بيشيّروا عرضك أكتر).`
+                      : `Platform fee is ${platformFeePercent}% + your chosen blogger rate.`}
+                  </p>
+                )}
+              </div>
+
+              {/* Step 4: Quick 1-Click Doctor Picker Pills */}
+              <div className="space-y-2">
+                <div className="flex items-center justify-between gap-2">
+                  <label className="text-xs font-extrabold text-slate-700 flex items-center gap-1.5">
+                    <Stethoscope className="w-4 h-4 text-[#0F4C5C]" />
+                    <span>{ar ? 'الدكتور القائم بالخدمة (اختياري)' : 'Performing Doctor (Optional)'}</span>
+                  </label>
+                  <Link to="/doctor/profile" className="inline-flex items-center gap-1 text-[11px] font-bold text-[#0F4C5C] hover:underline">
+                    <UserPlus className="w-3.5 h-3.5" />
+                    <span>{ar ? 'إدارة الأطباء' : 'Manage Doctors'}</span>
+                  </Link>
+                </div>
+
+                {clinicRoster.length === 0 ? (
+                  <p className="text-xs text-slate-500 bg-slate-50 border border-slate-200 rounded-xl p-3">
+                    {ar
+                      ? 'يمكنك إضافة أطباء العيادة من "ملف العيادة" لاختيارهم هنا بضغطة واحدة.'
+                      : 'Add doctors in Clinic Profile to select them here with 1 click.'}
+                  </p>
+                ) : (
+                  <div className="flex flex-wrap gap-2">
+                    {clinicRoster.map((doc, idx) => {
+                      const selected = isDoctorSelected(doc);
+                      return (
+                        <button
+                          key={idx}
+                          type="button"
+                          onClick={() => toggleRosterDoctor(doc)}
+                          className={`inline-flex items-center gap-2 px-3 py-2 rounded-xl border text-xs font-bold transition cursor-pointer ${
+                            selected
+                              ? 'bg-[#0F4C5C] text-white border-[#0F4C5C] shadow-xs'
+                              : 'bg-white text-slate-700 border-slate-200 hover:border-[#0F4C5C]'
+                          }`}
+                        >
+                          {doc.photoUrl ? (
+                            <img src={resolveMediaUrl(doc.photoUrl)} alt={doc.name} className="w-6 h-6 rounded-full object-cover" />
+                          ) : (
+                            <Stethoscope className="w-3.5 h-3.5 opacity-80" />
+                          )}
+                          <span>{doc.name}</span>
+                          {selected && <Check className="w-3.5 h-3.5 text-[#FCD34D]" />}
+                        </button>
+                      );
+                    })}
+                  </div>
+                )}
+              </div>
+
+              {/* Collapsible Optional / Advanced Settings (Slots, Photos, Description, Featured) */}
+              <div className="border-t border-slate-100 pt-3">
+                <button
+                  type="button"
+                  onClick={() => setShowAdvanced((v) => !v)}
+                  className="w-full flex items-center justify-between px-4 py-3 rounded-xl bg-slate-50 hover:bg-slate-100 border border-slate-200 text-xs font-extrabold text-slate-700 transition cursor-pointer"
+                >
+                  <span className="inline-flex items-center gap-2">
+                    <SlidersHorizontal className="w-4 h-4 text-[#0F4C5C]" />
+                    <span>
+                      {ar
+                        ? 'خيارات إضافية (المواعيد، صور قبل وبعد، الوصف، تمييز العرض)'
+                        : 'Optional Settings (Slots, Portfolio Photos, Description, Featured)'}
+                    </span>
+                  </span>
+                  <ChevronDown className={`w-4 h-4 transition-transform ${showAdvanced ? 'rotate-180' : ''}`} />
+                </button>
+
+                {showAdvanced && (
+                  <div className="mt-4 space-y-5 pt-1">
+                    {/* Description */}
+                    <div>
+                      <label className="block text-xs font-extrabold text-slate-700 mb-1.5">
+                        {ar ? 'وصف العرض والتفاصيل' : 'Service Description'}
+                      </label>
+                      <textarea
+                        value={description}
+                        onChange={(e) => setDescription(e.target.value)}
+                        rows={2}
+                        placeholder={ar ? 'مثال: تشمل الجلسة تنظيف عميق وماسك مرطب...' : 'Details included in this offer...'}
+                        className="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 text-sm"
+                      />
+                    </div>
+
+                    {/* Portfolio Photos */}
+                    <div className="space-y-2">
+                      <div className="flex items-center justify-between gap-2">
+                        <label className="text-xs font-extrabold text-[#0F4C5C] flex items-center gap-1.5">
+                          <Images className="w-4 h-4" />
+                          <span>{ar ? 'صور الخدمة / قبل وبعد' : 'Service & Before/After Photos'}</span>
+                        </label>
+                        <label className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-[#EAF4F6] hover:bg-[#D8ECEF] text-[#0F4C5C] text-xs font-extrabold cursor-pointer">
+                          <ImagePlus className="w-3.5 h-3.5" />
+                          <span>{uploadingPortfolio ? (ar ? 'جاري الرفع...' : 'Uploading...') : ar ? 'رفع صورة' : 'Upload Photo'}</span>
+                          <input
+                            type="file"
+                            accept="image/*"
+                            className="hidden"
+                            disabled={uploadingPortfolio}
+                            onChange={(e) => void uploadPortfolioPhoto(e.target.files?.[0])}
+                          />
+                        </label>
+                      </div>
+                      {portfolio.length > 0 && (
+                        <div className="grid grid-cols-2 sm:grid-cols-3 gap-2.5">
+                          {portfolio.map((item, idx) => (
+                            <div key={idx} className="rounded-xl border border-slate-200 bg-slate-50 overflow-hidden flex flex-col">
+                              <div className="relative h-24 bg-slate-200">
+                                <img src={resolveMediaUrl(item.imageUrl)} alt={item.caption || 'Portfolio'} className="w-full h-full object-cover" />
+                                <button
+                                  type="button"
+                                  onClick={() => removePortfolioItem(idx)}
+                                  className="absolute top-1 end-1 p-1 rounded-lg bg-rose-600 text-white"
+                                >
+                                  <X className="w-3 h-3" />
+                                </button>
+                              </div>
+                              <input
+                                value={item.caption ?? ''}
+                                onChange={(e) => updatePortfolioCaption(idx, e.target.value)}
+                                placeholder={ar ? 'وصف الصورة' : 'Caption'}
+                                className="px-2 py-1 text-[11px] bg-white border-t border-slate-200"
+                              />
+                            </div>
+                          ))}
+                        </div>
+                      )}
+                    </div>
+
+                    {/* Booking Slots */}
+                    <div className="space-y-2">
+                      <div className="flex items-center justify-between">
+                        <label className="text-xs font-extrabold text-[#0F4C5C] flex items-center gap-1.5">
+                          <CalendarClock className="w-4 h-4" />
+                          <span>{ar ? 'مواعيد الحجز المتاحة' : 'Available Booking Slots'}</span>
+                        </label>
+                        <button type="button" onClick={addSlot} className="inline-flex items-center gap-1 text-xs font-extrabold text-[#0F4C5C] hover:underline cursor-pointer">
+                          <Plus className="w-3.5 h-3.5" />
+                          <span>{ar ? 'إضافة يوم' : 'Add Day'}</span>
+                        </button>
+                      </div>
+                      <div className="space-y-2">
+                        {slots.map((sl, idx) => (
+                          <div key={idx} className="grid grid-cols-2 sm:grid-cols-5 gap-2 items-center bg-slate-50 p-2 rounded-xl border border-slate-200/70">
+                            <select value={sl.day} onChange={(e) => updateSlot(idx, { day: e.target.value })} className="px-2 py-1.5 rounded-lg border border-slate-300 bg-white text-xs font-bold">
+                              {WEEK_DAYS.map((d) => (
+                                <option key={d} value={d}>{tDay(d, lang)}</option>
+                              ))}
+                            </select>
+                            <input type="time" value={sl.from} onChange={(e) => updateSlot(idx, { from: e.target.value })} className="px-2 py-1.5 rounded-lg border border-slate-300 bg-white text-xs" />
+                            <input type="time" value={sl.to} onChange={(e) => updateSlot(idx, { to: e.target.value })} className="px-2 py-1.5 rounded-lg border border-slate-300 bg-white text-xs" />
+                            <select value={sl.slotMinutes} onChange={(e) => updateSlot(idx, { slotMinutes: Number(e.target.value) })} className="px-2 py-1.5 rounded-lg border border-slate-300 bg-white text-xs">
+                              {[15, 20, 30, 45, 60].map((m) => (
+                                <option key={m} value={m}>{ar ? `كل ${m} د` : `Every ${m}m`}</option>
+                              ))}
+                            </select>
+                            <button type="button" onClick={() => removeSlot(idx)} className="p-1.5 rounded-lg bg-rose-50 text-rose-600 hover:bg-rose-100 justify-self-end cursor-pointer">
+                              <Trash2 className="w-3.5 h-3.5" />
+                            </button>
+                          </div>
+                        ))}
+                      </div>
+                    </div>
+
+                    {/* Limits & Wait time */}
+                    <div className="grid grid-cols-2 gap-3">
+                      <div>
+                        <label className="block text-xs font-bold text-slate-700 mb-1">
+                          {ar ? 'أقصى حجوزات يومياً' : 'Max Daily Bookings'}
+                        </label>
+                        <input
+                          type="number"
+                          min="1"
+                          value={maxDailyBookings}
+                          onChange={(e) => setMaxDailyBookings(e.target.value)}
+                          className="w-full px-3 py-2 rounded-xl border border-slate-300 text-xs"
+                        />
+                      </div>
+                      <div>
+                        <label className="block text-xs font-bold text-slate-700 mb-1">
+                          {ar ? 'مدة الانتظار (دقيقة)' : 'Expected Wait (min)'}
+                        </label>
+                        <input
+                          type="number"
+                          min="0"
+                          max="240"
+                          value={waitingTimeMinutes}
+                          onChange={(e) => setWaitingTimeMinutes(e.target.value)}
+                          className="w-full px-3 py-2 rounded-xl border border-slate-300 text-xs"
+                        />
+                      </div>
+                    </div>
+
+                    {/* Featured Toggle */}
+                    <label className="flex items-center gap-2.5 px-3.5 py-2.5 rounded-xl bg-amber-50/80 border border-amber-200 cursor-pointer">
+                      <input
+                        type="checkbox"
+                        checked={featured}
+                        onChange={(e) => setFeatured(e.target.checked)}
+                        className="w-4 h-4 accent-[#F59E0B] rounded"
+                      />
+                      <Star className={`w-4 h-4 ${featured ? 'fill-[#F59E0B] text-[#F59E0B]' : 'text-amber-600'}`} />
+                      <span className="text-xs font-extrabold text-amber-950">
+                        {ar ? 'تمييز الخدمة في قسم العروض المميزة' : 'Mark as Featured Offer'}
+                      </span>
+                    </label>
+                  </div>
+                )}
+              </div>
+
+              {error && (
+                <div className="p-3 rounded-xl bg-rose-50 border border-rose-200 text-rose-700 text-xs font-bold">
+                  {error}
+                </div>
+              )}
+            </div>
+
+            {/* Sticky Modal Footer */}
+            <div className="flex items-center justify-end gap-2.5 px-6 py-4 border-t border-slate-100 bg-slate-50/80">
+              <button
+                type="button"
+                onClick={() => setFormOpen(false)}
+                className="px-4 py-2.5 rounded-xl bg-white border border-slate-200 hover:bg-slate-100 text-slate-700 text-xs font-extrabold cursor-pointer"
+              >
+                {ar ? 'إلغاء' : 'Cancel'}
+              </button>
+              <LoadingButton
+                type="submit"
+                loading={submitting}
+                loadingText={editingId != null ? (ar ? 'جاري الحفظ...' : 'Saving...') : ar ? 'جاري النشر...' : 'Publishing...'}
+                className="px-6 py-2.5 rounded-xl bg-[#F59E0B] hover:bg-[#D97706] hover:text-white text-slate-950 font-extrabold text-sm shadow-sm"
+              >
+                {editingId != null ? (ar ? 'حفظ التعديلات' : 'Save Changes') : ar ? 'نشر الخدمة الآن' : 'Publish Service Now'}
+              </LoadingButton>
+            </div>
+          </form>
         </div>
       )}
 
