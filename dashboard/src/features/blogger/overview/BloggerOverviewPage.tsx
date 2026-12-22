@@ -37,13 +37,13 @@ export function BloggerOverviewPage() {
     let active = true;
     setLoading(true);
     Promise.all([
-      api.get<ApiResponse<{ wallet: WalletType }>>('/api/v1/blogger/wallet').catch(() => null),
+      api.get<ApiResponse<WalletType>>('/api/v1/blogger/wallet').catch(() => null),
       api.get<ApiResponse<AffiliateLinkSummary[]>>('/api/v1/blogger/links').catch(() => null),
       api.get<ApiResponse<{ totalReferralEarned: number }>>('/api/v1/partner-referrals/summary').catch(() => null),
     ])
       .then(([wRes, lRes, rRes]) => {
         if (!active) return;
-        if (wRes?.data?.data?.wallet) setWallet(wRes.data.data.wallet);
+        if (wRes?.data?.data) setWallet(wRes.data.data);
         if (lRes?.data?.data) setLinks(lRes.data.data);
         if (rRes?.data?.data?.totalReferralEarned != null) setReferralEarned(Number(rRes.data.data.totalReferralEarned));
       })
