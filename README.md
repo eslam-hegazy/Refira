@@ -5,221 +5,121 @@ Clinics pay a commission **only for confirmed, completed patient visits**.
 
 ---
 
-## Brand
+## Brand & Official Contact
 | Item | Value |
 |---|---|
-| Primary | Deep Teal `#0F4C5C` |
+| Primary Color | Deep Teal `#0F4C5C` |
 | Accent (CTAs) | Gold `#F59E0B` |
 | Backgrounds | `#FFFFFF`, `#F8FAFC` |
 | Font | Cairo / IBM Plex Sans Arabic |
-| Direction | RTL, Arabic-first (AR + EN supported) |
+| Direction | RTL, Arabic-first (Full AR + EN supported) |
+| Official Business Email | **Refira Business** — `businessrefira@gmail.com` |
+| Support WhatsApp | `01557888572` |
 
 ---
 
 ## Tech Stack
-- **Frontend:** React 19 (Vite) + Tailwind CSS v4 + TypeScript, React Router, React Hook Form + Zod, Axios
-- **Backend:** Java 21, Spring Boot 3.4.5 (Single Unified Backend in `backend/` on port `:8081`), Spring Data JPA, **MySQL 8**, Flyway (`V1`–`V5`), Spring Security + JWT (Access + `HttpOnly` Refresh Cookie with rotation), Role + Permission RBAC, Bucket4j Rate Limiting (Swagger/OpenAPI removed by design)
-- **Dashboard extras:** TanStack Table, Recharts, QR Scanner (`html5-qrcode`)
-- **Website extras:** QR Code generator (`qrcode.react` downloadable PNG + copyable booking code/OTP), 14-day Last-Click Affiliate Attribution
+- **Single Unified Frontend (`dashboard/`):** React 19 (Vite 6) + Tailwind CSS v4 + TypeScript, React Router v7, Framer Motion, React Hook Form + Zod, Axios (with 60s client-side GET cache & auto-invalidation on writes), Recharts, QR Scanner (`html5-qrcode`) & QR Generator (`qrcode.react`).
+  - Serves **all three experiences on one domain**:
+    1. **Landing Page** (`/`) with direct Entry CTAs and **Refira Business** Contact/Support Ticket form.
+    2. **Patient Website & Booking Marketplace** (`/explore`, `/offers`, `/offers/:offerToken`, `/clinics/:clinicToken`, `/clinics/:clinicToken/doctors/:doctorKey`, `/r/:refCode`, `/booking-success`, `/my-bookings`).
+    3. **Multi-Role Dashboard** (`/login`, `/register`, `/admin/*`, `/doctor/*`, `/blogger/*`, `/receptionist/*`).
+- **Single Unified Backend (`backend/`):** Java 21, Spring Boot 3.4.5, Spring Data JPA + JdbcTemplate SQL Aggregates, **PostgreSQL 16/18**, Flyway (`V1`–`V21`), Spring Security + JWT (Access + `HttpOnly` Refresh Cookie with rotation), Role + Permission RBAC, Bucket4j Rate Limiting, Spring Bounded TTL Cache, and Dual-Layer Image Compression (Client WebP + Server JPEG fallback).
+- **Production Hosting (Zero-Cost Starter Stack):**
+  - **Database:** **Neon.tech** (PostgreSQL 16/17) — *also includes `application-gcp.yml` for Google Cloud Run + Cloud SQL.*
+  - **Backend:** **Render.com** (Docker `backend/Dockerfile`, Java 21 Alpine JRE).
+  - **Frontend:** **Vercel** (`dashboard/` unified build with `SAMEORIGIN` headers for inline PDF viewing).
 
 ---
 
 ## Repository Layout
-Each part of Refira has its own clean, dedicated top-level folder:
 ```
 Refira/
-├── backend/                SINGLE Unified Spring Boot API (:8081, MySQL 8, Flyway V1–V5, NO Swagger)
+├── backend/                SINGLE Unified Spring Boot API (:8081, PostgreSQL, Flyway V1–V21)
 │   ├── src/main/java/com/refira/
-│   │   ├── landing/        Pre-launch leads API (/api/v1/public/leads)
-│   │   ├── dashboard/      Auth, RBAC, Admin, Doctor, Receptionist, Blogger, Finance, Uploads
-│   │   └── website/        Public offers, clinic profiles, /r/{refCode}, public bookings
-│   ├── Dockerfile          Railway production container (Java 21)
-│   └── pom.xml             Artifact: com.refira:refira-backend
+│   │   ├── landing/        Public leads & contact API
+│   │   ├── dashboard/      Auth, RBAC, Admin, Doctor, Receptionist, Blogger, Finance, Uploads, Telegram Bot, AI CV Parser
+│   │   ├── website/        Public offers, clinic profiles, doctor digital CVs, /r/{refCode}, public bookings, My Bookings
+│   │   └── superadmin/     Isolated Super Admin AI Social Agent module
+│   ├── Dockerfile          Production container (Java 21 Alpine, container-aware RAM)
+│   └── pom.xml             Artifact: com.refira:refira-backend (PostgreSQL + Flyway)
 │
-├── database/               Dedicated MySQL 8 Database folder
-│   ├── migrations/         Ordered Flyway SQL migrations (V1–V5)
-│   ├── schema/             full_schema_mysql8.sql (ready for MySQL Workbench)
-│   ├── scripts/            start-local-mysql.ps1, reset-local-db.sql, sync-migrations.ps1
-│   └── README.md           Full 17-table reference & MySQL Workbench setup
+├── dashboard/              SINGLE Unified Frontend (Landing + Patient Website + Multi-Role Dashboard, :5175)
+│   └── src/features/
+│       ├── landing/        Landing page (/), Refira Business Contact Ticket section
+│       ├── website/        Patient Marketplace (/explore, /offers, /clinics, /my-bookings, /r/:refCode)
+│       ├── auth/           Unified /login and /register (?role=DOCTOR|BLOGGER)
+│       ├── admin/          Overview, Approvals, Clinics & Strikes, Bookings, Finance, Settings, Medicines (Future Plan), AI Social Agent
+│       ├── doctor/         Overview, Simplified Quick-Publish Services, Clinic Profile & Verified Doctor Roster (CV + ID), Staff, Billing
+│       ├── blogger/        Overview, Marketplace, Clinic & Service Referral Links, Wallet & Saved Accounts, Partner Referrals
+│       └── receptionist/   Per-Doctor & Clinic Bookings Queue, QR + Manual OTP Check-in
 │
-├── landing/                Phase 1 — Pre-launch Landing Page (React/Vite :5173)
-├── website/                Phase 3 — Public Marketplace & Patient Booking (React/Vite :5174)
-├── dashboard/              Phase 2 — Multi-Role Portal: Admin/Doctor/Reception/Blogger (React/Vite :5175)
-├── mobile/                 Phase 4 (Future) — React Native / Expo app
+├── database/migrations/    Synced PostgreSQL Flyway SQL migrations (V1–V21)
+├── landing/                Legacy standalone landing workspace (merged into dashboard/)
+├── website/                Legacy standalone website workspace (merged into dashboard/)
 ├── brand/                  Logo files & brand guidelines
-├── docs/                   Deployment guide (DEPLOY.md), API contracts, architecture
-├── infra/                  Nginx configs & deploy scripts
+├── docs/                   Deployment & architecture docs
 └── README.md
 ```
 
 ---
 
-## Database Ownership (MySQL 8 — Single Schema `refira`)
-One unified backend (`backend/`) owns the entire MySQL 8 schema **`refira`** using the default Flyway history table (`flyway_schema_history`) — preserving Railway's existing `V1` checksum with zero downtime. All SQL migrations, combined schema, and local MySQL Workbench helper scripts live in [`database/`](database/README.md):
-- **`V1__create_landing_tables.sql`:** `landing_leads`, `landing_lead_social_accounts`
-- **`V2__create_core_tables.sql`:** `platform_settings`, `users`, `refresh_tokens`, `clinics`, `clinic_staff`, `services`, `affiliate_links`, `bookings`, `booking_audit_logs`, `clinic_violations`, `wallets`, `ledger_transactions`, `clinic_settlements`, `payout_requests`
-- **`V3__clinic_profile_media_and_phones.sql`:** clinic `location_url`, `image_url`, `additional_phones`
-- **`V4__settlement_and_payout_transfer_details.sql`:** `clinic_settlements.sender_account`, `payout_requests.receipt_url`
-- **`V5__service_slots_wait_time_and_doctors.sql`:** `services.waiting_time_minutes`, `available_slots`, `performing_doctors`
+## Database Schema & PostgreSQL Migrations (`V1`–`V21`)
+All schema changes are managed automatically by Flyway (`backend/src/main/resources/db/migration/`):
+- **`V1`–`V5`:** Landing leads, core RBAC/clinic/service/affiliate/booking/ledger/settlement/payout tables, clinic media/location, transfer details, booking slots & performing doctors.
+- **`V6`–`V10`:** Persistent `uploaded_files` table (survives ephemeral container redeploys), featured offers, clinic verification documents, password reset/temp password flows, Super Admin AI Social Agent tables.
+- **`V11`–`V15`:** Partner referral tiers & blogger commission tiers, clinic-wide referral links (`service_id` nullable), clinic before/after portfolio posts, owner & doctor National ID cards (front & back), soft-delete (`deleted_at`) & email release.
+- **`V16`–`V20`:** Specialty & clinic profile enhancements, Saved Wallets (`InstaPay` / `Vodafone Cash`), Doctor CV parsing metadata & digital profile fields, per-doctor booking assignment, and Free Telegram Bot notifications (`@RefiraNotifyBot`).
+- **`V21`:** PostgreSQL composite performance indexes (`bookings`, `clinic_settlements`, `payout_requests`, `services`, `clinics`, `users`) paired with SQL aggregate queries (eliminating full-table scans) and 60s multi-layer caching.
 
 ---
 
-## Authentication, Registration & Extensible Roles (RBAC)
-- **Login:** Single unified `/login` screen using **Email + Password** (`POST /api/v1/auth/login`). The backend resolves the user's role/permissions from the database and the frontend auto-redirects to the matching workspace.
-- **Registration:**
-  - **Doctor & Blogger:** Can either be converted/approved by Admin from `landing_leads` (with a temporary password and `must_change_password = true`) **or** self-register via `/register` (2 tabs: Doctor/Clinic | Blogger) into `PENDING_APPROVAL` status until verified by Admin.
-  - **Receptionist:** Never self-registers; created directly by the **Doctor** inside `doctor/staff` and automatically bound to the doctor's `clinic_id`.
-  - **Admin / Internal Staff:** Seeded or created by `SUPER_ADMIN` only.
-- **Extensible RBAC:** Built with Role + granular Permissions (`@PreAuthorize`) so adding future roles (e.g., `FINANCE_ADMIN`, `SUPPORT_AGENT`, `CLINIC_MANAGER`) requires zero architectural refactoring.
-- **Current 4 Core Roles (+ Built-in `FINANCE_ADMIN` & `SUPPORT_AGENT`):**
-  1. **`SUPER_ADMIN`:** Reviews Landing leads & approves/converts accounts, approves clinics (with `license_number` verification & credit limit control) & service price/commission changes, creates internal staff (`FINANCE_ADMIN`/`SUPPORT_AGENT`), manages **Platform Profit & Cashflow Dashboard** (money in vs. money out, net cashflow, date range & custom date filters, daily chart), configures **Commission Split** (`platform_fee_percent` + `min_blogger_commission_percent` with live split simulator), reviews **Anti-Bypass Risk Alerts**, clinic strikes (with optional `FORCE_COMPLETED` booking), **Bookings & Audit Logs**, and inspects detailed clinic settlements & blogger payouts with inline **JWT-protected receipt screenshot previews**.
-  2. **`DOCTOR` (Clinic Owner):** Manages full **Clinic Profile** (Google Maps `location_url`, **required** clinic photo upload, multiple phone numbers, pause/resume bookings), creates/edits/pauses `services` (price, `max_daily_bookings`, **blogger commission % >= Admin's minimum floor**, **booking slots**, **expected waiting time**, and **performing doctors**), manages `clinic_staff` (Receptionists), views **all Receptionist bookings/call notes**, tracks **KPIs (including Confirmed Appointments after WhatsApp/Phone)**, **Clinic Cashflow Summary** (Money In / Commissions / Paid Settlements / Net Profit), and Recharts trend graph, and submits InstaPay/E-Wallet settlements with **sender account + required receipt screenshot**.
-  3. **`RECEPTIONIST`:** Mobile-friendly `Bookings Queue` for their clinic only; prominent **"Amount to Collect from Patient"** badge on every booking card and inside the Check-in modal; quick call (`tel:`) & normalized WhatsApp follow-up buttons; updates follow-up status (`NEW` -> `CONTACTED` -> `CONFIRMED` / `NO_SHOW` / `CANCELLED`) & notes; confirms arrival via **QR Code scan** OR **manual booking code + OTP entry**. Cannot view clinic financials or other clinics.
-  4. **`BLOGGER`:** Browses approved `Marketplace` offers (showing waiting time, available slots, and performing doctors), opens full **Clinic Profile Modal** (photo, verified badge, address, map link, phone numbers, approved services), generates referral links & copyable promo codes, inspects **per-link analytics & weekly/monthly Recharts graph** (**without patient PII**), tracks **Wallet Cashflow** (`totalEarned`, `totalWithdrawn`, `pending_balance`, `available_balance`, `locked_balance`) + **In/Out Ledger filters**, and requests partial or full payouts.
-- **Full AR / EN Localization:** All statuses, roles, specialties, payment methods, settings titles/descriptions, and currency (`ج.م` / `EGP`) switch cleanly between Arabic (RTL) and English (LTR).
+## Key Features Implemented
+
+### 1. Unified Navigation & Branding
+- Single domain serves Landing (`/`), Patient Website (`/explore`), and Multi-Role Dashboard (`/login`, `/admin`, `/doctor`, `/blogger`, `/receptionist`).
+- Prominent **"ابدأ الآن / دخول"** and **"تصفح العيادات والعروض"** buttons in Landing Navbar & Hero, plus a 1-click **"تصفح موقع المرضى والعروض"** shortcut inside the Dashboard sidebar.
+- Early-access/waitlist copy removed; replaced with a **Refira Business** (`businessrefira@gmail.com`) Contact & Support Ticket section.
+
+### 2. Super Admin Dashboard
+- **Real-Time Overview & Finance Analytics:** Single-query overview KPIs and SQL-aggregated finance charts (money in vs. money out, platform profit, receivables, payables) with 60s caching.
+- **Inline Document & PDF Reviewer:** View Doctor verification PDFs, National ID cards (front & back), and payment receipts directly inline or in a fullscreen in-app preview modal without forced downloads.
+- **Full Partner Control:** Approve/suspend accounts, edit doctor emails, issue temporary passwords, soft-delete/archive clinics (releasing emails for re-registration), and export PostgreSQL backups (`restore-postgres.sql`).
+- **Medicines & Products Store (Future Plan):** Dedicated `/admin/medicines` roadmap tab (`قريباً`) showcasing Phase 2 expansion.
+
+### 3. Doctor & Clinic Experience
+- **Simplified Quick-Publish Services Modal:** Publish a service in 20 seconds (Title, Specialty, Offer/Original Price with auto-discount %, quick Blogger Commission presets `12%/15%/20%/25%` with live Clinic Net calculator, and 1-click doctor pills), with optional collapsible drawer for Booking Slots, Before/After Portfolio, Description, Wait Time, and Featured toggle.
+- **Verified Clinic Doctor Roster & AI CV Parser:** Add doctors manually or by uploading a PDF CV (parsed via Gemini AI) with front/back National ID verification; generates a public interactive **Doctor Digital CV Profile** with portfolio & services slider.
+- **Per-Doctor Booking Queue & Telegram Alerts:** Assign bookings to specific doctors, filter bookings per doctor, and receive instant free notifications via `@RefiraNotifyBot`.
+- **Saved Wallets & Billing:** Save InstaPay / Vodafone Cash accounts for fast settlement submissions.
+
+### 4. Blogger / Creator Experience
+- **Whole-Clinic & Single-Service Links:** Generate one permanent link per service OR a clinic-wide referral link (earning commission on whichever service the patient books) with 1-click social sharing.
+- **Partner Referral Program & Instant Withdrawals:** Multi-tier partner referral commissions (`1.5%` on referred bloggers, `0.5%` on referred clinics) and anytime withdrawals with saved InstaPay/Vodafone Cash wallets.
+
+### 5. Patient Website & Performance
+- **Specialty-First Clinic & Offer Browsing:** Filter by specialty/city, inspect Before/After case stories, view Doctor Digital CVs, book without creating an account, receive downloadable QR Code + OTP, and track all past/upcoming appointments anytime via **"حجوزاتي" (`/my-bookings`)** using phone number.
+- **Dual-Layer Image Compression:** Client-side adaptive WebP compression (`<= 960px`, ~20–50 KB per photo) + server-side Java `ImageIO` JPEG safety-net compressor so PostgreSQL storage stays ultra-compact.
 
 ---
 
-## Booking Lifecycle, Single-Service Referral Links & Dual Check-in (QR + Manual Code)
-1. **Single-Service Direct Referral Link:**
-   - A Blogger selects **one specific approved service** from a verified clinic and generates an idempotent link bound to `(blogger_user_id, service_id, clinic_id)` (1 active link per blogger per service).
-   - Shareable short URL: `/r/{refCode}` → server validates `refCode` and redirects strictly to the internal offer page `/offers/{serviceId}?ref={refCode}` (**no open redirect**), so anyone who clicks lands directly on that exact service ready to book.
-   - **Live Eligibility Checks:** Both link resolution and booking creation verify that the `affiliate_link`, `blogger`, `service` (`APPROVED` + `ACTIVE`), and `clinic` (`ACTIVE` + within `credit_limit` + under `max_daily_bookings`) are all active.
-2. **Attribution & Click Integrity:**
-   - Click is deduplicated (`IP + User-Agent + affiliate_link_id` per 30 min) and rate-limited.
-   - Attribution is stored (**Last-Click Attribution**, default 14 days; manual promo code takes priority). All prices, commissions, and `blogger_id` are resolved **strictly server-side** from `refCode` (client cannot tamper with amounts or attribution).
-3. **Fast Patient Booking & Immutable Snapshot:**
-   - Patient books on the Website (name + phone + preferred date — **no patient account required**).
-   - Backend locks an **immutable snapshot** (`price_snapshot`, `blogger_commission_percent`, `blogger_commission_amount`, `platform_fee_amount`) and generates:
-     - `booking_code` (human-readable, e.g., `REF-482910`) + `otp_code` (6 digits) for manual entry
-     - `qr_token` (random 32-byte/UUID token containing **zero PII**) rendered as a downloadable **QR Code**
-4. **Follow-up & Dual Check-in:**
-   - Receptionist follows up by phone/WhatsApp (`NEW` -> `CONTACTED` -> `CONFIRMED`).
-   - On arrival, Receptionist confirms via **camera QR scan** OR **manual `booking_code` + `otp_code`** (`POST /api/v1/bookings/check-in`) -> booking becomes `COMPLETED` (with `Pessimistic Lock` + tenant verification + max 5 OTP attempts).
-
----
-
-## Financial Model & Egyptian Payment Flow (InstaPay & E-Wallets)
-- **Dynamic Commission + Admin Floor:** Doctor sets blogger commission % per service; Backend & Frontend reject any value below `platform_settings.min_blogger_commission_percent` (e.g., `10%`). Refira's fee is configured separately via `platform_fee_percent`.
-- **Clinic Settlements / Top-ups (every 1–2 days):**
-  - Payment methods: **InstaPay (`INSTAPAY`)** and **Egyptian E-Wallets (`E_WALLET`: Vodafone/Orange/Etisalat/WE)**.
-  - Each clinic has a `credit_limit` & `current_debt` (and optional `prepaid_balance`). Exceeding `credit_limit` auto-pauses the clinic's offers until settled.
-  - Doctor transfers funds and submits a settlement request (method + amount + `transfer_reference` / `receipt_url`) -> Admin verifies and approves.
-  - **Escrow Release:** When Admin approves a clinic settlement, the linked bloggers' commissions move from `pending_balance` -> `available_balance` (no blogger payout is unlocked before clinic collection).
-- **Blogger Wallet & Withdrawals (weekly / on-demand):**
-  - 3 balances per wallet: `pending_balance`, `available_balance`, `locked_balance`.
-  - Blogger can request a **partial or full withdrawal** (`>= min_payout_amount`) via **InstaPay** or **E-Wallet**.
-  - Requested amount moves immediately to `locked_balance` (prevents double-withdrawal). Admin transfers within **1–2 days** and marks paid (or rejects with reason, unlocking back to `available_balance`).
-- **Immutable Ledger:** Every financial event is recorded in `ledger_transactions` (supports `REVERSAL` entries, never hard deletes).
-
----
-
-## Anti-Bypass (Strikes) & Security Guardrails
-- **Anti-Bypass Detection:** Scheduled job monitors abnormal `NO_SHOW` / `CANCELLED` / `EXPIRED` rates per clinic and raises an Admin risk alert (**never auto-strikes without Admin verification**, preventing competitor fake-booking sabotage).
-- **Graduated Clinic Strikes (`clinic_violations`):**
-  1. Strike 1 (`WARNING`): official warning + Admin can `FORCE_COMPLETED` proven bypassed bookings.
-  2. Strike 2 (`RESTRICTED`): reduced `credit_limit` & lower marketplace ranking.
-  3. Strike 3 (`SUSPENDED`): automatic clinic suspension, offers hidden from Website, new affiliate links blocked until Admin reinstatement.
-- **Endpoint Security, Rate Limiting & Abuse Prevention:**
-  - **Default-Deny RBAC:** Every non-public endpoint requires JWT + explicit `@PreAuthorize` permission check; never expose JPA entities (use Java `record` DTOs with strict Bean Validation to prevent mass-assignment).
-  - **Per-Endpoint Rate Limiting (Bucket4j — IP & User-scoped):**
-    - `POST /api/v1/auth/login` & `/register`: strict IP + email rate limit (e.g., 5/min) + temporary lockout on repeated failed logins + generic error messages (prevents brute-force & email enumeration).
-    - `POST /api/v1/bookings/check-in`: strict per-user rate limit (e.g., 10/min) + max 5 failed OTP attempts per booking.
-    - `POST /api/v1/public/bookings`: strict IP rate limit (e.g., 5/min, 10/hour) + honeypot + duplicate phone/service cooldown.
-    - `GET /api/v1/public/r/{refCode}`: rate-limited + 30-min click deduplication.
-    - Authenticated write endpoints (links, payouts, settlements, services): per-user rate limits to prevent flooding/abuse.
-  - **Strict IDOR / Tenant Isolation:** `clinic_id` and `user_id` are always resolved from the verified JWT, never trusted from request payloads or path params; verified with dedicated cross-tenant security tests.
-  - **Auth Hardening:** Short-lived Access JWT (15m) + `HttpOnly; Secure; SameSite=Lax` Refresh Cookie with token rotation (reuse revokes all user sessions) + instant revocation when a user/receptionist is deactivated + `must_change_password` on first login for Admin-created accounts.
-  - **HTTP & Upload Hardening:** Exact CORS origin allowlist (no `*` with credentials), security headers (`X-Content-Type-Options: nosniff`, `X-Frame-Options: DENY`, `HSTS`, no stack traces in responses), receipt/image uploads validated by MIME + magic bytes (JPG/PNG/WebP, max 5MB, UUID filenames).
-  - **Fraud Guards:** Self-referral phone block, duplicate phone/service cooldown, repeat-patient commission policy (configurable in `platform_settings`), Admin re-approval on price/commission edits, **Soft Delete only** (`ACTIVE`/`PAUSED`/`ARCHIVED`).
-
----
-
-## Responsive & Cross-Browser Requirements (all frontends)
-No native mobile app for now. Every frontend must work seamlessly on phones, tablets, and desktops.
-
-**Approach:** Mobile-first Tailwind. Design for 360px first, then scale up (`sm` 640px, `md` 768px, `lg` 1024px, `xl` 1280px, `2xl` 1536px).
-**Supported browsers** (last 2 versions): Chrome, Firefox, Safari (macOS + iOS), Edge, Samsung Internet, Opera.
-
-**Rules:**
-- Touch targets >= 44x44px; no hover-only interactions.
-- Sticky navbar collapses into a hamburger drawer below `lg`.
-- Dashboard tables switch to stacked cards on mobile; sidebar becomes an off-canvas drawer.
-- Use `dvh` units with `vh` fallback; inputs use proper types (`tel`, `email`, `number`) with font-size >= 16px (prevents iOS zoom).
-- Full RTL support via Tailwind logical properties (`ms-`, `me-`, `ps-`, `pe-`, `start-`, `end-`).
-- PWA-ready (`manifest.webmanifest` + icons).
-
----
-
-## Conventions
-
-### Frontend (feature-based)
-```
-src/
-├── app/          router, providers, route guards
-├── pages/        route-level screens (thin, compose features)
-├── features/     business features: components + hooks + api per feature
-├── components/   shared UI (ui/ primitives, layout/, common/, tables/, charts/)
-├── services/api/ axios instance + endpoint clients
-├── hooks/        shared hooks
-├── store/        global state (auth, affiliate ref, etc.)
-├── lib/          validators (zod), permissions, constants, utils
-├── assets/       images, icons, fonts
-└── styles/       tailwind & global css
-```
-The landing page uses `sections/` instead of `pages/` + `features/` because it is a single page.
-
-### Backend (package-by-feature)
-```
-com.refira.<app>/
-├── <feature>/
-│   ├── controller/   REST endpoints only, no business logic
-│   ├── service/      business logic & transactions
-│   ├── repository/   Spring Data JPA
-│   ├── entity/       JPA entities
-│   ├── dto/          request/response records (never expose entities)
-│   └── mapper/       entity <-> dto
-├── config/           CORS, beans, OpenAPI
-├── security/         (dashboard) JWT, filters, tenant isolation, RBAC
-└── common/           exceptions + global handler, API response wrapper, audit, rate limiting
-```
-
----
-
-## Local Run (Unified Backend on MySQL 8 + All Frontends)
-1. Start local **MySQL 8** on port `3306` (either via Windows Service or the helper script in `database/scripts/`):
-```powershell
-.\database\scripts\start-local-mysql.ps1
-```
-   - Open in **MySQL Workbench**: `127.0.0.1:3306` | user `root` | password `123456` | schema `refira` (auto-created).
-2. Start the **single unified backend** on port `8081` (auto-runs Flyway `V1`–`V5` and seeds demo accounts when `DEMO_SEED_ENABLED=true`):
-```powershell
-cd backend
-mvn spring-boot:run
-```
-3. Start any or all of the 3 frontends (all Vite dev proxies point to `http://localhost:8081`):
-```powershell
-# Landing (:5173)
-cd landing; npm install; npm run dev
-
-# Public Marketplace Website (:5174)
-cd website; npm install; npm run dev
-
-# Multi-Role Dashboard (:5175)
-cd dashboard; npm install; npm run dev
-```
-- **Landing:** `http://localhost:5173` | **Website:** `http://localhost:5174` | **Dashboard:** `http://localhost:5175/login` | **Health:** `http://localhost:8081/actuator/health`
-- **Seeded Demo Accounts (when `DEMO_SEED_ENABLED=true`):**
-  - `SUPER_ADMIN`: `admin@refira.com` / `Admin@123456`
-  - `DOCTOR`: `doctor@refira.com` / `Doctor@123456`
-  - `RECEPTIONIST`: `reception@refira.com` / `Reception@123456`
-  - `BLOGGER`: `blogger@refira.com` / `Blogger@123456`
-  - Sample Check-in Codes: `REF-100003` (OTP `333333`) & `REF-100001` (OTP `111111`).
-
----
-
-## Build Phases
-1. **Phase 1 — Landing (LIVE):** Pre-launch lead collection for clinics & bloggers (`landing/` + unified `backend/` + MySQL 8 in `database/`).
-2. **Phase 2 — Dashboard (IMPLEMENTED):** Unified MySQL 8 schema (`V1`–`V5` Flyway), Auth & extensible RBAC, Admin profit/cashflow dashboard, commission split calculator, leads/approvals/settings/anti-bypass risk alerts/strikes/audit logs, Doctor profile (photo/location/phones), services (slots/wait time/performing doctors), confirmed appointments, cashflow & charts, Receptionist bookings queue (collection amount + QR/OTP check-in), Blogger marketplace + clinic profile modal + link analytics + wallet cashflow & ledger, and Clinic InstaPay/E-Wallet settlements with receipt screenshot proof (`dashboard/`).
-3. **Phase 3 — Website (IMPLEMENTED):** Public marketplace (`website/`), offers search & filters, offer details with slot picker, waiting time & performing doctors, public clinic profile, `/r/:refCode` 14-day Last-Click attribution, fast patient booking, and downloadable QR Code + manual booking code/OTP confirmation page.
-4. **Phase 4 — Mobile (Future):** React Native / Expo app (`mobile/`) consuming the same unified REST APIs.
+## Local Development
+1. **PostgreSQL:** Create database `refira` (local dev default `jdbc:postgresql://localhost:5432/refira`, or pass `DATABASE_URL`).
+2. **Backend (`:8081`):**
+   ```powershell
+   cd backend
+   $env:DATABASE_URL="jdbc:postgresql://localhost:5432/refira"
+   $env:DATABASE_USERNAME="postgres"
+   $env:DATABASE_PASSWORD="your_password"
+   $env:DEMO_SEED_ENABLED="false"
+   .\mvnw.cmd spring-boot:run
+   ```
+3. **Unified Frontend (`:5175`):**
+   ```powershell
+   cd dashboard
+   npm install
+   npm run dev
+   ```
+   - Landing: `http://localhost:5175/`
+   - Patient Website: `http://localhost:5175/explore`
+   - Login / Dashboard: `http://localhost:5175/login` (Default local Super Admin: `admin@refira.com` / `Admin@123456`)
