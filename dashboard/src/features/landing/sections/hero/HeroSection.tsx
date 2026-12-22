@@ -12,6 +12,7 @@ import {
   ShieldCheck,
   Sparkles,
   Stethoscope,
+  Store,
   TrendingUp,
 } from 'lucide-react';
 import { useLanguage } from '../../context/LanguageContext';
@@ -74,28 +75,39 @@ export function HeroSection({ onSelectLeadType }: HeroSectionProps) {
             </p>
 
             <div className="mt-8 space-y-3">
-              {/* Primary Hero CTA — Direct Entry to Dashboard / Login */}
-              <button
-                type="button"
-                onClick={() => navigate(user ? getHomeRouteForRole(user.role) : '/login')}
-                className="w-full sm:w-auto inline-flex items-center justify-center gap-3 min-h-[58px] px-8 py-4 text-base sm:text-lg font-black text-white bg-gradient-to-l from-[#0F4C5C] to-[#136074] hover:from-[#0A3743] hover:to-[#0F4C5C] rounded-2xl shadow-lg shadow-[#0F4C5C]/25 transition-all cursor-pointer"
-              >
-                {user ? (
-                  <LayoutDashboard className="w-5 h-5 text-[#FCD34D]" />
-                ) : (
-                  <LogIn className="w-5 h-5 text-[#FCD34D]" />
-                )}
-                <span>
-                  {user
-                    ? lang === 'ar'
-                      ? 'الدخول إلى لوحة التحكم'
-                      : 'Open Your Dashboard'
-                    : lang === 'ar'
-                      ? 'ابدأ الآن — تسجيل الدخول للوحة التحكم'
-                      : 'Start Now — Sign In to Dashboard'}
-                </span>
-                <ArrowIcon className="w-5 h-5 text-[#FCD34D]" />
-              </button>
+              {/* Primary Hero CTA — Direct Entry to Dashboard / Login + Explore Clinics */}
+              <div className="flex flex-col sm:flex-row items-stretch sm:items-center gap-3">
+                <button
+                  type="button"
+                  onClick={() => navigate(user ? getHomeRouteForRole(user.role) : '/login')}
+                  className="inline-flex items-center justify-center gap-2.5 min-h-[56px] px-7 py-3.5 text-base font-black text-white bg-gradient-to-l from-[#0F4C5C] to-[#136074] hover:from-[#0A3743] hover:to-[#0F4C5C] rounded-2xl shadow-lg shadow-[#0F4C5C]/25 transition-all cursor-pointer"
+                >
+                  {user ? (
+                    <LayoutDashboard className="w-5 h-5 text-[#FCD34D]" />
+                  ) : (
+                    <LogIn className="w-5 h-5 text-[#FCD34D]" />
+                  )}
+                  <span>
+                    {user
+                      ? lang === 'ar'
+                        ? 'الدخول إلى لوحة التحكم'
+                        : 'Open Your Dashboard'
+                      : lang === 'ar'
+                        ? 'ابدأ الآن / دخول'
+                        : 'Start Now / Sign In'}
+                  </span>
+                  <ArrowIcon className="w-5 h-5 text-[#FCD34D]" />
+                </button>
+
+                <button
+                  type="button"
+                  onClick={() => navigate('/explore')}
+                  className="inline-flex items-center justify-center gap-2.5 min-h-[56px] px-6 py-3.5 text-base font-black text-[#0F4C5C] bg-[#EAF4F6] hover:bg-[#D5EBF0] border-2 border-[#0F4C5C]/20 rounded-2xl transition-all cursor-pointer"
+                >
+                  <Store className="w-5 h-5 text-[#F59E0B]" />
+                  <span>{lang === 'ar' ? 'تصفح العيادات والعروض' : 'Explore Clinics & Offers'}</span>
+                </button>
+              </div>
 
               {/* Secondary Role Sign-Up Actions */}
               <div className="flex flex-col sm:flex-row items-stretch sm:items-center gap-3">

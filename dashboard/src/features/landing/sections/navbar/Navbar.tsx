@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react';
-import { useNavigate } from 'react-router-dom';
-import { ArrowLeft, ArrowRight, Globe, LayoutDashboard, LogIn, Menu, UserPlus, X } from 'lucide-react';
+import { Link, useNavigate } from 'react-router-dom';
+import { ArrowLeft, ArrowRight, Globe, LayoutDashboard, LogIn, Menu, Store, UserPlus, X } from 'lucide-react';
 import { AnimatePresence, motion } from 'framer-motion';
 import { RefiraLogo } from '../../components/common/RefiraLogo';
 import { useLanguage } from '../../context/LanguageContext';
@@ -61,6 +61,13 @@ export function Navbar() {
 
           {/* Desktop Navigation */}
           <nav className="hidden lg:flex items-center gap-1" aria-label="Main navigation">
+            <Link
+              to="/explore"
+              className="inline-flex items-center gap-1.5 px-3 py-2 text-sm font-extrabold text-[#0F4C5C] bg-[#EAF4F6] hover:bg-[#D5EBF0] rounded-lg transition-colors whitespace-nowrap"
+            >
+              <Store className="w-4 h-4 text-[#F59E0B]" />
+              <span>{lang === 'ar' ? 'العيادات والعروض' : 'Explore Clinics'}</span>
+            </Link>
             {t.nav.links.map((link) => (
               <a
                 key={link.href}
@@ -151,6 +158,14 @@ export function Navbar() {
             className="lg:hidden overflow-hidden bg-white border-t border-slate-200 shadow-lg"
           >
             <div className="px-4 pt-3 pb-5 space-y-1">
+              <Link
+                to="/explore"
+                onClick={() => setMenuOpen(false)}
+                className="flex items-center gap-2 min-h-[44px] px-3.5 rounded-xl text-base font-extrabold text-[#0F4C5C] bg-[#EAF4F6] hover:bg-[#D5EBF0] transition-colors mb-1"
+              >
+                <Store className="w-4 h-4 text-[#F59E0B]" />
+                <span>{lang === 'ar' ? 'تصفح العيادات والعروض' : 'Explore Clinics & Offers'}</span>
+              </Link>
               {t.nav.links.map((link) => (
                 <a
                   key={link.href}

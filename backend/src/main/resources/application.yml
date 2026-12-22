@@ -53,7 +53,7 @@ management:
 
 refira:
   trust-proxy: ${TRUST_PROXY:false}
-  website-base-url: ${WEBSITE_BASE_URL:http://localhost:5174}
+  website-base-url: ${WEBSITE_BASE_URL:http://localhost:5175}
   dashboard-base-url: ${DASHBOARD_BASE_URL:http://localhost:5175}
   dashboard-media-base-url: ${PUBLIC_BASE_URL:http://localhost:8081}
   cors:

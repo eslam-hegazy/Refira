@@ -1,6 +1,6 @@
 import { useState, type ReactNode } from 'react';
-import { NavLink, useNavigate } from 'react-router-dom';
-import { Globe, KeyRound, LogOut, Menu, X } from 'lucide-react';
+import { Link, NavLink, useNavigate } from 'react-router-dom';
+import { ExternalLink, Globe, KeyRound, LogOut, Menu, Store, X } from 'lucide-react';
 import { RefiraLogo } from '../common/RefiraLogo';
 import { LoadingButton, Spinner } from '../ui/Spinner';
 import { PasswordInput } from '../ui/PasswordInput';
@@ -115,6 +115,17 @@ export function DashboardShell({ navItems, children }: DashboardShellProps) {
       </nav>
 
       <div className="p-4 border-t border-white/10 space-y-2">
+        <Link
+          to="/explore"
+          onClick={() => setDrawerOpen(false)}
+          className="w-full flex items-center justify-between gap-2 px-3.5 py-2.5 rounded-xl bg-white/10 hover:bg-[#F59E0B] hover:text-slate-950 text-white text-xs font-extrabold transition-colors"
+        >
+          <span className="inline-flex items-center gap-2">
+            <Store className="w-4 h-4 shrink-0" />
+            <span>{lang === 'ar' ? 'تصفح موقع المرضى والعروض' : 'Patient Website & Offers'}</span>
+          </span>
+          <ExternalLink className="w-3.5 h-3.5 shrink-0 opacity-80" />
+        </Link>
         <div className="px-3 py-2 rounded-xl bg-white/10">
           <p className="text-sm font-bold truncate">{user?.fullName}</p>
           <p className="text-xs text-white/70 truncate">{user?.email}</p>

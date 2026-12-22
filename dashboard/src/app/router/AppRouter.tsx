@@ -1,6 +1,14 @@
 import { BrowserRouter, Navigate, Route, Routes } from 'react-router-dom';
 import { ProtectedRoute } from '../guards/ProtectedRoute';
 import { LandingHomePage } from '../../features/landing/LandingHomePage';
+import { HomePage as WebsiteHomePage } from '../../features/website/pages/home/HomePage';
+import { OffersPage } from '../../features/website/pages/offers/OffersPage';
+import { OfferDetailsPage } from '../../features/website/pages/offer-details/OfferDetailsPage';
+import { BookingSuccessPage } from '../../features/website/pages/booking-success/BookingSuccessPage';
+import { MyBookingsPage } from '../../features/website/pages/my-bookings/MyBookingsPage';
+import { ClinicProfilePage } from '../../features/website/features/clinics/ClinicProfilePage';
+import { DoctorPublicProfilePage } from '../../features/website/features/clinics/DoctorPublicProfilePage';
+import { ReferralRedirectPage } from '../../features/website/features/affiliate-tracking/ReferralRedirectPage';
 import { LoginPage } from '../../features/auth/LoginPage';
 import { RegisterPage } from '../../features/auth/RegisterPage';
 import { AdminLayout } from '../../features/admin/AdminLayout';
@@ -32,6 +40,14 @@ export function AppRouter() {
     <BrowserRouter>
       <Routes>
         <Route path="/" element={<LandingHomePage />} />
+        <Route path="/explore" element={<WebsiteHomePage />} />
+        <Route path="/offers" element={<OffersPage />} />
+        <Route path="/offers/:offerToken" element={<OfferDetailsPage />} />
+        <Route path="/clinics/:clinicToken" element={<ClinicProfilePage />} />
+        <Route path="/clinics/:clinicToken/doctors/:doctorKey" element={<DoctorPublicProfilePage />} />
+        <Route path="/r/:refCode" element={<ReferralRedirectPage />} />
+        <Route path="/booking-success" element={<BookingSuccessPage />} />
+        <Route path="/my-bookings" element={<MyBookingsPage />} />
         <Route path="/login" element={<LoginPage />} />
         <Route path="/register" element={<RegisterPage />} />
 
