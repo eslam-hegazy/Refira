@@ -9,7 +9,7 @@ CREATE TABLE platform_settings (
     description   VARCHAR(255) NULL,
     updated_by    BIGINT       NULL,
     updated_at    TIMESTAMP(6) NOT NULL DEFAULT CURRENT_TIMESTAMP(6)
-) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+);
 
 INSERT INTO platform_settings (setting_key, setting_value, description) VALUES
     ('min_blogger_commission_percent', '10.00', 'Minimum commission % a doctor can set for bloggers on any service'),
@@ -24,7 +24,7 @@ INSERT INTO platform_settings (setting_key, setting_value, description) VALUES
     ('refira_ewallet_number', '01557888572', 'Official Refira E-Wallet number for clinic settlements');
 
 CREATE TABLE users (
-    id                    BIGINT       NOT NULL AUTO_INCREMENT PRIMARY KEY,
+    id                    BIGSERIAL PRIMARY KEY,
     email                 VARCHAR(150) NOT NULL,
     password_hash         VARCHAR(255) NOT NULL,
     full_name             VARCHAR(120) NOT NULL,
@@ -40,12 +40,12 @@ CREATE TABLE users (
 
     CONSTRAINT uk_users_email UNIQUE (email),
     CONSTRAINT ck_users_status CHECK (status IN ('PENDING_APPROVAL', 'ACTIVE', 'SUSPENDED', 'INACTIVE'))
-) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+);
 
 CREATE INDEX idx_users_role_status ON users (role, status);
 
 CREATE TABLE refresh_tokens (
-    id               BIGINT       NOT NULL AUTO_INCREMENT PRIMARY KEY,
+    id               BIGSERIAL PRIMARY KEY,
     user_id          BIGINT       NOT NULL,
     token_hash       VARCHAR(128) NOT NULL,
     expires_at       TIMESTAMP(6) NOT NULL,
@@ -55,12 +55,12 @@ CREATE TABLE refresh_tokens (
 
     CONSTRAINT uk_refresh_token_hash UNIQUE (token_hash),
     CONSTRAINT fk_refresh_token_user FOREIGN KEY (user_id) REFERENCES users (id) ON DELETE CASCADE
-) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+);
 
 CREATE INDEX idx_refresh_tokens_user ON refresh_tokens (user_id, revoked);
 
 CREATE TABLE clinics (
-    id                    BIGINT         NOT NULL AUTO_INCREMENT PRIMARY KEY,
+    id                    BIGSERIAL PRIMARY KEY,
     owner_user_id         BIGINT         NOT NULL,
     name                  VARCHAR(150)   NOT NULL,
     specialty             VARCHAR(80)    NOT NULL,
@@ -83,12 +83,12 @@ CREATE TABLE clinics (
     CONSTRAINT fk_clinics_owner FOREIGN KEY (owner_user_id) REFERENCES users (id),
     CONSTRAINT ck_clinics_status CHECK (status IN ('PENDING_APPROVAL', 'ACTIVE', 'RESTRICTED', 'SUSPENDED', 'ARCHIVED')),
     CONSTRAINT ck_clinics_credit CHECK (credit_limit >= 0 AND current_debt >= 0 AND prepaid_balance >= 0)
-) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+);
 
 CREATE INDEX idx_clinics_status_city ON clinics (status, city);
 
 CREATE TABLE clinic_staff (
-    id         BIGINT       NOT NULL AUTO_INCREMENT PRIMARY KEY,
+    id         BIGSERIAL PRIMARY KEY,
     clinic_id  BIGINT       NOT NULL,
     user_id    BIGINT       NOT NULL,
     active     BOOLEAN      NOT NULL DEFAULT TRUE,
@@ -97,12 +97,12 @@ CREATE TABLE clinic_staff (
     CONSTRAINT uk_clinic_staff_user UNIQUE (user_id),
     CONSTRAINT fk_clinic_staff_clinic FOREIGN KEY (clinic_id) REFERENCES clinics (id),
     CONSTRAINT fk_clinic_staff_user FOREIGN KEY (user_id) REFERENCES users (id)
-) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+);
 
 CREATE INDEX idx_clinic_staff_clinic ON clinic_staff (clinic_id, active);
 
 CREATE TABLE services (
-    id                         BIGINT         NOT NULL AUTO_INCREMENT PRIMARY KEY,
+    id                         BIGSERIAL PRIMARY KEY,
     clinic_id                  BIGINT         NOT NULL,
     title                      VARCHAR(160)   NOT NULL,
     description                VARCHAR(1000)  NULL,
@@ -121,12 +121,12 @@ CREATE TABLE services (
     CONSTRAINT ck_services_approval CHECK (approval_status IN ('PENDING_REVIEW', 'APPROVED', 'REJECTED')),
     CONSTRAINT ck_services_status CHECK (status IN ('ACTIVE', 'PAUSED', 'ARCHIVED')),
     CONSTRAINT ck_services_prices CHECK (offer_price > 0 AND blogger_commission_percent > 0 AND blogger_commission_percent <= 80)
-) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+);
 
 CREATE INDEX idx_services_clinic_status ON services (clinic_id, status, approval_status);
 
 CREATE TABLE affiliate_links (
-    id              BIGINT       NOT NULL AUTO_INCREMENT PRIMARY KEY,
+    id              BIGSERIAL PRIMARY KEY,
     blogger_user_id BIGINT       NOT NULL,
     service_id      BIGINT       NOT NULL,
     clinic_id       BIGINT       NOT NULL,
@@ -143,12 +143,12 @@ CREATE TABLE affiliate_links (
     CONSTRAINT fk_affiliate_service FOREIGN KEY (service_id) REFERENCES services (id),
     CONSTRAINT fk_affiliate_clinic FOREIGN KEY (clinic_id) REFERENCES clinics (id),
     CONSTRAINT ck_affiliate_status CHECK (status IN ('ACTIVE', 'PAUSED', 'ARCHIVED'))
-) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+);
 
 CREATE INDEX idx_affiliate_blogger ON affiliate_links (blogger_user_id, status);
 
 CREATE TABLE bookings (
-    id                                  BIGINT         NOT NULL AUTO_INCREMENT PRIMARY KEY,
+    id                                  BIGSERIAL PRIMARY KEY,
     booking_code                        VARCHAR(20)    NOT NULL,
     otp_code                            VARCHAR(10)    NOT NULL,
     qr_token                            VARCHAR(64)    NOT NULL,
@@ -180,7 +180,7 @@ CREATE TABLE bookings (
     CONSTRAINT fk_bookings_link FOREIGN KEY (affiliate_link_id) REFERENCES affiliate_links (id),
     CONSTRAINT fk_bookings_blogger FOREIGN KEY (blogger_user_id) REFERENCES users (id),
     CONSTRAINT ck_bookings_status CHECK (status IN ('NEW', 'CONTACTED', 'CONFIRMED', 'COMPLETED', 'FORCE_COMPLETED', 'NO_SHOW', 'CANCELLED', 'EXPIRED'))
-) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+);
 
 CREATE INDEX idx_bookings_clinic_status_created ON bookings (clinic_id, status, created_at);
 CREATE INDEX idx_bookings_blogger_status ON bookings (blogger_user_id, status, created_at);
@@ -188,7 +188,7 @@ CREATE INDEX idx_bookings_link_status ON bookings (affiliate_link_id, status);
 CREATE INDEX idx_bookings_clinic_settled ON bookings (clinic_id, settled_with_clinic, status);
 
 CREATE TABLE booking_audit_logs (
-    id                 BIGINT       NOT NULL AUTO_INCREMENT PRIMARY KEY,
+    id                 BIGSERIAL PRIMARY KEY,
     booking_id         BIGINT       NOT NULL,
     from_status        VARCHAR(30)  NULL,
     to_status          VARCHAR(30)  NOT NULL,
@@ -197,12 +197,12 @@ CREATE TABLE booking_audit_logs (
     created_at         TIMESTAMP(6) NOT NULL DEFAULT CURRENT_TIMESTAMP(6),
 
     CONSTRAINT fk_audit_booking FOREIGN KEY (booking_id) REFERENCES bookings (id)
-) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+);
 
 CREATE INDEX idx_audit_booking ON booking_audit_logs (booking_id, created_at);
 
 CREATE TABLE clinic_violations (
-    id                  BIGINT       NOT NULL AUTO_INCREMENT PRIMARY KEY,
+    id                  BIGSERIAL PRIMARY KEY,
     clinic_id           BIGINT       NOT NULL,
     booking_id          BIGINT       NULL,
     reason              VARCHAR(500) NOT NULL,
@@ -215,12 +215,12 @@ CREATE TABLE clinic_violations (
     CONSTRAINT fk_violation_booking FOREIGN KEY (booking_id) REFERENCES bookings (id),
     CONSTRAINT fk_violation_admin FOREIGN KEY (created_by_admin_id) REFERENCES users (id),
     CONSTRAINT ck_violation_action CHECK (action_taken IN ('WARNING', 'RESTRICTED', 'SUSPENDED'))
-) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+);
 
 CREATE INDEX idx_violations_clinic ON clinic_violations (clinic_id, created_at);
 
 CREATE TABLE wallets (
-    id                BIGINT         NOT NULL AUTO_INCREMENT PRIMARY KEY,
+    id                BIGSERIAL PRIMARY KEY,
     user_id           BIGINT         NOT NULL,
     pending_balance   DECIMAL(12, 2) NOT NULL DEFAULT 0.00,
     available_balance DECIMAL(12, 2) NOT NULL DEFAULT 0.00,
@@ -234,10 +234,10 @@ CREATE TABLE wallets (
     CONSTRAINT ck_wallets_balances CHECK (
         pending_balance >= 0 AND available_balance >= 0 AND locked_balance >= 0
     )
-) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+);
 
 CREATE TABLE ledger_transactions (
-    id                 BIGINT         NOT NULL AUTO_INCREMENT PRIMARY KEY,
+    id                 BIGSERIAL PRIMARY KEY,
     tx_type            VARCHAR(40)    NOT NULL,
     clinic_id          BIGINT         NULL,
     wallet_id          BIGINT         NULL,
@@ -251,13 +251,13 @@ CREATE TABLE ledger_transactions (
 
     CONSTRAINT ck_ledger_direction CHECK (direction IN ('CREDIT', 'DEBIT')),
     CONSTRAINT ck_ledger_amount CHECK (amount > 0)
-) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+);
 
 CREATE INDEX idx_ledger_clinic ON ledger_transactions (clinic_id, created_at);
 CREATE INDEX idx_ledger_wallet ON ledger_transactions (wallet_id, created_at);
 
 CREATE TABLE clinic_settlements (
-    id                   BIGINT         NOT NULL AUTO_INCREMENT PRIMARY KEY,
+    id                   BIGSERIAL PRIMARY KEY,
     clinic_id            BIGINT         NOT NULL,
     amount               DECIMAL(12, 2) NOT NULL,
     settlement_type      VARCHAR(30)    NOT NULL DEFAULT 'DEBT_PAYMENT',
@@ -276,12 +276,12 @@ CREATE TABLE clinic_settlements (
     CONSTRAINT ck_settlement_method CHECK (payment_method IN ('INSTAPAY', 'E_WALLET')),
     CONSTRAINT ck_settlement_status CHECK (status IN ('PENDING', 'APPROVED', 'REJECTED')),
     CONSTRAINT ck_settlement_amount CHECK (amount > 0)
-) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+);
 
 CREATE INDEX idx_settlements_clinic_status ON clinic_settlements (clinic_id, status, created_at);
 
 CREATE TABLE payout_requests (
-    id                   BIGINT         NOT NULL AUTO_INCREMENT PRIMARY KEY,
+    id                   BIGSERIAL PRIMARY KEY,
     wallet_id            BIGINT         NOT NULL,
     blogger_user_id      BIGINT         NOT NULL,
     amount               DECIMAL(12, 2) NOT NULL,
@@ -299,6 +299,6 @@ CREATE TABLE payout_requests (
     CONSTRAINT ck_payout_method CHECK (payment_method IN ('INSTAPAY', 'E_WALLET')),
     CONSTRAINT ck_payout_status CHECK (status IN ('PENDING', 'APPROVED', 'REJECTED')),
     CONSTRAINT ck_payout_amount CHECK (amount > 0)
-) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+);
 
 CREATE INDEX idx_payouts_blogger_status ON payout_requests (blogger_user_id, status, created_at);

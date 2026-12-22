@@ -1,9 +1,9 @@
 -- Autonomous AI Social Media Marketing & Auto-Publishing Module (SUPER_ADMIN only)
--- All temporary media (AI-generated images or user-uploaded videos) are stored in `uploaded_files`
+-- All temporary media (AI-generated images or user-uploaded videos) are stored in "uploaded_files"
 -- under category='social-temp' and auto-purged immediately after publish (or after 10 days).
 
 CREATE TABLE social_brand_profile (
-    id                       BIGINT       NOT NULL AUTO_INCREMENT PRIMARY KEY,
+    id                       BIGSERIAL PRIMARY KEY,
     brand_name               VARCHAR(120) NOT NULL DEFAULT 'Refira',
     business_idea            TEXT         NOT NULL,
     target_audience          TEXT         NULL,
@@ -17,11 +17,11 @@ CREATE TABLE social_brand_profile (
     owner_whatsapp_phone     VARCHAR(30)  NULL,
     default_platforms_json   VARCHAR(200) NOT NULL DEFAULT '["FACEBOOK","INSTAGRAM","LINKEDIN"]',
     updated_by_user_id       BIGINT       NULL,
-    updated_at               TIMESTAMP(6) NOT NULL DEFAULT CURRENT_TIMESTAMP(6) ON UPDATE CURRENT_TIMESTAMP(6)
+    updated_at               TIMESTAMP(6) NOT NULL DEFAULT CURRENT_TIMESTAMP
 );
 
 CREATE TABLE social_brand_accounts (
-    id                      BIGINT       NOT NULL AUTO_INCREMENT PRIMARY KEY,
+    id                      BIGSERIAL PRIMARY KEY,
     platform                VARCHAR(20)  NOT NULL,
     external_account_id     VARCHAR(120) NOT NULL,
     account_name            VARCHAR(150) NOT NULL,
@@ -36,12 +36,12 @@ CREATE TABLE social_brand_accounts (
     last_error              VARCHAR(500) NULL,
     connected_by_user_id    BIGINT       NOT NULL,
     created_at              TIMESTAMP(6) NOT NULL DEFAULT CURRENT_TIMESTAMP(6),
-    updated_at              TIMESTAMP(6) NOT NULL DEFAULT CURRENT_TIMESTAMP(6) ON UPDATE CURRENT_TIMESTAMP(6),
+    updated_at              TIMESTAMP(6) NOT NULL DEFAULT CURRENT_TIMESTAMP,
     CONSTRAINT uk_social_account_platform_ext UNIQUE (platform, external_account_id)
 );
 
 CREATE TABLE social_weekly_sprints (
-    id                      BIGINT       NOT NULL AUTO_INCREMENT PRIMARY KEY,
+    id                      BIGSERIAL PRIMARY KEY,
     week_start_date         DATE         NOT NULL,
     target_platforms_json   VARCHAR(200) NOT NULL,
     language_mode           VARCHAR(20)  NOT NULL DEFAULT 'AR_EG',
@@ -60,7 +60,7 @@ CREATE TABLE social_weekly_sprints (
 );
 
 CREATE TABLE social_scheduled_posts (
-    id                      BIGINT       NOT NULL AUTO_INCREMENT PRIMARY KEY,
+    id                      BIGSERIAL PRIMARY KEY,
     sprint_id               BIGINT       NOT NULL,
     brand_account_id        BIGINT       NULL,
     platform                VARCHAR(20)  NOT NULL,
@@ -83,7 +83,7 @@ CREATE TABLE social_scheduled_posts (
     last_error              VARCHAR(500) NULL,
     published_at            TIMESTAMP(6) NULL,
     created_at              TIMESTAMP(6) NOT NULL DEFAULT CURRENT_TIMESTAMP(6),
-    updated_at              TIMESTAMP(6) NOT NULL DEFAULT CURRENT_TIMESTAMP(6) ON UPDATE CURRENT_TIMESTAMP(6),
+    updated_at              TIMESTAMP(6) NOT NULL DEFAULT CURRENT_TIMESTAMP,
     CONSTRAINT fk_social_post_sprint FOREIGN KEY (sprint_id) REFERENCES social_weekly_sprints (id) ON DELETE CASCADE,
     CONSTRAINT fk_social_post_account FOREIGN KEY (brand_account_id) REFERENCES social_brand_accounts (id) ON DELETE SET NULL
 );
@@ -92,7 +92,7 @@ CREATE INDEX idx_social_posts_due ON social_scheduled_posts (status, scheduled_a
 CREATE INDEX idx_social_posts_sprint ON social_scheduled_posts (sprint_id, scheduled_at);
 
 CREATE TABLE social_publish_logs (
-    id                      BIGINT       NOT NULL AUTO_INCREMENT PRIMARY KEY,
+    id                      BIGSERIAL PRIMARY KEY,
     post_id                 BIGINT       NOT NULL,
     attempt_number          INT          NOT NULL,
     http_status             INT          NULL,

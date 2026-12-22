@@ -1,5 +1,5 @@
 CREATE TABLE landing_leads (
-    id                 BIGINT       NOT NULL AUTO_INCREMENT PRIMARY KEY,
+    id                 BIGSERIAL PRIMARY KEY,
     lead_type          VARCHAR(20)  NOT NULL,
     full_name          VARCHAR(120) NOT NULL,
     entity_name        VARCHAR(150) NULL,
@@ -16,12 +16,12 @@ CREATE TABLE landing_leads (
     CONSTRAINT uk_landing_leads_whatsapp UNIQUE (whatsapp_phone),
     CONSTRAINT ck_landing_leads_type CHECK (lead_type IN ('DOCTOR', 'BLOGGER')),
     CONSTRAINT ck_landing_leads_followers CHECK (followers_count IS NULL OR followers_count >= 0)
-) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+);
 
 CREATE INDEX idx_landing_leads_type_created ON landing_leads (lead_type, created_at);
 
 CREATE TABLE landing_lead_social_accounts (
-    id              BIGINT       NOT NULL AUTO_INCREMENT PRIMARY KEY,
+    id              BIGSERIAL PRIMARY KEY,
     lead_id         BIGINT       NOT NULL,
     platform        VARCHAR(20)  NOT NULL,
     profile_url     VARCHAR(300) NOT NULL,
@@ -31,6 +31,6 @@ CREATE TABLE landing_lead_social_accounts (
     CONSTRAINT uk_landing_social_platform UNIQUE (lead_id, platform),
     CONSTRAINT ck_landing_social_platform CHECK (platform IN ('INSTAGRAM', 'TIKTOK', 'YOUTUBE', 'FACEBOOK')),
     CONSTRAINT ck_landing_social_followers CHECK (followers_count >= 0)
-) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+);
 
 CREATE INDEX idx_landing_social_lead_id ON landing_lead_social_accounts (lead_id);

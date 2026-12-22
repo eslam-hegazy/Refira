@@ -110,12 +110,12 @@ public class AdminBackupController {
                     rowCounts.put(table, count[0]);
                 }
 
-                // 2. Stream a MySQL-ready restore-mysql.sql file (INSERT IGNORE, FK checks disabled during import)
-                zip.putNextEntry(new ZipEntry("restore-mysql.sql"));
+                // 2. Stream a PostgreSQL-ready restore-postgres.sql file (ON CONFLICT DO NOTHING)
+                zip.putNextEntry(new ZipEntry("restore-postgres.sql"));
                 BufferedWriter sqlWriter = new BufferedWriter(new OutputStreamWriter(zip, StandardCharsets.UTF_8));
-                sqlWriter.write("-- Refira Portable MySQL 8 Backup Dump\n");
+                sqlWriter.write("-- Refira Portable PostgreSQL Backup Dump\n");
                 sqlWriter.write("-- Generated UTC: " + Instant.now() + "\n");
-                sqlWriter.write("SET FOREIGN_KEY_CHECKS=0;\n\n");
+                sqlWriter.write("SET session_replication_role = 'replica';\n\n");
                 for (String table : EXPORT_TABLES) {
                     sqlWriter.write("-- Table: " + table + "\n");
                     jdbc.query("SELECT * FROM " + table, rs -> {
@@ -128,18 +128,18 @@ public class AdminBackupController {
                                 cols.append(", ");
                                 vals.append(", ");
                             }
-                            cols.append('`').append(meta.getColumnLabel(i).toLowerCase(Locale.ROOT)).append('`');
+                            cols.append('"').append(meta.getColumnLabel(i).toLowerCase(Locale.ROOT)).append('"');
                             vals.append(toSqlLiteral(rs.getObject(i)));
                         }
                         try {
-                            sqlWriter.write("INSERT IGNORE INTO `" + table + "` (" + cols + ") VALUES (" + vals + ");\n");
+                            sqlWriter.write("INSERT INTO \"" + table + "\" (" + cols + ") VALUES (" + vals + ") ON CONFLICT DO NOTHING;\n");
                         } catch (IOException e) {
                             throw new UncheckedIOException(e);
                         }
                     });
                     sqlWriter.write("\n");
                 }
-                sqlWriter.write("SET FOREIGN_KEY_CHECKS=1;\n");
+                sqlWriter.write("SET session_replication_role = 'origin';\n");
                 sqlWriter.flush();
                 zip.closeEntry();
 
@@ -234,12 +234,11 @@ public class AdminBackupController {
     private String toSqlLiteral(Object val) {
         if (val == null) return "NULL";
         if (val instanceof Number) return val.toString();
-        if (val instanceof Boolean b) return b ? "1" : "0";
+        if (val instanceof Boolean b) return b ? "TRUE" : "FALSE";
         String str = val.toString()
-                .replace("\\", "\\\\")
-                .replace("'", "\\'")
-                .replace("\r", "\\r")
-                .replace("\n", "\\n");
+                .replace("'", "''")
+                .replace("\r", " ")
+                .replace("\n", " ");
         return "'" + str + "'";
     }
 }

@@ -6,7 +6,7 @@ ALTER TABLE services
     ADD COLUMN portfolio_json TEXT NULL;
 
 CREATE TABLE clinic_posts (
-    id               BIGINT       NOT NULL AUTO_INCREMENT PRIMARY KEY,
+    id               BIGSERIAL PRIMARY KEY,
     clinic_id        BIGINT       NOT NULL,
     title            VARCHAR(180) NOT NULL,
     description      VARCHAR(1000) NULL,
@@ -15,12 +15,12 @@ CREATE TABLE clinic_posts (
     after_image_url  VARCHAR(500) NOT NULL,
     created_at       TIMESTAMP(6) NOT NULL DEFAULT CURRENT_TIMESTAMP(6),
 
-    CONSTRAINT fk_clinic_posts_clinic FOREIGN KEY (clinic_id) REFERENCES clinics (id) ON DELETE CASCADE,
-    INDEX idx_clinic_posts_clinic (clinic_id, created_at)
-) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+    CONSTRAINT fk_clinic_posts_clinic FOREIGN KEY (clinic_id) REFERENCES clinics (id) ON DELETE CASCADE
+);
+CREATE INDEX IF NOT EXISTS idx_clinic_posts_clinic ON clinic_posts (clinic_id, created_at);
 
 ALTER TABLE affiliate_links
-    MODIFY COLUMN service_id BIGINT NULL;
+    ALTER COLUMN service_id DROP NOT NULL;
 
 ALTER TABLE affiliate_links
     ADD COLUMN link_type VARCHAR(20) NOT NULL DEFAULT 'SERVICE';

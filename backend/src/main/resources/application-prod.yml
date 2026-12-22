@@ -1,10 +1,10 @@
-# Production profile: MySQL 8 (Railway). All secrets come from environment variables.
+# Production profile: PostgreSQL (Google Cloud SQL / Neon / Supabase / Railway). All secrets via env vars.
 spring:
   datasource:
     url: ${DATABASE_URL}
     username: ${DATABASE_USERNAME}
     password: ${DATABASE_PASSWORD}
-    driver-class-name: com.mysql.cj.jdbc.Driver
+    driver-class-name: org.postgresql.Driver
     hikari:
       maximum-pool-size: ${DB_POOL_SIZE:8}
       minimum-idle: 2

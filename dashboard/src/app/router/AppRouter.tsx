@@ -1,6 +1,6 @@
 import { BrowserRouter, Navigate, Route, Routes } from 'react-router-dom';
-import { getHomeRouteForRole, useAuth } from '../providers/AuthContext';
 import { ProtectedRoute } from '../guards/ProtectedRoute';
+import { LandingHomePage } from '../../features/landing/LandingHomePage';
 import { LoginPage } from '../../features/auth/LoginPage';
 import { RegisterPage } from '../../features/auth/RegisterPage';
 import { AdminLayout } from '../../features/admin/AdminLayout';
@@ -27,18 +27,11 @@ import { BloggerReferralsPage } from '../../features/blogger/referrals/BloggerRe
 import { BloggerWalletPage } from '../../features/blogger/wallet/BloggerWalletPage';
 import { PartnerReferralsPage } from '../../features/partner-referrals/PartnerReferralsPage';
 
-function RootRedirect() {
-  const { user, loading } = useAuth();
-  if (loading) return null;
-  if (!user) return <Navigate to="/login" replace />;
-  return <Navigate to={getHomeRouteForRole(user.role)} replace />;
-}
-
 export function AppRouter() {
   return (
     <BrowserRouter>
       <Routes>
-        <Route path="/" element={<RootRedirect />} />
+        <Route path="/" element={<LandingHomePage />} />
         <Route path="/login" element={<LoginPage />} />
         <Route path="/register" element={<RegisterPage />} />
 

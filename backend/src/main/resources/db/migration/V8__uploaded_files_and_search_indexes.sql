@@ -3,12 +3,12 @@
 -- plus composite indexes for fast paginated admin directory & search queries.
 
 CREATE TABLE uploaded_files (
-    id           BIGINT       NOT NULL AUTO_INCREMENT PRIMARY KEY,
+    id           BIGSERIAL PRIMARY KEY,
     category     VARCHAR(40)  NOT NULL,
     filename     VARCHAR(80)  NOT NULL,
     content_type VARCHAR(80)  NOT NULL,
     size_bytes   BIGINT       NOT NULL,
-    data         MEDIUMBLOB   NOT NULL,
+    data         BYTEA   NOT NULL,
     created_at   TIMESTAMP(6) NOT NULL DEFAULT CURRENT_TIMESTAMP(6),
     CONSTRAINT uk_uploaded_files_cat_name UNIQUE (category, filename)
 );
