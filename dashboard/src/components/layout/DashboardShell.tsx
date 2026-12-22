@@ -16,6 +16,8 @@ export interface NavItem {
   labelEn: string;
   icon: ReactNode;
   end?: boolean;
+  badgeAr?: string;
+  badgeEn?: string;
 }
 
 interface DashboardShellProps {
@@ -102,7 +104,12 @@ export function DashboardShell({ navItems, children }: DashboardShellProps) {
             }
           >
             <span className="shrink-0">{item.icon}</span>
-            <span>{lang === 'ar' ? item.labelAr : item.labelEn}</span>
+            <span className="flex-1 truncate">{lang === 'ar' ? item.labelAr : item.labelEn}</span>
+            {(item.badgeAr || item.badgeEn) && (
+              <span className="shrink-0 px-2 py-0.5 rounded-full text-[10px] font-extrabold bg-amber-300/20 text-amber-200 border border-amber-300/40">
+                {lang === 'ar' ? item.badgeAr : item.badgeEn}
+              </span>
+            )}
           </NavLink>
         ))}
       </nav>

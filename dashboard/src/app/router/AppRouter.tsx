@@ -5,7 +5,7 @@ import { LoginPage } from '../../features/auth/LoginPage';
 import { RegisterPage } from '../../features/auth/RegisterPage';
 import { AdminLayout } from '../../features/admin/AdminLayout';
 import { AdminOverviewPage } from '../../features/admin/overview/AdminOverviewPage';
-import { AdminLeadsPage } from '../../features/admin/approvals/AdminLeadsPage';
+import { AdminMedicinesFuturePage } from '../../features/admin/medicines/AdminMedicinesFuturePage';
 import { AdminApprovalsPage } from '../../features/admin/approvals/AdminApprovalsPage';
 import { AdminClinicsPage } from '../../features/admin/audit/AdminClinicsPage';
 import { AdminBookingsPage } from '../../features/admin/audit/AdminBookingsPage';
@@ -39,7 +39,8 @@ export function AppRouter() {
         <Route element={<ProtectedRoute allowedRoles={['SUPER_ADMIN', 'FINANCE_ADMIN', 'SUPPORT_AGENT']} />}>
           <Route path="/admin" element={<AdminLayout />}>
             <Route index element={<AdminOverviewPage />} />
-            <Route path="leads" element={<AdminLeadsPage />} />
+            <Route path="medicines" element={<AdminMedicinesFuturePage />} />
+            <Route path="leads" element={<Navigate to="/admin/medicines" replace />} />
             <Route path="approvals" element={<AdminApprovalsPage />} />
             <Route path="clinics" element={<AdminClinicsPage />} />
             <Route path="bookings" element={<AdminBookingsPage />} />
