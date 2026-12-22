@@ -35,7 +35,7 @@ public class CacheConfig {
         caches.put(CACHE_PUBLIC_OFFERS, new BoundedTtlCache(CACHE_PUBLIC_OFFERS, 300_000L, 500));
         caches.put(CACHE_PUBLIC_CLINICS, new BoundedTtlCache(CACHE_PUBLIC_CLINICS, 300_000L, 300));
         caches.put(CACHE_PUBLIC_CONFIG, new BoundedTtlCache(CACHE_PUBLIC_CONFIG, 120_000L, 10));
-        caches.put(CACHE_ANALYTICS, new BoundedTtlCache(CACHE_ANALYTICS, 25_000L, 300));
+        caches.put(CACHE_ANALYTICS, new BoundedTtlCache(CACHE_ANALYTICS, 60_000L, 400));
         caches.put(CACHE_BLOGGER_CLINIC, new BoundedTtlCache(CACHE_BLOGGER_CLINIC, 120_000L, 300));
 
         return new CacheManager() {

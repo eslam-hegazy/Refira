@@ -13,7 +13,7 @@ export function resolveMediaUrl(url?: string | null): string {
 
 const ACCESS_TOKEN_KEY = 'refira_access_token';
 const REFRESH_TOKEN_KEY = 'refira_refresh_token';
-const GET_CACHE_TTL_MS = 30_000; // 30s in-memory GET cache (auto-invalidated on any write)
+const GET_CACHE_TTL_MS = 60_000; // 60s in-memory GET cache (auto-invalidated on any write)
 
 function readStorage(key: string): string | null {
   try {

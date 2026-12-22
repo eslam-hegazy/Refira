@@ -12,6 +12,8 @@ spring:
       idle-timeout: 180000
       max-lifetime: 1200000
       keepalive-time: 180000
+      data-source-properties:
+        reWriteBatchedInserts: true
 
 refira:
   trust-proxy: ${TRUST_PROXY:true}

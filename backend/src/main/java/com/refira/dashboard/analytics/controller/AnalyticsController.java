@@ -11,17 +11,17 @@ import com.refira.dashboard.clinic.entity.ClinicStatus;
 import com.refira.dashboard.clinic.repository.ClinicRepository;
 import com.refira.dashboard.common.exception.BusinessException;
 import com.refira.dashboard.common.response.ApiResponse;
-import com.refira.dashboard.payout.entity.PayoutRequest;
+import com.refira.dashboard.config.CacheConfig;
 import com.refira.dashboard.payout.repository.PayoutRequestRepository;
-import com.refira.dashboard.security.Role;
 import com.refira.dashboard.security.tenant.AuthenticatedUser;
 import com.refira.dashboard.settlement.entity.ClinicSettlement;
 import com.refira.dashboard.settlement.repository.ClinicSettlementRepository;
-import com.refira.dashboard.user.entity.UserStatus;
 import com.refira.dashboard.user.repository.UserRepository;
-import com.refira.dashboard.wallet.entity.Wallet;
 import com.refira.dashboard.wallet.repository.WalletRepository;
+import org.springframework.cache.Cache;
+import org.springframework.cache.CacheManager;
 import org.springframework.http.HttpStatus;
+import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.security.core.annotation.AuthenticationPrincipal;
 import org.springframework.transaction.annotation.Transactional;
@@ -30,38 +30,33 @@ import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
 
 import java.math.BigDecimal;
+import java.sql.Timestamp;
 import java.time.Instant;
 import java.time.LocalDate;
 import java.time.ZoneOffset;
 import java.time.temporal.ChronoUnit;
 import java.util.*;
-import java.util.concurrent.ConcurrentHashMap;
 import java.util.function.Supplier;
 
 @RestController
 public class AnalyticsController {
 
-    private static final long ANALYTICS_CACHE_TTL_MS = 25_000L; // 25s short TTL saves ~85% of repeated dashboard DB queries
-    private static final int MAX_CACHE_ENTRIES = 300;
-
-    private record CacheEntry<T>(T value, long expiresAt) {
-        boolean isValid() { return System.currentTimeMillis() < expiresAt; }
-    }
-
-    private final Map<String, CacheEntry<Object>> analyticsCache = new ConcurrentHashMap<>();
+    private final CacheManager cacheManager;
+    private final JdbcTemplate jdbc;
 
     @SuppressWarnings("unchecked")
     private <T> T cached(String key, Supplier<T> loader) {
-        CacheEntry<Object> entry = analyticsCache.get(key);
-        if (entry != null && entry.isValid()) {
-            return (T) entry.value();
+        Cache cache = cacheManager.getCache(CacheConfig.CACHE_ANALYTICS);
+        if (cache != null) {
+            Cache.ValueWrapper wrapper = cache.get(key);
+            if (wrapper != null && wrapper.get() != null) {
+                return (T) wrapper.get();
+            }
+            T val = loader.get();
+            cache.put(key, val);
+            return val;
         }
-        T val = loader.get();
-        if (analyticsCache.size() > MAX_CACHE_ENTRIES) {
-            analyticsCache.clear();
-        }
-        analyticsCache.put(key, new CacheEntry<>(val, System.currentTimeMillis() + ANALYTICS_CACHE_TTL_MS));
-        return val;
+        return loader.get();
     }
 
     private static final Set<BookingStatus> COMPLETED = Set.of(BookingStatus.COMPLETED, BookingStatus.FORCE_COMPLETED);
@@ -140,7 +135,9 @@ public class AnalyticsController {
                                UserRepository userRepository,
                                ClinicSettlementRepository settlementRepository,
                                PayoutRequestRepository payoutRepository,
-                               WalletRepository walletRepository) {
+                               WalletRepository walletRepository,
+                               CacheManager cacheManager,
+                               JdbcTemplate jdbc) {
         this.bookingRepository = bookingRepository;
         this.clinicRepository = clinicRepository;
         this.linkRepository = linkRepository;
@@ -148,6 +145,8 @@ public class AnalyticsController {
         this.settlementRepository = settlementRepository;
         this.payoutRepository = payoutRepository;
         this.walletRepository = walletRepository;
+        this.cacheManager = cacheManager;
+        this.jdbc = jdbc;
     }
 
     @GetMapping("/api/v1/doctor/analytics")
@@ -236,16 +235,27 @@ public class AnalyticsController {
 
     @GetMapping("/api/v1/admin/analytics/overview")
     @PreAuthorize("hasAuthority('ADMIN_ANALYTICS')")
+    @Transactional(readOnly = true)
     public ApiResponse<AdminOverviewResponse> adminOverview() {
-        return ApiResponse.ok(cached("admin:overview", () -> new AdminOverviewResponse(
-                userRepository.countByRole(Role.DOCTOR),
-                userRepository.countByRole(Role.BLOGGER),
-                userRepository.countByRoleAndStatus(Role.DOCTOR, UserStatus.PENDING_APPROVAL)
-                        + userRepository.countByRoleAndStatus(Role.BLOGGER, UserStatus.PENDING_APPROVAL),
-                clinicRepository.countByStatus(ClinicStatus.ACTIVE),
-                clinicRepository.countByStatus(ClinicStatus.SUSPENDED),
-                bookingRepository.count()
-        )));
+        return ApiResponse.ok(cached("admin:overview", () -> {
+            Map<String, Object> row = jdbc.queryForMap("""
+                    SELECT
+                      (SELECT COUNT(*) FROM users WHERE role = 'DOCTOR' AND deleted_at IS NULL) AS total_doctors,
+                      (SELECT COUNT(*) FROM users WHERE role = 'BLOGGER' AND deleted_at IS NULL) AS total_bloggers,
+                      (SELECT COUNT(*) FROM users WHERE role IN ('DOCTOR', 'BLOGGER') AND status = 'PENDING_APPROVAL' AND deleted_at IS NULL) AS pending_users,
+                      (SELECT COUNT(*) FROM clinics WHERE status = 'ACTIVE') AS active_clinics,
+                      (SELECT COUNT(*) FROM clinics WHERE status = 'SUSPENDED') AS suspended_clinics,
+                      (SELECT COUNT(*) FROM bookings) AS total_bookings
+                    """);
+            return new AdminOverviewResponse(
+                    ((Number) row.get("total_doctors")).longValue(),
+                    ((Number) row.get("total_bloggers")).longValue(),
+                    ((Number) row.get("pending_users")).longValue(),
+                    ((Number) row.get("active_clinics")).longValue(),
+                    ((Number) row.get("suspended_clinics")).longValue(),
+                    ((Number) row.get("total_bookings")).longValue()
+            );
+        }));
     }
 
     @GetMapping("/api/v1/admin/analytics/finance")
@@ -289,62 +299,101 @@ public class AnalyticsController {
             daily.put(d, new BigDecimal[]{BigDecimal.ZERO, BigDecimal.ZERO, BigDecimal.ZERO});
         }
 
-        long completedCount = 0;
-        BigDecimal grossVolume = BigDecimal.ZERO;
-        BigDecimal platformProfit = BigDecimal.ZERO;
-        BigDecimal bloggerCommissions = BigDecimal.ZERO;
+        Timestamp startTs = Timestamp.from(startInstant);
+        Timestamp endTs = Timestamp.from(endInstant);
+        Timestamp chartStartTs = Timestamp.from(chartStart.atStartOfDay().toInstant(ZoneOffset.UTC));
 
-        for (Booking b : bookingRepository.findAll()) {
-            if (!COMPLETED.contains(b.getStatus())) continue;
-            Instant ts = b.getCheckedInAt() != null ? b.getCheckedInAt() : b.getCreatedAt();
-            if (ts == null || ts.isBefore(startInstant) || !ts.isBefore(endInstant)) continue;
-            completedCount++;
-            grossVolume = grossVolume.add(b.getPriceSnapshot());
-            platformProfit = platformProfit.add(b.getPlatformFeeAmount());
-            bloggerCommissions = bloggerCommissions.add(b.getBloggerCommissionAmount());
+        // 1. Aggregated completed bookings (SQL SUM/COUNT instead of loading all Booking entities)
+        Map<String, Object> bookingTotals = jdbc.queryForMap("""
+                SELECT COUNT(*) AS cnt,
+                       COALESCE(SUM(price_snapshot), 0) AS gross,
+                       COALESCE(SUM(platform_fee_amount), 0) AS profit,
+                       COALESCE(SUM(blogger_commission_amount), 0) AS blogger_comm
+                FROM bookings
+                WHERE status IN ('COMPLETED', 'FORCE_COMPLETED')
+                  AND COALESCE(checked_in_at, created_at) >= ?
+                  AND COALESCE(checked_in_at, created_at) < ?
+                """, startTs, endTs);
 
-            LocalDate d = ts.atZone(ZoneOffset.UTC).toLocalDate();
-            BigDecimal[] arr = daily.get(d);
-            if (arr != null) {
-                arr[2] = arr[2].add(b.getPlatformFeeAmount());
+        long completedCount = ((Number) bookingTotals.get("cnt")).longValue();
+        BigDecimal grossVolume = toBigDecimal(bookingTotals.get("gross"));
+        BigDecimal platformProfit = toBigDecimal(bookingTotals.get("profit"));
+        BigDecimal bloggerCommissions = toBigDecimal(bookingTotals.get("blogger_comm"));
+
+        jdbc.query("""
+                SELECT CAST(COALESCE(checked_in_at, created_at) AS DATE) AS d,
+                       COALESCE(SUM(platform_fee_amount), 0) AS profit
+                FROM bookings
+                WHERE status IN ('COMPLETED', 'FORCE_COMPLETED')
+                  AND COALESCE(checked_in_at, created_at) >= ?
+                  AND COALESCE(checked_in_at, created_at) < ?
+                GROUP BY CAST(COALESCE(checked_in_at, created_at) AS DATE)
+                """, rs -> {
+            java.sql.Date dt = rs.getDate("d");
+            if (dt != null) {
+                BigDecimal[] arr = daily.get(dt.toLocalDate());
+                if (arr != null) arr[2] = arr[2].add(rs.getBigDecimal("profit"));
             }
-        }
+        }, chartStartTs, endTs);
 
-        BigDecimal moneyIn = BigDecimal.ZERO;
-        for (ClinicSettlement s : settlementRepository.findAll()) {
-            if (!"APPROVED".equals(s.getStatus())) continue;
-            Instant ts = s.getReviewedAt() != null ? s.getReviewedAt() : s.getCreatedAt();
-            if (ts == null || ts.isBefore(startInstant) || !ts.isBefore(endInstant)) continue;
-            moneyIn = moneyIn.add(s.getAmount());
+        // 2. Aggregated approved clinic settlements (Money In)
+        BigDecimal moneyIn = toBigDecimal(jdbc.queryForObject("""
+                SELECT COALESCE(SUM(amount), 0)
+                FROM clinic_settlements
+                WHERE status = 'APPROVED'
+                  AND COALESCE(reviewed_at, created_at) >= ?
+                  AND COALESCE(reviewed_at, created_at) < ?
+                """, BigDecimal.class, startTs, endTs));
 
-            LocalDate d = ts.atZone(ZoneOffset.UTC).toLocalDate();
-            BigDecimal[] arr = daily.get(d);
-            if (arr != null) {
-                arr[0] = arr[0].add(s.getAmount());
+        jdbc.query("""
+                SELECT CAST(COALESCE(reviewed_at, created_at) AS DATE) AS d,
+                       COALESCE(SUM(amount), 0) AS amt
+                FROM clinic_settlements
+                WHERE status = 'APPROVED'
+                  AND COALESCE(reviewed_at, created_at) >= ?
+                  AND COALESCE(reviewed_at, created_at) < ?
+                GROUP BY CAST(COALESCE(reviewed_at, created_at) AS DATE)
+                """, rs -> {
+            java.sql.Date dt = rs.getDate("d");
+            if (dt != null) {
+                BigDecimal[] arr = daily.get(dt.toLocalDate());
+                if (arr != null) arr[0] = arr[0].add(rs.getBigDecimal("amt"));
             }
-        }
+        }, chartStartTs, endTs);
 
-        BigDecimal moneyOut = BigDecimal.ZERO;
-        for (PayoutRequest p : payoutRepository.findAll()) {
-            if (!"APPROVED".equals(p.getStatus())) continue;
-            Instant ts = p.getReviewedAt() != null ? p.getReviewedAt() : p.getCreatedAt();
-            if (ts == null || ts.isBefore(startInstant) || !ts.isBefore(endInstant)) continue;
-            moneyOut = moneyOut.add(p.getAmount());
+        // 3. Aggregated approved blogger payouts (Money Out)
+        BigDecimal moneyOut = toBigDecimal(jdbc.queryForObject("""
+                SELECT COALESCE(SUM(amount), 0)
+                FROM payout_requests
+                WHERE status = 'APPROVED'
+                  AND COALESCE(reviewed_at, created_at) >= ?
+                  AND COALESCE(reviewed_at, created_at) < ?
+                """, BigDecimal.class, startTs, endTs));
 
-            LocalDate d = ts.atZone(ZoneOffset.UTC).toLocalDate();
-            BigDecimal[] arr = daily.get(d);
-            if (arr != null) {
-                arr[1] = arr[1].add(p.getAmount());
+        jdbc.query("""
+                SELECT CAST(COALESCE(reviewed_at, created_at) AS DATE) AS d,
+                       COALESCE(SUM(amount), 0) AS amt
+                FROM payout_requests
+                WHERE status = 'APPROVED'
+                  AND COALESCE(reviewed_at, created_at) >= ?
+                  AND COALESCE(reviewed_at, created_at) < ?
+                GROUP BY CAST(COALESCE(reviewed_at, created_at) AS DATE)
+                """, rs -> {
+            java.sql.Date dt = rs.getDate("d");
+            if (dt != null) {
+                BigDecimal[] arr = daily.get(dt.toLocalDate());
+                if (arr != null) arr[1] = arr[1].add(rs.getBigDecimal("amt"));
             }
-        }
+        }, chartStartTs, endTs);
 
-        BigDecimal receivables = clinicRepository.findAll().stream()
-                .map(Clinic::getCurrentDebt)
-                .reduce(BigDecimal.ZERO, BigDecimal::add);
-
-        BigDecimal payables = walletRepository.findAll().stream()
-                .map(w -> w.getPendingBalance().add(w.getAvailableBalance()).add(w.getLockedBalance()))
-                .reduce(BigDecimal.ZERO, BigDecimal::add);
+        // 4. Receivables & Payables in 1 lightweight SQL query
+        Map<String, Object> balances = jdbc.queryForMap("""
+                SELECT
+                  (SELECT COALESCE(SUM(current_debt), 0) FROM clinics) AS receivables,
+                  (SELECT COALESCE(SUM(pending_balance + available_balance + locked_balance), 0) FROM wallets) AS payables
+                """);
+        BigDecimal receivables = toBigDecimal(balances.get("receivables"));
+        BigDecimal payables = toBigDecimal(balances.get("payables"));
 
         List<FinanceDailyPoint> chart = daily.entrySet().stream()
                 .map(e -> new FinanceDailyPoint(e.getKey(), e.getValue()[0], e.getValue()[1], e.getValue()[2]))
@@ -362,6 +411,12 @@ public class AnalyticsController {
                 payables,
                 chart
         );
+    }
+
+    private static BigDecimal toBigDecimal(Object val) {
+        if (val == null) return BigDecimal.ZERO;
+        if (val instanceof BigDecimal bd) return bd;
+        return new BigDecimal(val.toString());
     }
 
     private List<DailyPoint> buildDailySeries(List<Booking> bookings, int days) {

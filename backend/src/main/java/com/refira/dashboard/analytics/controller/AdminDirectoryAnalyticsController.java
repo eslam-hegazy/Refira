@@ -2,6 +2,8 @@ package com.refira.dashboard.analytics.controller;
 
 import com.refira.dashboard.common.exception.BusinessException;
 import com.refira.dashboard.common.response.ApiResponse;
+import com.refira.dashboard.config.CacheConfig;
+import org.springframework.cache.annotation.Cacheable;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.PageImpl;
 import org.springframework.data.domain.PageRequest;
@@ -114,7 +116,7 @@ public class AdminDirectoryAnalyticsController {
                        c.owner_id_card_url AS owner_id_card_url,
                        u.id_card_front_url AS id_card_front_url,
                        u.id_card_back_url AS id_card_back_url,
-                       COALESCE(c.is_multi_doctor, 0) AS is_multi_doctor,
+                       COALESCE(c.is_multi_doctor, FALSE) AS is_multi_doctor,
                        c.clinic_doctors_json AS clinic_doctors_json,
                        u.invite_code AS invite_code,
                        c.status AS clinic_status,
@@ -137,6 +139,7 @@ public class AdminDirectoryAnalyticsController {
     @GetMapping("/doctors")
     @PreAuthorize("hasAnyAuthority('ADMIN_ANALYTICS', 'ADMIN_CLINICS')")
     @Transactional(readOnly = true)
+    @Cacheable(cacheNames = CacheConfig.CACHE_ANALYTICS, key = "'dir:doc:' + #page + ':' + #size + ':' + (#q == null ? '' : #q.trim().toLowerCase())")
     public ApiResponse<Page<DoctorPerformanceRow>> listDoctorsPerformance(
             @RequestParam(defaultValue = "0") int page,
             @RequestParam(defaultValue = "10") int size,
@@ -183,7 +186,7 @@ public class AdminDirectoryAnalyticsController {
                        c.owner_id_card_url AS owner_id_card_url,
                        u.id_card_front_url AS id_card_front_url,
                        u.id_card_back_url AS id_card_back_url,
-                       COALESCE(c.is_multi_doctor, 0) AS is_multi_doctor,
+                       COALESCE(c.is_multi_doctor, FALSE) AS is_multi_doctor,
                        c.clinic_doctors_json AS clinic_doctors_json,
                        u.invite_code AS invite_code,
                        c.status AS clinic_status,
@@ -217,6 +220,7 @@ public class AdminDirectoryAnalyticsController {
     @GetMapping("/bloggers")
     @PreAuthorize("hasAuthority('ADMIN_ANALYTICS')")
     @Transactional(readOnly = true)
+    @Cacheable(cacheNames = CacheConfig.CACHE_ANALYTICS, key = "'dir:blg:' + #page + ':' + #size + ':' + (#q == null ? '' : #q.trim().toLowerCase())")
     public ApiResponse<Page<BloggerPerformanceRow>> listBloggersPerformance(
             @RequestParam(defaultValue = "0") int page,
             @RequestParam(defaultValue = "10") int size,
