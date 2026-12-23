@@ -74,61 +74,57 @@ export function HeroSection({ onSelectLeadType }: HeroSectionProps) {
               {t.subtitleRest}
             </p>
 
-            <div className="mt-8 space-y-3">
-              {/* Primary Hero CTA — Direct Entry to Dashboard / Login + Explore Clinics */}
-              <div className="flex flex-col sm:flex-row items-stretch sm:items-center gap-3">
-                <button
-                  type="button"
-                  onClick={() => navigate(user ? getHomeRouteForRole(user.role) : '/login')}
-                  className="inline-flex items-center justify-center gap-2.5 min-h-[56px] px-7 py-3.5 text-base font-black text-white bg-gradient-to-l from-[#0F4C5C] to-[#136074] hover:from-[#0A3743] hover:to-[#0F4C5C] rounded-2xl shadow-lg shadow-[#0F4C5C]/25 transition-all cursor-pointer"
-                >
-                  {user ? (
-                    <LayoutDashboard className="w-5 h-5 text-[#FCD34D]" />
-                  ) : (
-                    <LogIn className="w-5 h-5 text-[#FCD34D]" />
-                  )}
-                  <span>
-                    {user
-                      ? lang === 'ar'
-                        ? 'الدخول إلى لوحة التحكم'
-                        : 'Open Your Dashboard'
-                      : lang === 'ar'
-                        ? 'ابدأ الآن / دخول'
-                        : 'Start Now / Sign In'}
-                  </span>
-                  <ArrowIcon className="w-5 h-5 text-[#FCD34D]" />
-                </button>
+            <div className="mt-8 grid grid-cols-1 sm:grid-cols-2 gap-3 max-w-lg">
+              {/* Row 1: Primary Equal-Width CTAs */}
+              <button
+                type="button"
+                onClick={() => navigate(user ? getHomeRouteForRole(user.role) : '/login')}
+                className="w-full inline-flex items-center justify-center gap-2 min-h-[52px] px-5 py-3 text-sm sm:text-base font-black text-white bg-gradient-to-l from-[#0F4C5C] to-[#136074] hover:from-[#0A3743] hover:to-[#0F4C5C] rounded-2xl shadow-md shadow-[#0F4C5C]/20 transition-all cursor-pointer whitespace-nowrap"
+              >
+                {user ? (
+                  <LayoutDashboard className="w-4 h-4 text-[#FCD34D] shrink-0" />
+                ) : (
+                  <LogIn className="w-4 h-4 text-[#FCD34D] shrink-0" />
+                )}
+                <span>
+                  {user
+                    ? lang === 'ar'
+                      ? 'الدخول للوحة التحكم'
+                      : 'Open Dashboard'
+                    : lang === 'ar'
+                      ? 'ابدأ الآن / دخول'
+                      : 'Start Now / Sign In'}
+                </span>
+                <ArrowIcon className="w-4 h-4 text-[#FCD34D] shrink-0" />
+              </button>
 
-                <button
-                  type="button"
-                  onClick={() => navigate('/explore')}
-                  className="inline-flex items-center justify-center gap-2.5 min-h-[56px] px-6 py-3.5 text-base font-black text-[#0F4C5C] bg-[#EAF4F6] hover:bg-[#D5EBF0] border-2 border-[#0F4C5C]/20 rounded-2xl transition-all cursor-pointer"
-                >
-                  <Store className="w-5 h-5 text-[#F59E0B]" />
-                  <span>{lang === 'ar' ? 'تصفح العيادات والعروض' : 'Explore Clinics & Offers'}</span>
-                </button>
-              </div>
+              <button
+                type="button"
+                onClick={() => navigate('/explore')}
+                className="w-full inline-flex items-center justify-center gap-2 min-h-[52px] px-5 py-3 text-sm sm:text-base font-black text-slate-950 bg-[#F59E0B] hover:bg-[#D97706] hover:text-white rounded-2xl shadow-md shadow-[#F59E0B]/20 transition-all cursor-pointer whitespace-nowrap"
+              >
+                <Store className="w-4 h-4 shrink-0" />
+                <span>{lang === 'ar' ? 'تصفح العيادات والعروض' : 'Explore Clinics & Offers'}</span>
+              </button>
 
-              {/* Secondary Role Sign-Up Actions */}
-              <div className="flex flex-col sm:flex-row items-stretch sm:items-center gap-3">
-                <button
-                  type="button"
-                  onClick={() => onSelectLeadType('DOCTOR')}
-                  className="inline-flex items-center justify-center gap-2 min-h-[50px] px-6 py-3 text-sm sm:text-base font-extrabold text-slate-950 bg-[#F59E0B] hover:bg-[#D97706] hover:text-white rounded-2xl shadow-md shadow-[#F59E0B]/20 transition-all cursor-pointer"
-                >
-                  <Stethoscope className="w-5 h-5" />
-                  <span>{t.doctorCta}</span>
-                </button>
+              {/* Row 2: Matching Role Onboarding CTAs */}
+              <button
+                type="button"
+                onClick={() => onSelectLeadType('DOCTOR')}
+                className="w-full inline-flex items-center justify-center gap-2 min-h-[48px] px-5 py-2.5 text-sm font-extrabold text-[#0F4C5C] bg-white border-2 border-[#0F4C5C]/20 hover:border-[#0F4C5C] hover:bg-[#EAF4F6]/60 rounded-2xl transition-all cursor-pointer whitespace-nowrap"
+              >
+                <Stethoscope className="w-4 h-4 text-[#0F4C5C] shrink-0" />
+                <span>{t.doctorCta}</span>
+              </button>
 
-                <button
-                  type="button"
-                  onClick={() => onSelectLeadType('BLOGGER')}
-                  className="inline-flex items-center justify-center gap-2 min-h-[50px] px-6 py-3 text-sm sm:text-base font-bold text-[#0F4C5C] bg-white border-2 border-[#0F4C5C]/25 hover:border-[#0F4C5C] hover:bg-[#EAF4F6]/60 rounded-2xl transition-all cursor-pointer"
-                >
-                  <Sparkles className="w-5 h-5 text-[#F59E0B]" />
-                  <span>{t.bloggerCta}</span>
-                </button>
-              </div>
+              <button
+                type="button"
+                onClick={() => onSelectLeadType('BLOGGER')}
+                className="w-full inline-flex items-center justify-center gap-2 min-h-[48px] px-5 py-2.5 text-sm font-extrabold text-slate-800 bg-white border-2 border-amber-300/80 hover:border-[#F59E0B] hover:bg-amber-50/70 rounded-2xl transition-all cursor-pointer whitespace-nowrap"
+              >
+                <Sparkles className="w-4 h-4 text-[#F59E0B] shrink-0" />
+                <span>{t.bloggerCta}</span>
+              </button>
             </div>
 
             <div className="mt-8 pt-6 border-t border-slate-200/80 grid grid-cols-1 sm:grid-cols-3 gap-3 text-sm font-semibold text-slate-700">
