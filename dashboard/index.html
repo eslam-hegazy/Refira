@@ -14,9 +14,73 @@
       href="https://fonts.googleapis.com/css2?family=Cairo:wght@400;500;600;700;800;900&family=IBM+Plex+Sans+Arabic:wght@400;500;600;700&display=swap"
       rel="stylesheet"
     />
+    <style>
+      @keyframes rf-spin { to { transform: rotate(360deg); } }
+      @keyframes rf-pulse { 0%, 100% { transform: scale(1); opacity: 1; } 50% { transform: scale(0.95); opacity: 0.85; } }
+      .rf-splash {
+        min-height: 100vh;
+        display: flex;
+        flex-direction: column;
+        align-items: center;
+        justify-content: center;
+        background: #F8FAFC;
+        font-family: 'Cairo', system-ui, sans-serif;
+      }
+      .rf-splash-ring-wrap {
+        position: relative;
+        width: 96px;
+        height: 96px;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+      }
+      .rf-splash-ring {
+        position: absolute;
+        inset: 0;
+        border-radius: 9999px;
+        border: 3px solid rgba(15, 76, 92, 0.14);
+        border-top-color: #0F4C5C;
+        border-right-color: #F59E0B;
+        animation: rf-spin 1.15s linear infinite;
+      }
+      .rf-splash-box {
+        width: 64px;
+        height: 64px;
+        border-radius: 16px;
+        background: #ffffff;
+        box-shadow: 0 8px 24px rgba(15, 76, 92, 0.1);
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        animation: rf-pulse 1.8s ease-in-out infinite;
+      }
+      .rf-splash-title {
+        margin-top: 14px;
+        font-size: 18px;
+        font-weight: 900;
+        color: #0F4C5C;
+      }
+    </style>
   </head>
   <body class="bg-[#F8FAFC] text-slate-900 antialiased selection:bg-[#0F4C5C] selection:text-white">
-    <div id="root"></div>
+    <div id="root">
+      <div class="rf-splash" aria-label="جاري تحميل ريفيرا">
+        <div class="rf-splash-ring-wrap">
+          <span class="rf-splash-ring"></span>
+          <div class="rf-splash-box">
+            <svg width="40" height="40" viewBox="0 0 64 64" fill="none" aria-hidden="true">
+              <path d="M32 10C36.418 10 40 13.582 40 18V28H24V18C24 13.582 27.582 10 32 10Z" stroke="#0F4C5C" stroke-width="5.5" stroke-linecap="round" stroke-linejoin="round" />
+              <path d="M10 32C10 27.582 13.582 24 18 24H28V40H18C13.582 40 10 36.418 10 32Z" stroke="#0F4C5C" stroke-width="5.5" stroke-linecap="round" stroke-linejoin="round" />
+              <path d="M54 32C54 36.418 50.418 40 46 40H36V24H46C50.418 24 54 27.582 54 32Z" stroke="#F59E0B" stroke-width="5.5" stroke-linecap="round" stroke-linejoin="round" />
+              <path d="M32 54C27.582 54 24 50.418 24 46V36H40V46C40 50.418 36.418 54 32 54Z" stroke="#F59E0B" stroke-width="5.5" stroke-linecap="round" stroke-linejoin="round" />
+              <path d="M24 24H40" stroke="#0F4C5C" stroke-width="5.5" stroke-linecap="round" />
+              <path d="M40 24V40" stroke="#F59E0B" stroke-width="5.5" stroke-linecap="round" />
+            </svg>
+          </div>
+        </div>
+        <div class="rf-splash-title">ريفيرا</div>
+      </div>
+    </div>
     <script type="module" src="/src/main.tsx"></script>
   </body>
 </html>

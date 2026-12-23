@@ -1,4 +1,5 @@
-import { BrowserRouter, Navigate, Route, Routes } from 'react-router-dom';
+import { useEffect } from 'react';
+import { BrowserRouter, Navigate, Route, Routes, useLocation } from 'react-router-dom';
 import { ProtectedRoute } from '../guards/ProtectedRoute';
 import { LandingHomePage } from '../../features/landing/LandingHomePage';
 import { HomePage as WebsiteHomePage } from '../../features/website/pages/home/HomePage';
@@ -35,9 +36,18 @@ import { BloggerReferralsPage } from '../../features/blogger/referrals/BloggerRe
 import { BloggerWalletPage } from '../../features/blogger/wallet/BloggerWalletPage';
 import { PartnerReferralsPage } from '../../features/partner-referrals/PartnerReferralsPage';
 
+function ScrollToTop() {
+  const { pathname } = useLocation();
+  useEffect(() => {
+    window.scrollTo({ top: 0, behavior: 'instant' as ScrollBehavior });
+  }, [pathname]);
+  return null;
+}
+
 export function AppRouter() {
   return (
     <BrowserRouter>
+      <ScrollToTop />
       <Routes>
         <Route path="/" element={<LandingHomePage />} />
         <Route path="/explore" element={<WebsiteHomePage />} />
