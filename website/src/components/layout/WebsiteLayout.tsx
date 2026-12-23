@@ -19,14 +19,19 @@ export function WebsiteLayout({ children }: { children: ReactNode }) {
       <header className="sticky top-0 z-40 h-16 bg-white/95 backdrop-blur border-b border-slate-200/80">
         <div className="max-w-7xl mx-auto h-full px-4 sm:px-6 flex items-center justify-between gap-4">
           <Link to="/" className="flex items-center gap-2.5">
-            <div className="w-9 h-9 rounded-xl bg-[#0F4C5C] text-[#F59E0B] flex items-center justify-center font-black text-lg shadow-xs">
-              R
-            </div>
+            <svg width="36" height="36" viewBox="0 0 64 64" fill="none" aria-hidden="true" className="shrink-0">
+              <path d="M32 10C36.418 10 40 13.582 40 18V28H24V18C24 13.582 27.582 10 32 10Z" stroke="#0F4C5C" strokeWidth="5.5" strokeLinecap="round" strokeLinejoin="round" />
+              <path d="M10 32C10 27.582 13.582 24 18 24H28V40H18C13.582 40 10 36.418 10 32Z" stroke="#0F4C5C" strokeWidth="5.5" strokeLinecap="round" strokeLinejoin="round" />
+              <path d="M54 32C54 36.418 50.418 40 46 40H36V24H46C50.418 24 54 27.582 54 32Z" stroke="#F59E0B" strokeWidth="5.5" strokeLinecap="round" strokeLinejoin="round" />
+              <path d="M32 54C27.582 54 24 50.418 24 46V36H40V46C40 50.418 36.418 54 32 54Z" stroke="#F59E0B" strokeWidth="5.5" strokeLinecap="round" strokeLinejoin="round" />
+              <path d="M24 24H40" stroke="#0F4C5C" strokeWidth="5.5" strokeLinecap="round" />
+              <path d="M40 24V40" stroke="#F59E0B" strokeWidth="5.5" strokeLinecap="round" />
+            </svg>
             <div>
-              <span className="font-black text-lg text-[#0F4C5C] leading-none block">
+              <span className="font-extrabold text-xl text-[#0F4C5C] leading-none block tracking-tight">
                 {lang === 'ar' ? 'ريفيرا' : 'Refira'}
               </span>
-              <span className="text-[10px] font-bold text-slate-500">
+              <span className="text-[11px] font-semibold text-slate-500">
                 {lang === 'ar' ? 'عروض العيادات المعتمدة' : 'Verified Clinic Offers'}
               </span>
             </div>

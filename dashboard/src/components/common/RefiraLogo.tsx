@@ -4,9 +4,17 @@ interface RefiraLogoProps {
   variant?: 'color' | 'white';
   size?: 'sm' | 'md' | 'lg';
   showSub?: boolean;
+  subAr?: string;
+  subEn?: string;
 }
 
-export function RefiraLogo({ variant = 'color', size = 'md', showSub = false }: RefiraLogoProps) {
+export function RefiraLogo({
+  variant = 'color',
+  size = 'md',
+  showSub = false,
+  subAr = 'لوحة التحكم',
+  subEn = 'Dashboard',
+}: RefiraLogoProps) {
   const { lang } = useLanguage();
   const iconSize = size === 'sm' ? 30 : size === 'lg' ? 42 : 36;
   const primaryStroke = variant === 'white' ? '#FFFFFF' : '#0F4C5C';
@@ -31,7 +39,7 @@ export function RefiraLogo({ variant = 'color', size = 'md', showSub = false }: 
         </span>
         {showSub && (
           <span className={`text-[11px] font-semibold tracking-wider uppercase mt-0.5 ${subColor}`}>
-            {lang === 'ar' ? 'لوحة التحكم' : 'Dashboard'}
+            {lang === 'ar' ? subAr : subEn}
           </span>
         )}
       </span>
