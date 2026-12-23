@@ -31,7 +31,7 @@ export function LandingHomePage() {
     <div id="top" className="min-h-screen flex flex-col bg-white text-slate-900">
       <Navbar />
       <main className="flex-1">
-        <HeroSection onSelectLeadType={goToRegister} />
+        <HeroSection />
         <SimplePromoSection onSelectLeadType={goToRegister} />
         <PainPointsSection />
         <HowItWorksSection />
