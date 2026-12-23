@@ -38,7 +38,9 @@ export function LoginPage() {
   return (
     <div className="min-h-screen bg-[#F8FAFC] flex flex-col">
       <header className="h-16 px-4 sm:px-8 flex items-center justify-between max-w-6xl w-full mx-auto">
-        <RefiraLogo size="md" showSub />
+        <Link to="/" className="inline-flex items-center hover:opacity-90 transition">
+          <RefiraLogo size="md" showSub />
+        </Link>
         <button
           type="button"
           onClick={toggleLang}

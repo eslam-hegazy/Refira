@@ -24,7 +24,7 @@ export function WebsiteLayout({ children }: { children: ReactNode }) {
       {/* Sticky Navbar */}
       <header className="sticky top-0 z-40 h-16 bg-white/95 backdrop-blur border-b border-slate-200/80">
         <div className="max-w-7xl mx-auto h-full px-4 sm:px-6 flex items-center justify-between gap-4">
-          <Link to="/explore" className="flex items-center">
+          <Link to={user ? '/explore' : '/'} className="flex items-center">
             <RefiraLogo
               size="md"
               showSub
@@ -99,7 +99,9 @@ export function WebsiteLayout({ children }: { children: ReactNode }) {
           <div className="fixed inset-0 bg-slate-900/50" onClick={() => setDrawerOpen(false)} />
           <div className="relative w-72 max-w-[85vw] bg-white h-full z-10 p-5 flex flex-col gap-4 shadow-2xl">
             <div className="flex items-center justify-between border-b border-slate-100 pb-3">
-              <RefiraLogo size="sm" />
+              <Link to={user ? '/explore' : '/'} onClick={() => setDrawerOpen(false)}>
+                <RefiraLogo size="sm" />
+              </Link>
               <button type="button" onClick={() => setDrawerOpen(false)} className="p-2 text-slate-500">
                 <X className="w-5 h-5" />
               </button>
